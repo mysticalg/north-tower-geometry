@@ -20,12 +20,9 @@ precision highp sampler3D;
 uniform float tick,t,blendN,stepSize,crest;
 uniform vec2 res;
 uniform vec3 band;
-uniform vec4 westRim;
 uniform vec4 frontA,frontB,westHook,westTip,westUnder,frontUnder;
 uniform vec4 northPuff,northLobes[7];
 uniform vec4 frameRidges[30];
-uniform vec4 revealN,revealW;
-uniform vec3 revealP;
 uniform vec3 plumeTip,shadowTip;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
@@ -226,36 +223,12 @@ float curtain(vec3 p){
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
   if(core<18.)core-=detail(vec3(p.xy,(p.z-band.y)*.55)*.61)*(6.+8.*f);
-  if(tick>76.&&tick<216.){
-   // The broad interpolating volume must leave the wall and gaps under
-   // the individual jets open at the same time as the moving surface.
-   float a=smoothstep(76.,96.,tick)*(1.-smoothstep(173.,216.,tick));
-   float edge=max(abs(p.x)-16.,p.y-15.);
-   float z0=band.z+18.+6.*smoothstep(23.,51.,-p.x);
-   core+=a*smoothstep(-5.,12.,edge)*(1.-smoothstep(z0-4.,z0+19.,p.z))*69.;
-  }
-  // The low-frequency fill can otherwise close the observed opening
-  // between the protruding tip and the tower. Back it into the interior.
-  if(tick>138.&&tick<350.){
-   float weight=smoothstep(138.,176.,tick)*(1.-smoothstep(303.,350.,tick));
-   float reach=max(-p.x,-.9*p.x-.435*p.y-5.);
-   float shoulder=smoothstep(-6.,39.,reach);
-   float bottom=westRim.z+westRim.w+15.-.066*abs(p.y-westRim.y);
-   float inset=46.*(1.-smoothstep(bottom-25.,bottom+29.,p.z));
-   core+=weight*shoulder*inset;
-  }
-  if(revealW.w>.001&&p.z<band.y+44.){
-   // Keep the low-frequency interior behind the measured opening, too.
-   float y=p.y-31.75,D=1.+y*revealP.z;
-   float u=(-p.x+revealP.x*y)/D;
-   float s=clamp((u+32.)/16.,0.,5.9999);
-   vec4 h=s<3.?revealN:vec4(revealN.w,revealW.xyz);
-   int k=int(mod(s,3.));
-   float floorZ=(band.y+mix(h[k],h[k+1],fract(s))+21.)*D-revealP.y*y;
-   float side=max(y,-p.x-31.75);
-   float focus=smoothstep(-56.,-31.,u)*(1.-smoothstep(47.,77.,u))*smoothstep(-24.,-6.,side);
-   core+=revealW.w*focus*97.*(1.-smoothstep(floorZ-6.,floorZ+21.,p.z));
-  }
+  // Keep the low-resolution interior inside the shoulder. Its height
+  // follows the broad midline, never the lowest visible finger. Round
+  // the underside upward towards the edge to leave gaps below the roll.
+  float reach=max(0.,length(q)-13.);
+  float base=band.y-1.36*descent+.10*(band.x-band.y)+.008*reach*reach;
+  core=both(core,base-p.z,7.);
   d=unionD(d,max(core,(2.23-t)*55.),3.7);
  }
  if(d<9.35){
@@ -1012,10 +985,6 @@ function setup(canvas,data,invalidate=()=>{}){
    jet(u.westHook,q.short);jet(u.westTip,q.high,true);
    jet(u.westUnder,q.low,true);jet(u.frontUnder,q.north)
   }
-  const rim=data.parts.rim,ri=Math.max(0,Math.min(rim.centers.length-1,(t-rim.first)*.5));
-  const i0=Math.floor(ri),i1=Math.min(i0+1,rim.centers.length-1),rw=ri-i0;
-  const center=FieldParts.blend(rim.centers[i0],rim.centers[i1],rw),edge=rim.planes[1].rows;
-  gl.uniform4f(u.westRim,center[0],center[1],center[2],edge[i0][47]*(1-rw)+edge[i1][47]*rw);
   const pi=Math.max(0,Math.min(491,(t-60)*.5)),at=Math.min(490,Math.floor(pi)),f0=pi-at;
   const crown=data.scene.crown;
   const tip=k=>[0,1,2].map(j=>{const ix=220*at+4*k+j;return (crown[ix]+f0*(crown[ix+220]-crown[ix]))*.01-(j<2?250:0)});
@@ -1026,19 +995,16 @@ function setup(canvas,data,invalidate=()=>{}){
   const opening=data.parts.opening;
   let stripeHeight=0;
   if(opening&&t>opening.first-24&&t<opening.last+38){
-   const {first,last,rows,P}=opening;
+   const {first,last,rows}=opening;
    const phase=Math.min(last-first,Math.max(0,t-first)),lo=Math.floor(phase);
    const a=rows[lo],b=rows[Math.min(rows.length-1,lo+1)];
    const y=k=>a[k]+(phase-lo)*(b[k]-a[k]);
    let w=Math.max(0,Math.min(1,(t-first+24)/29,(last+38-t)/43));
    w=w*w*(3-2*w);
-   gl.uniform4f(u.revealN,y(0),y(8),y(16),y(24));
-   gl.uniform4f(u.revealW,y(32),y(40),y(46),w);
-   gl.uniform3f(u.revealP,P[1],P[5],P[9]);
    // Only extend the façade proxy where the stationary vertical pattern
    // remains visible above the old average height of the curtain.
    stripeHeight=w*Math.max(0,5.+Math.max(y(21),y(24),y(27),y(29),y(31)));
-  }else gl.uniform4f(u.revealW,0,0,0,0);
+  }
   gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f)+stripeHeight);
   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,v);
   gl.uniform1f(u.crest,crestAt(t));

@@ -36,7 +36,7 @@ function dustEdge(k,n){
  return [v[0]+(r[0]-v[0])*dt/step,v[1]+(r[1]-v[1])*dt/step,
   v[2]+(r[2]-v[2])*dt/step-.0038*dt*dt];
 }
-let edgeC,edgeD,edgeStrength=0;
+let edgeC,edgeD;
 function railTrails(n){
  if(!shape.parts||n<158||n>475)return;
  for(const k of [2,3]){
@@ -103,10 +103,8 @@ function railTrails(n){
   }
  }
 }
-// Western lip. Six groups of projected silhouettes specify the outer edge
-// and the underside independently. These constraints act on the 3D samples
-// before rasterization. Nothing here depends on the viewer's camera.
-let lipViews=null,lipPoint,lipWeight=0,formingLip=false;
+// Read the western profiles for their own thin, independently moving wake.
+let lipViews=null,lipPoint,lipWeight=0;
 function prepareLip(n){
  const block=shape.parts?.rim;
  lipWeight=0;
@@ -116,72 +114,15 @@ function prepareLip(n){
  const at=a=>f?a[j].map((x,k)=>(x+a[j+1][k])*.5):a[j];
  lipPoint=at(block.centers);
  lipViews=block.planes.map(plane=>{
-  const p=plane.matrix;
-  const dot=k=>p[k]*lipPoint[0]+p[k+1]*lipPoint[1]+p[k+2]*lipPoint[2]+p[k+3];
-  const w=dot(8);
-  return {p,u:dot(0)/w,h:dot(4)/w,b:at(plane.rows)}
+  return {b:at(plane.rows)}
  });
 }
 function valueAt(b,t,lo,hi){
  const k=clamp(t,lo,hi),i=Math.min(hi-1,Math.floor(k));
  return b[i]+(k-i)*(b[i+1]-b[i]);
 }
-function softPush(a,m){return .5*(a+Math.sqrt(a*a+m))}
-function westReach(x,y){
- return Math.max(-x,-.917*x-.41*y-3.,-.774*x-.634*y-9.,-.95*x+.31*y-16.,-.32*x-.95*y-16.)
-}
-function billowEdge(x,y,z,r){
- const h=z-lipPoint[2],cap=lipPoint[3];
- const t=lipWeight*(1.-smooth01((h-cap-7.)/37.))*smooth01((westReach(x,y)+r-11.)/22.);
- if(t<=.0001)return [x,y,z,r];
- const oldR=r;
- // Bring the surrounding curtain back from the thin, exposed tip. Leave
- // enough clearance to preserve the notch along the inboard side.
- const space=formingLip?-.35:-.72+3.95*(1.-smooth01((h-6.)/38.));
- for(let pass=0;pass<2;pass++){
-  let pull=-6.,rise=-6.,off=0.,inward=-6.;
-  for(let a=0;a<lipViews.length;a++){
-   const lens=lipViews[a],p=lens.p,b=lens.b;
-   const D=1./(x*p[8]+y*p[9]+z*p[10]+p[11]);
-   const u=(x*p[0]+y*p[1]+z*p[2]+p[3])*D-lens.u;
-   const v=(x*p[4]+y*p[5]+z*p[6]+p[7])*D-lens.h;
-   const size=r*D;
-   const limit=valueAt(b,(v-2.-.34*size)*.25,0,41);
-   const over=(u+size*.945+space-limit)/D;
-   if(a>3){
-    if(y<-12.)inward=Math.max(inward,(over-1.05)/(-p[1]+.08));
-    continue;
-   }
-   if(over>pull){pull=over;off=p[1]}
-   if(v<105.&&u+size>-54.){
-    const gap=valueAt(b,42.+(u+40.-(formingLip?.14:.36)*size)*.25,42,52);
-    const entry=smooth01((u+size+50.)/20.);
-    const base=(gap+.97*size-v+(formingLip?-1.25:1.85))*entry;
-    if(base>rise)rise=base;
-   }
-  }
-  const move=softPush(pull,2.85),lift=softPush(rise,2.6);
-  const factor=t*(pass?.52:.94);
-  const flank=softPush(inward,1.2)*factor*smooth01((-y-12.)/26.);
-  const push=Math.max(0.,move*factor+Math.min(0.,off)*flank*.88);
-  x+=push*.93+flank*.13;
-  y+=flank*.94-push*off*.54;
-  z+=lift*factor*.88;
-  if(!formingLip&&pass===0){
-   const exposed=smooth01((move+lift)/27.)*t;
-   r*=1.-.13*exposed;
-   // Vary neighbouring folds along the changing edge instead of making
-   // all the old branches coincide on a single contour.
-   const turn=.116*y+.074*z+.059*frameIndex;
-   x+=exposed*(.65+1.69*Math.cos(turn));
-   z+=exposed*(.21*oldR+2.2*Math.sin(turn*.79))
-  }
- }
- return [x,y,z,r];
-}
 function westernTrails(n){
  if(!lipWeight)return;
- formingLip=true;
  // The thin strip and the broad lip move independently. The latter starts
  // above the strip and passes beneath it. Carry the wake from earlier ticks.
  for(const k of [4,5]){
@@ -231,7 +172,6 @@ function westernTrails(n){
    if(i>2)puff(x-.33*r,y-.83*r,z+2.7,r*.57);
   }
  }
- formingLip=false;
 }
 // Two narrow trails across the north face. Fit the first 42 m from ten
 // cross sections per sample, then carry the older falling material behind
@@ -281,9 +221,8 @@ function nearTrails(n){
  }
 }
 // The left rim of the broad grid's wake is visible from several angles.
-// Fit its turn in space from 12 transverse sections. Set the coarser
-// falling volumes back behind the resolved, much thinner leading edge.
-let gridTip=null,gridWeight=0;
+// Fit its turn in space from 12 transverse sections.
+let gridWeight=0;
 function gridWake(n,slot){
  const bulk=shape.parts?.nearWakes?.[2];
  if(!bulk||!gridWeight)return;
@@ -337,24 +276,13 @@ function knot(row,t){
  for(let k=1;k<a.length;k++)ret.push(a[k]*(2*f3-3*f2+1)+b[k]*(3*f2-2*f3)+(b[k]-l[k])*dt/(b[0]-l[0])*(f3-2*f2+f)+(r[k]-a[k])*dt/(r[0]-a[0])*(f3-f2))
  return ret
 }
-// The north façade remains visible between the faster falling curtains.
-// Use its stationary ribs as an occlusion bound, in world space. Apply
-// this to the broad shoulders before adding the measured narrow wakes.
-let clearance=null;
-function prepareOpening(n){
- const a=shape.parts?.opening;
- clearance=null;
- if(!a||n<a.first-24||n>a.last+38)return;
- const row=a.rows[clamp(n,a.first,a.last)-a.first];
- clearance={row,p:a.P,z:shape.bands[n][1],
-  fade:smooth01((n-a.first+24)/29)*(1.-smooth01((n-a.last+5)/43))};
-}
-// Rejoin the lifted, much coarser shoulder volumes along the irregular
-// lip. The unseen depth between the façade and the two trails is estimated.
+// The observed boundary contributes a separate narrow ridge. Its
+// neighbours keep their original paths even where the silhouettes overlap.
 function lowerRim(n){
- const fit=clearance;
- clearance=null;
- if(!fit)return;
+ const a=shape.parts?.opening;
+ if(!a||n<a.first-24||n>a.last+38)return;
+ const fit={row:a.rows[clamp(n,a.first,a.last)-a.first],p:a.P,z:shape.bands[n][1],
+  fade:smooth01((n-a.first+24)/29)*(1.-smooth01((n-a.last+5)/43))};
  const {row,p,z,fade}=fit;
  for(let m=0;m<row.length;m++){
   const u=2*m-32,phase=.32*u+.092*n;
@@ -380,206 +308,15 @@ function lowerRim(n){
  }
 }
 function puff(x,y,z,r){
- if(frontPhase&&!edgeSample&&z-r<360.){
-  const edge=Math.max(y+r-14.,Math.abs(x)+r-21.);
-  const w=frontPhase*smooth01(edge/18.);
-  if(w>0.001){
-   const room=floorAt(x,y)-z+1.1*r;
-   const relief=2.09*Math.sin(x*.15+z*.062+frameIndex*.058)+1.47*Math.cos(y*.21-x*.091);
-   const diff=room+relief+2.7;
-   const press=.5*(diff+Math.sqrt(diff*diff+54.))*w;
-   z+=press;
-   y-=.20*press*smooth01(y/37.);
-   x-=Math.sign(x)*.12*press*smooth01((Math.abs(x)-19.)/33.);
-   r*=1.-.19*smooth01((diff+4.)/18.)*w
-  }
- }
- if(lipWeight>0&&westReach(x,y)+r>11.&&z<lipPoint[2]+lipPoint[3]+44.&&emittingFall){
-  [x,y,z,r]=billowEdge(x,y,z,r)
- }
- if(edgeStrength>0&&x+r>40&&z<edgeD[2]+73){
-  // Move the broad curtain inboard of the two resolved edges. Limit the
-  // reach smoothly in both projections, preserving valleys on the underside.
-  const [cx,cy,cz]=edgeC,h=z-cz;
-  const lift=smooth01((h+13.)/43.);
-  const fade=edgeStrength*(1.-smooth01((z-edgeD[2]-9.)/64.));
-  const edge=cx-(34.-lift*14.)+.070*Math.max(h,0.);
-  const away=Math.max(.214*(y-cy),-.429*(y-cy));
-  const lateral=.34*Math.min(47.,away);
-  const chisel=1.7*Math.sin(z*.087+frameIndex*.059)+2.34*Math.cos(y*.145+z*.054);
-  const press=x+1.04*r-edge+lateral+chisel;
-  if(press>-7.){
-   const blend=smooth01((press+7.)/28.)*fade;
-   const take=.5*(press+Math.sqrt(press*press+27.));
-   x-=.79*take*fade;
-   r*=1.-.22*blend;
-   z+=blend*(6.4+2.4*Math.cos(.19*y));
-  }
- }
+ // Emission is deliberately independent of all visibility tests. In
+ // particular, a track or wake crossing the front must never steer or
+ // resize another branch of the cloud to keep that object exposed.
  if(emittingFall&&frameIndex>420){
   const t=(frameIndex-420)/30;
   // Only the falling front descends. The upper lobes keep their own poses.
   z-=fallingBy;
   x*=expansion;y*=expansion;
   r*=1.-smooth01((t-2.96)/3.05);
- }
- if(emittingFall&&frameIndex>266&&y>32&&z>79&&frameIndex<610){
-  // Bring the underlying northern skirt back behind the measured fork.
-  // All changes are applied to the 3D kernels before rasterization.
-  const u=smooth01((frameIndex-266)/62)*(1.-smooth01((frameIndex-527)/83));
-  const slope=1.-smooth01((Math.abs(x+9.)-23.)/35.);
-  const a=u*slope*smooth01((y-32.)/47.)*smooth01((z-79.)/66.);
-  const p=shape.fork.samples[clamp(frameIndex-312,0,112)];
-  const cutoff=p[1]-25.-.69*clamp(z-p[2],-19.,51.)+.18*Math.max(0,frameIndex-424);
-  const press=Math.max(0,y+r-cutoff);
-  y-=a*press;
-  z-=a*(5.+.21*press);
-  r*=1.-.22*a;
- }
- if(clearance&&z-r<clearance.z+40&&(y+r>20||x-r< -21&&y+r> -36)){
-  const {row,p,z:h,fade}=clearance;
-  const D=p[9]*y+p[11],u=(p[0]*x+p[1]*y+p[3])/D;
-  if(u+r>-55&&u-r<78){
-   const q=clamp((u+32)*.5,0,46),k=Math.min(45,Math.floor(q));
-   const boundary=h+row[k]+(row[k+1]-row[k])*(q-k);
-   const cover=Math.max(smooth01((y+r-20)/16),smooth01((-x+r-21)/15)*smooth01((y+r+36)/31));
-   const strength=fade*cover*smooth01((u+55)/29)*(1.-smooth01((u-49)/29));
-   const phase=.131*x+.093*y+.118*frameIndex+.078*z;
-   const level=boundary*D-p[5]*y-p[7]+r*1.08+2.7*Math.cos(phase)+1.6*Math.sin(.213*x+.14*z);
-   const diff=level-z;
-   const press=.5*(diff+Math.sqrt(diff*diff+78.))*strength;
-   const near=smooth01((diff+6.)/30)*strength;
-   z+=press;
-   r*=1.-.26*near;
-   // Fold the displaced material back into the descending curtain.
-   y-=.13*press+.13*r*near*Math.sin(phase);
-   x+=.09*press*Math.sin(.67*phase)
-  }
- }
- if(gridTip&&gridWeight>0&&y+r>19&&z-r<gridTip[2]+61){
-  const dx=x-gridTip[0],dy=y-gridTip[1];
-  const side=-.913*dx-.408*dy,depth=.913*dy-.408*dx;
-  const left=smooth01((side+39.+.41*r)/21.),right=1.-smooth01((side-13.)/17.);
-  const width=smooth01((y+r-20.)/32.)*left*right*(.11+.89*smooth01((x+r+2.)/22.));
-  if(width>.005){
-   const bias=.11*depth+3.8*Math.sin(.082*frameIndex+.11*side+.084*depth);
-   const level=gridTip[2]+19.+.29*Math.abs(side)+bias+1.13*r;
-   const force=width*gridWeight,delta=level-z;
-   const lift=.5*(delta+Math.sqrt(delta*delta+78.))*force;
-   z+=lift;
-   y-=.31*lift;
-   r*=1.-.31*smooth01((delta+7.)/26.)*force
-  }
- }
- if(frameWeight>0&&x+r>8.&&z-r<frameEnd[2]+63.){
-  // Pull the far-side folds into the measured silhouette. Check the
-  // underside in three projection directions with a common 3D displacement.
-  const dx=x-frameEnd[0],dy=y-frameEnd[1],dz=z-frameEnd[2];
-  let maxPress=0;
-  for(const {p,row} of framePlanes){
-   const inv=1./(1.+p[6]*dx+p[7]*dy+p[8]*dz);
-   const u=(p[0]*dx+p[1]*dy+p[2]*dz-.47*r)*inv;
-   if(u>=11.)continue;
-   const k=clamp(33.+u,0.,43.999),i=Math.floor(k);
-   const bottom=row[i]+(row[i+1]-row[i])*(k-i);
-   const height=(p[3]*dx+p[4]*dy+p[5]*dz-r)*inv;
-   const w=1.-smooth01((u-1.)/10.);
-   maxPress=Math.max(maxPress,w*(bottom-height))
-  }
-  const a=smooth01((x+r-8.)/19.)*smooth01((dy+94.)/38.);
-  const flow=frameWeight*a*smooth01((maxPress+.8)/8.);
-  if(flow>0.){
-   const twist=.087*x-.17*dy+frameIndex*.064;
-   const shift=maxPress*flow;
-   const fall=smooth01((maxPress-4.)/25.);
-   x-=shift*(.13+.2*fall);
-   z+=shift*(.98-.24*fall)+flow*1.65*Math.sin(twist);
-   y-=shift*.153;
-   r*=1.-flow*(.14+.23*fall)
-  }
- }
- if(frameWeight>0&&x+r>5.&&y+r>frameEnd[1]-6.&&z-r<frameEnd[2]+53.){
-  // The first exposed portion is the dark lower corner. The dense
-  // curtain draws back unevenly above the edge as the grid turns.
-  const dx=x-frameEnd[0],dy=y-frameEnd[1];
-  const side=dx+.375*dy;
-  const a=smooth01((side+21.+.33*r)/17.);
-  const b=1.-smooth01((side-25.)/23.);
-  const w=frameWeight*a*b*smooth01((dy+r+6.)/10.);
-  if(w>.002){
-   const twist=.133*frameIndex+.24*side+.074*y;
-   const rim=frameEnd[2]+frameGap+1.04*clamp(side,-12.,12.)-.10*dy;
-   const h=rim+1.13*r+1.45*Math.sin(twist)+1.12*Math.cos(twist*1.41);
-   const delta=h-z;
-   const lift=.5*(delta+Math.sqrt(delta*delta+43.))*w;
-   z+=lift;
-   y-=.32*lift;
-   x-=.12*lift;
-   r*=1.-.24*w*smooth01((delta+4.)/20.)
-  }
- }
- if(!placingJet&&liftHook>0&&y+r>16.&&x-r< -26.&&x+r> -63.&&z-r<338.){
-  // Keep the short, turning projection distinct from the longer streak
-  // behind it. The hollow above the west wall closes as the edge drops.
-  const a=clamp((-x-31.)/Math.max(6.,-31.-hook[0]),0.,1.);
-  const w=liftHook*smooth01((y+r-16.)/14.)*smooth01((-x+.44*r-25.)/12.)*
-     smooth01((x-hook[0]+12.+.31*r)/11.);
-  const d=329.2+a*(hook[2]-325.)+r-z;
-  if(d>-8.&&w>.005){
-   const lift=.5*w*(d+Math.sqrt(d*d+28.));
-   y-=.55*lift;
-   z+=.93*lift;
-   r*=1.-.17*w*smooth01((d+2.)/12.)
-  }
- }
- if(!placingJet&&liftTwin>0&&y+r>31.&&x-r<4.&&x+r>-24.&&z-r<336.){
-  // Between the converging front rolls the two bright lobes remain
-  // visible in the shadow. Tuck the edge above and behind their path.
-  const lateral=1.-smooth01((Math.abs(x+10.7)-3.-.38*r)/8.7);
-  const front=smooth01((y+r-29.)/11.);
-  const w=liftTwin*lateral*front;
-  const level=.5*(nearLeft[2]+nearRight[2])+3.5+clamp((x+10.)*.37,-1.7,2.4);
-  const d=level+r-z;
-  if(d>-8.&&w>.005){
-   const push=.5*(d+Math.sqrt(d*d+37.))*w;
-   const upper=smooth01((z-level+8.)/14.);
-   y-=push*(.97-.74*upper);
-   z+=push*(.18+.85*upper);
-   x+=.27*push*clamp((x+10.)/5.,-1.,1.);
-   r*=1.-.22*w*smooth01((d+3.)/13.);
-  }
- }
- // A dark turning silhouette is in front of the near shoulder in the
- // close views. Recess the whole fold there. Use the same world-space
- // limit for every viewing direction and for both branches of the wake.
- if(turnGain>0.&&x+r>turn[0]-23.&&y+r>turn[1]-6.){
-  const dx=x-turn[0],dy=y-turn[1],dz=z-turn[2];
-  const side=dx+.32*dy,high=dz+.29*dy;
-  const offset=Math.hypot(.92*side,1.06*high);
-  const blend=turnGain*(1.-smooth01((offset-.61*r-3.2)/10.7));
-  if(blend>.001){
-   const d=dy+1.07*r+.81-.049*offset*offset;
-   const push=.5*(d+Math.sqrt(d*d+15.))*blend;
-   y-=push*.89;
-   x-=push*.08;
-   z+=push*(.061+.11*clamp(high*.18,-1.,1.));
-   r*=1.-.105*blend*smooth01((d+3.)/9.)
-  }
- }
- // The north tip is still lit through the gap off the edge of the G
- // wake. Turn the wider foreground fold aside until the gap closes.
- if(northGap>0&&y>56&&x<1.&&z<249.&&z>147.){
-  const dy=y-northRef[1],side=x-northRef[0]+.435*dy;
-  const h=z-northRef[2]+.164*dy;
-  const reach=smooth01((y-56.)/27.)*(1.-smooth01((Math.abs(side)-.59*r-7.)/14.));
-  const bend=reach*northGap*smooth01((h+24.)/22.)*(1.-smooth01((h-12.-r)/19.))*
-   (.61+.39*smooth01((r-2.)/4.));
-  if(bend>.001){
-   const push=.5*(r+6.-h+Math.hypot(r+6.-h,3.7))*bend;
-   z+=.79*push;
-   x+=.35*push*clamp(.18*side,-1.,1.);
-   r*=1.-.12*bend
-  }
  }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
@@ -604,30 +341,15 @@ const wisps=[
  [[4.8,-12,33,333,2],[6,-23,56,331,7],[8.7,-30,74,309,9],[11,-31,88,276,11],[14,-36,104,224,19]],
  shape.wake
 ]
-// Lower envelope of the early curtain. The grid encodes the clear space
-// under the dust in the registered wall and skyline views. It steers the
-// centres and widths of the moving lobes before they enter the volume.
+// Keep the measured wake, early drape and small jets as independent
+// surfaces in the same field as the original multi-view branches.
 const front=shape.parts?.early,flow=shape.parts?.jets,wakeA=shape.parts?.frameWake;
-let frameEnd,frameGap=0,frameWeight=0,framePlanes=[];
-let turn,turnGain=0;
-function placeFrame(n){
- const m=shape.turning;
- turnGain=m?smooth01((n-m.start+9)/13)*(1.-smooth01((n-m.end+4)/14)):0;
- turnGain*=.76+.24*smooth01((n-124)/11);
- if(turnGain>0)turn=m.poses[clamp(n,m.start,m.end)-m.start];
- frameWeight=wakeA?smooth01((n-104)/21)*(1.-smooth01((n-198)/41)):0;
- if(!wakeA||n<104||n>262)return;
- const lo=shape.parts.lo,idx=clamp(n,lo,270)-lo;
- frameEnd=shape.parts.frames[idx][0][0];
- frameGap=6.9+14.6*smooth01((n-133)/68);
- const {first,last,planes}=wakeA.limits;
- const i=clamp(n,first,last)-first;
- framePlanes=planes.map(({basis,rows})=>({p:basis[i],row:rows[i]}))
-}
 // Two narrow bright edges can be followed beside the open frame.
 // Interpolate the moving horizontal sections at 3 m height intervals.
 function frameTrails(n,sections){
  if(!wakeA||n<=112||n>=262)return;
+ const {lo,frames,spans}=shape.parts;
+ const frameEnd=frames[clamp(n,...spans[0])-lo][0][0];
  const {first,last,paths}=wakeA;
  const idx=clamp(n,first,last)-first;
  const gain=smooth01((n-112)/12)*(1.-smooth01((n-232)/30));
@@ -697,20 +419,9 @@ function frameTrails(n,sections){
   }
  }
 }
-let frontPhase=0,frontPrev,frontNext,frontMix,edgeSample=false;
-let nearLeft,nearRight,hook,liftTwin=0,liftHook=0,placingJet=false;
-let northGap=0,northRef;
+let frontPhase=0,frontPrev,frontNext,frontMix;
 function setFront(n){
- placeFrame(n);
  frontPhase=front?smooth01((n-76)/20)*(1.-smooth01((n-173)/43)):0;
- liftTwin=flow?smooth01((n-106)/15)*(1.-smooth01((n-141)/27)):0;
- liftHook=flow?smooth01((n-101)/16)*(1.-smooth01((n-130)/24)):0;
- if(liftHook>0)hook=flow.short.points[clamp(n-flow.short.first,0,flow.short.last-flow.short.first)];
- if(liftTwin>0){
-  const at=track=>track.points[clamp(n-track.first,0,track.last-track.first)];
-  nearLeft=at(flow.eastLobe);
-  nearRight=at(flow.westLobe);
- }
  if(!frontPhase)return;
  const t=clamp((n-front.first)/front.every,0,front.floor.length-1);
  const i=Math.floor(t);
@@ -760,7 +471,6 @@ function drape(n){
 // The three-dimensional trail behind an opaque tip is inferred.
 function jets(n){
  if(!flow||n<88||n>212)return;
- placingJet=true;
  function track(key,wall,outer,base,seed,linger){
   const {points,first,last,rays,half}=flow[key],dt=n-last;
   if(n<=first-5||dt>=linger)return;
@@ -851,19 +561,14 @@ function jets(n){
  track('high',true,true,[-31.35,9.8,324.6],1.17,27);
  track('low',true,true,[-31.35,-4.1,285.2],4.09,22);
  track('north',false,false,[-.6,31.35,280.3],2.14,25);
- placingJet=false
 }
 function updateCloud(frame,mode=0,sections=null){
  const n=Math.min(frame,420);
  frameIndex=frame;
- northGap=flow?.northJet ? .86*smooth01((frame-274)/16)*(1.-smooth01((frame-288)/16)) : 0;
- if(northGap)northRef=flow.northJet.points[clamp(frame,252,299)-252];
  setFront(frame);
  prepareLip(frame);
- prepareOpening(frame);
  gridWeight=shape.parts?.nearWakes?.[2]?smooth01((frame-207)/34)*(1.-smooth01((frame-316)/57)):0;
- gridTip=gridWeight?dustEdge(8,frame):null;
- edgeStrength=shape.parts?smooth01((frame-139)/58)*(1.-smooth01((frame-321)/62)):0;
+ const slot=gridWeight?dustEdge(8,frame):null;
  if(shape.parts&&frame>=140&&frame<=475){
   edgeC=dustEdge(2,frame);edgeD=dustEdge(3,frame)
  }
@@ -877,9 +582,8 @@ function updateCloud(frame,mode=0,sections=null){
  const t=n/30
  if(!emit)volume.fill(255)
  if(mode===2){
-  emittingFall=false;edgeSample=true;edgeStrength=0;frameWeight=turnGain=0;
   jets(frame);
-  edgeSample=false;return volume
+  return volume
  }
  if(t>=1.22&&frame<=604){
   let rnd=i=>{let r=Math.sin(i*716.3+43.1)*11152.451;return r-Math.floor(r)}
@@ -1019,20 +723,14 @@ function updateCloud(frame,mode=0,sections=null){
   }
  }
  lowShoulders(frame);
- const slot=gridTip;
- gridTip=null;
  lowerRim(frame);
  if(frame>=60)upperLobes(frame)
- edgeStrength=0;
  railTrails(frame);
  nearTrails(frame);
  if(slot)gridWake(frame,slot);
- edgeSample=true;
  drape(frame);
- frameWeight=0;
  frameTrails(frame,sections);
  if(mode!==1)jets(frame);
- edgeSample=false;
  return volume
 }
 // Interpolate the fitted motion of the small upper features. Never bind
@@ -1043,8 +741,17 @@ function upperLobes(frame){
  const a=i*count*4,b=Math.min(i+1,491)*count*4;
  const read=k=>(data[a+k]+(data[b+k]-data[a+k])*frac)*.01;
  const row=[];
+ // The early extension of the eastern shoulder starts inside the parent
+ // cloud. Let the whole group emerge together so its tiny initial radii
+ // cannot appear as a row of detached beads well below the surface.
+ const tucked=1.-smooth01((frame-113)/67.);
  for(let j=0;j<count;j++){
-  const k=j*4,x=read(k)-250,y=read(k+1)-250,z=read(k+2);
+  const k=j*4,y=read(k+1)-250;
+  let x=read(k)-250,z=read(k+2);
+  if(j>=29&&j<54&&tucked>0){
+   x+=(36.-x)*.76*tucked;
+   z+=Math.max(0.,348.-z)*tucked
+  }
   const r=read(k+3)*(j<20?.81:j<28?.81:j<29?.85:j<39?.88:1);
   row.push([x,y,z,r]);
   puff(x,y,z,r);
