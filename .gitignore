@@ -1,0 +1,23 @@
+# Keep original recordings, image crops and working caches outside this site.
+*.mp4
+*.mov
+*.avi
+*.wmv
+*.m4v
+*.webm
+*.mkv
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.wav
+*.mp3
+*.npz
+*.npy
+*.log
+*.tmp
+.env*
+node_modules/
+__pycache__/
+Thumbs.db
+.DS_Store
