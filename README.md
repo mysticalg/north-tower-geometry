@@ -10,6 +10,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 - **Overview** shows the estimated cloud, tower, debris and remnants in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
 - **Debris** follows a broad open frame and a smaller turning object. **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
 - **Remnants** follows exposed edges after the main descent. Widths are illustrative and missing observations can leave gaps.
+- **Compare** (C) lines the model up with a selected recording. Move the divider or choose **Side by side**. Drag to pan both views, use the wheel to zoom and press C again to return to orbit. On small screens the source menu is in **Controls**.
 - Drag to orbit, scroll to zoom, and hold Shift while dragging to pan. On a touchscreen, pinch to zoom and use two fingers to pan.
 - Space plays or pauses. Left and right step by one sample. Add Shift for a one-second step. D opens the debris view. R resets the camera. The link button preserves the time, camera and visible layers.
 
@@ -27,6 +28,12 @@ The suspended plume uses edge measurements in eight recordings (36, 51, 55, 129,
 
 The public edition contains viewer code, numerical geometry, source labels and reference links. Source recordings, stills, audio and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
 
+## Comparing recordings
+
+The [comparison view](https://mysticalg.github.io/north-tower-geometry/#view=0&source=146&layout=side) streams one muted recording directly from the [Internet Archive collection](https://archive.org/details/WTC_1_200_Collapse). It contacts the archive when you choose Compare or follow a comparison link. The files remain on the archive's servers. Availability, streaming speed and reuse rights depend on the source.
+
+The two sides share a perspective projection, a time mapping and a pan/zoom center. The recording is shown at the estimated pose for the current sample. Black margins mark the limits of its image. A short close-up can only be compared over its fitted range. The viewer switches to a longer recording outside that range. Camera motion, cuts, changing exposure, occlusion and source-frame duplication can all affect the alignment. Source frames are numbered from zero.
+
 ## Files
 
 | File | Contents |
@@ -38,6 +45,7 @@ The public edition contains viewer code, numerical geometry, source labels and r
 | data/profiles.bin and data/ridges.bin | Quantized cross sections and displacement samples |
 | data/hanging.bin | Suspended plume sections at 367 times from sample 310 to 1042 in steps of two. Each time row holds two sets of 83 RGBA8 samples, from 134 to 462 m in steps of 4 m. The first stores center, mean radius and fit weight. The second stores second-harmonic support coefficients. |
 | data/remnants.json and data/profiles.deflate | Estimated vertical sections and sparse silhouette support |
+| data/cameras.json and compare.js | Source filenames, per-sample frame numbers, sensor transforms, camera axes, stream controls and comparison layouts |
 | field.js and render.js | Estimated cloud surface, WebGL 2 renderer, depth test and geometry interpolation |
 | objects.js and app.js | Debris meshes, study controls and playback |
 

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="An interactive study of the North Tower collapse with time-resolved estimates of motion, debris and exposed remnants.">
 <meta name="theme-color" content="#0d151c">
+<meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -21,16 +22,25 @@
 <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
 <symbol id="i-link" viewBox="0 0 24 24"><path d="m8 16 8-8m-5 0 3-3c5-5 10 1 6 6l-3 3m-4 2-3 3c-5 5-10-1-6-6l3-3"/></symbol>
 <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.6"/></symbol>
+<symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 2v20M9 5H3v14h6M15 5h6v14h-6"/><path d="M5 8h3v8H5z" stroke="none" fill="currentColor"/></symbol>
 </defs></svg>
 <main aria-label="3D geometry">
  <canvas id="world" tabindex="0" aria-label="Orbit the model by dragging. Use a wheel or pinch to zoom and Shift with drag to pan."></canvas>
  <canvas id="marks" aria-hidden="true"></canvas>
+ <div id="clipStage" hidden><video id="film" muted playsinline disablepictureinpicture preload="none" aria-label="Internet Archive recording"></video><div id="streamState" role="status" hidden></div></div>
+ <div id="wipe" hidden>
+  <div></div>
+  <button id="handle" role="slider" aria-label="Comparison boundary" aria-valuemin="1" aria-valuemax="99" aria-valuenow="50" title="Drag to reveal the recording or geometry">
+   <svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5m8-10 5 5-5 5"/></svg>
+  </button>
+ </div>
  <header>
   <div class="brand"><svg viewBox="0 0 23 39" aria-hidden="true"><path d="M2 38V8l14-3v31M7 37V11M11 37V10M9 6V1" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
    <div><h1>North Tower</h1><div class="mono">WTC 1 &nbsp; / &nbsp; 11 SEP 2001</div></div>
   </div>
   <nav id="views" aria-label="View"><button data-view="0" aria-pressed="true">Overview</button><button data-view="1">Debris</button><button data-view="2">Remnants</button></nav>
   <div class="actions">
+   <button id="compare" title="Compare with Internet Archive (C)" aria-pressed="false"><svg><use href="#i-compare"/></svg>Compare</button>
    <button id="method" title="Sources and method" aria-label="Sources and method"><svg><use href="#i-info"/></svg><span>Sources &amp; method</span></button>
    <button id="share" aria-label="Copy link to this view" title="Copy link to this view"><svg><use href="#i-link"/></svg></button>
    <button id="screen" aria-label="Toggle full screen" title="Full screen (F)"><svg><use href="#i-full"/></svg></button>
@@ -38,6 +48,13 @@
  </header>
  <button id="menu" aria-expanded="false" aria-controls="panel" aria-label="Study controls"><svg><use href="#i-sliders"/></svg>Controls</button>
  <aside id="panel">
+  <section id="sourceBox" hidden>
+   <h2>Archive comparison</h2>
+   <select id="camera" aria-label="Archive recording"></select>
+   <div class="sourceMeta"><a href="https://archive.org/details/WTC_1_200_Collapse" id="origin" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a><span id="sourceFrame"></span></div>
+   <div class="pairButtons"><button id="side" title="Show recording and model side by side">Side by side</button><button id="swap" title="Swap recording and model">Swap</button></div>
+   <button id="retry" hidden>Retry recording</button>
+  </section>
   <section><h2 id="chapter">Study moments</h2><div id="moments"></div></section>
   <section><h2 id="layertitle">Layers</h2><div id="layers"></div></section>
   <section id="details" hidden><h2 id="detailTitle"></h2><div id="readings"></div></section>
@@ -86,7 +103,8 @@
   <h3>Reference geometry</h3>
   <p>Axes follow the tower faces with height measured from the concourse. The compass uses geographic bearings. Reference dimensions and orientation come from the <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-5av1.pdf#page=129" target="_blank" rel="noopener noreferrer">NIST visual evidence report</a> and <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-2bv1.pdf#page=259" target="_blank" rel="noopener noreferrer">structural reference axes</a>. The <a href="https://data.cityofnewyork.us/City-Government/2001-Orthoimagery-Manhattan/mx2v-5myb" target="_blank" rel="noopener noreferrer">2001 NYC aerial survey</a> and selected surviving roofs in the later <a href="https://data.cityofnewyork.us/City-Government/3-D-Building-Model/tnru-abg2/about_data" target="_blank" rel="noopener noreferrer">NYC building model</a> help check camera positions.</p>
   <h3>Footage credits</h3>
-  <p>Labels follow the supplied collection and may refer to a broadcaster or release. Multiple releases can share a camera. Some recordings served only as visual references. This edition publishes the geometry and source labels. The recordings and images are excluded.</p>
+  <p>Compare streams selected recordings directly from the <a href="https://archive.org/details/WTC_1_200_Collapse" target="_blank" rel="noopener noreferrer">Internet Archive collection</a>. Selecting Compare or opening a comparison link contacts the archive. The recordings and images are excluded from this repository. Source labels may refer to a broadcaster or release. Multiple releases can share a camera. Some recordings served only as visual references.</p>
+  <p>The comparison fits a camera to each view and synchronizes approximate source samples. Drag the divider to reveal either side, or choose Side by side. Dark margins indicate the limits of the camera frame. Alignment can drift with zoom, obscured edges and edits. Use the source link for the original context. Press C to return to free orbit.</p>
   <input id="search" type="search" placeholder="Find a recording" aria-label="Find a recording">
   <ol id="credits"></ol>
   <p class="links"><a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
@@ -95,6 +113,7 @@
 <script defer src="objects.js"></script>
 <script defer src="field.js"></script>
 <script defer src="render.js"></script>
+<script defer src="compare.js"></script>
 <script defer src="app.js"></script>
 </body>
 </html>

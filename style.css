@@ -145,3 +145,35 @@ a{color:var(--teal)}
 #display{margin-right:auto}
 @media(max-width:675px){#line{gap:8px;margin-bottom:0}#begin{font-size:11px;padding:5px 7px;gap:4px}#line #display{margin-right:46px;line-height:1.2}#fps{top:31px}}
 @media(max-height:530px){#begin{padding:2px 6px;font-size:11px}#line{margin-bottom:0}}
+
+/* The recording is decoded by the browser, never sampled from the GPU. */
+#clipStage{position:absolute;inset:0;z-index:-1;overflow:hidden;background:#0b141b;pointer-events:none}
+#film{position:absolute;left:0;top:0;object-fit:fill;transform-origin:0 0;pointer-events:none}
+#streamState{position:absolute;transform:translate(-50%,-50%);padding:8px 10px;border-radius:8px;color:var(--teal);background:#0a141ce3;font-size:12px;text-align:center;max-width:min(240px,40vw);box-shadow:0 4px 20px #0003}
+#wipe{position:absolute;top:0;height:100%;width:0;pointer-events:none}
+#wipe>div{height:100%;width:1.5px;background:linear-gradient(transparent 3%,#b5eae4cc 16%,#b5eae4cc 78%,transparent 94%);box-shadow:0 0 3px #0004}
+#wipe.fixed>div{background:linear-gradient(transparent 3%,#759ca876 16%,#759ca876 80%,transparent 94%)}
+#handle{pointer-events:auto;position:absolute;left:0;top:51%;transform:translate(-50%,-50%);width:38px;height:38px;border-radius:50%;padding:6px;cursor:ew-resize;touch-action:none;background:#102b33ec;border:1px solid var(--teal);color:var(--teal);box-shadow:0 5px 18px #07111950}
+#handle:hover{background:#154453}
+#wipe.fixed #handle{display:none}
+#compare{color:var(--teal)}
+#compare[aria-pressed=true]{background:#24464b;color:#bcf8eb}
+#sourceBox{padding-top:13px;padding-bottom:12px}
+#camera{display:block;width:100%;font:inherit;font-size:12px;line-height:1.4;border-radius:6px;background:#20323e;color:#d9edf2;border:1px solid #a2c7d040;padding:6px 5px;cursor:pointer;text-overflow:ellipsis}
+#camera:focus-visible{outline:1px solid var(--teal);outline-offset:3px}
+.sourceMeta,.pairButtons{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.sourceMeta{margin:10px 1px;color:#a4bccc;font-size:11px}
+#sourceFrame{font:10px var(--mono)}
+.pairButtons button,#retry{border:1px solid #a6cfd332;background:#7da9bd0f;border-radius:6px;padding:5px 8px;font-size:12px}
+.pairButtons button:first-child{flex:1}
+.pairButtons button[aria-pressed=true]{background:#214247}
+#retry{width:100%;margin-top:6px;color:var(--teal)}
+#tools #north:disabled{opacity:1;cursor:default}
+@media(max-width:1240px){#method span{display:none}}
+@media(max-width:860px){.actions button{font-size:12px;padding:6px}.actions{gap:0}nav button{padding:7px 9px}}
+@media(max-width:750px){.actions button{padding:5px}#compare{gap:3px}}
+@media(min-width:676px) and (max-width:746px){#compare{font-size:0;gap:0}}
+@media(max-width:380px){#compare{font-size:11px}.actions button{padding:4px}#compare svg{display:none}}
+@media(max-height:530px) and (max-width:735px){#compare{font-size:0;gap:0}#compare svg{display:block}}
+@media(max-width:675px){#fps{top:5px}#line #display{margin-right:0;max-width:calc(100% - 120px)}.brand .mono{letter-spacing:.06em;font-size:8px}.brand{white-space:nowrap}.actions button{gap:3px}}
+@media(max-width:372px){.brand .mono{display:none}header{padding-left:9px;padding-right:9px}h1{font-size:16px}}

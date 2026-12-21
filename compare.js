@@ -1,0 +1,282 @@
+'use strict';
+// Only opt-in creates a video request. The page never copies pixels from
+// the cross-origin media. A CSS transform registers the native video plane.
+const Comparison=(()=>{
+ let library,enabled=false,sbs=false,swapped=false,split=null,chosen=0,key=0,mode=-1;
+ let video,stage,divider,state,picker,failed=false,awaiting=false,ready=false;
+ let wanted=-1,requestTime=0,serial=0,attempt=0,delayMessage=0,clock=null,server=0,presented=-1,callback=0;
+ let preroll=-1;
+ // Mirrors listed by Internet Archive for this item, followed by the
+ // canonical resolver in case the item moves to a different server.
+ const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
+ const orders=[[146,51,151,129,156,179,36,56,2,18,55],[156,18,179,2,146,151,51,129,36],[146,129,55,151,51,36]];
+ const range=id=>{
+  const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
+  return [a.start,b.start+b.samples.length-1];
+ };
+ const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
+ const fallback=()=>view===1?156:146;
+ const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
+ const exposureIndex=sec=>(sec-library[key].origin)*library[key].rate;
+ function frameAt(id,n){
+  const v=library[id].views;
+  function pose(group){
+   if(!group)return null;
+   const q=group.samples[n-group.start];
+   if(!q)return null;
+   return {frame:q[0],mat:q.slice(1,7),axis:q.length===13?q.slice(7):group.axis};
+  }
+  const a=pose(v.early),b=pose(v.late);
+  if(!a||!b)return a||b;
+  const length=v.early.start+v.early.samples.length-1-v.late.start;
+  const u=smooth((n-v.late.start)/Math.max(1,length));
+  return {frame:u<.5?a.frame:b.frame,mat:a.mat.map((x,i)=>x+(b.mat[i]-x)*u),axis:a.axis};
+ }
+ function populate(){
+  mode=view;picker.replaceChildren();
+  for(const id of orders[view]){
+   if(!library[id])continue;
+   const [lo,hi]=range(id),[a,b]=head().interval;
+   if(hi<a||lo>b)continue;
+   const item=library[id],partial=lo>a||hi<b;
+   const name=item.name+' · '+item.angle+(partial?'  ('+seconds(Math.max(lo,a))+'–'+seconds(Math.min(hi,b))+' s)':'');
+   picker.add(new Option(name,id));
+  }
+ }
+ function message(s){
+  if(state.textContent!==s)state.textContent=s;
+  state.hidden=!s;
+ }
+ function release(){
+  if(callback)video.cancelVideoFrameCallback(callback);
+  presented=-1;callback=0;preroll=-1;
+  serial++;clearTimeout(attempt);clearTimeout(delayMessage);
+  key=0;ready=failed=awaiting=false;clock=null;wanted=-1;
+  video.pause();video.removeAttribute('src');video.load();video.style.visibility='hidden';
+  $('retry').hidden=true;
+ }
+ function problem(msg){
+  if(!enabled||!key||failed)return;
+  if(server+1<hosts.length){load(key,server+1);invalidate();return}
+  failed=true;ready=awaiting=false;clearTimeout(attempt);clearTimeout(delayMessage);clock=null;
+  video.pause();video.style.visibility='hidden';$('retry').hidden=false;
+  message(msg);$('sourceFrame').textContent='Unavailable';
+  if(running)pause()
+ }
+ function load(id,via=0){
+  release();
+  key=id;server=via;const item=library[id],run=serial;
+  const url=hosts[via]+'WTC_1_200_Collapse/'+encodeURIComponent(item.file);
+  picker.value=String(id);picker.title=picker.selectedOptions[0]?.textContent||item.name;
+  $('origin').href='https://archive.org/details/WTC_1_200_Collapse/'+encodeURIComponent(item.file);
+  $('sourceFrame').textContent='Connecting…';
+  message(via?'Trying another Archive server…':'Loading '+item.name+'…');
+  const [w,h]=item.wh,[x,y,r,b]=item.crop;
+  video.style.width=w+'px';video.style.height=h+'px';
+  video.style.clipPath='inset('+[y,w-r,h-b,x].map(s=>s+'px').join(' ')+')';
+  video.muted=true;video.preload='auto';video.src=url;
+  if(video.requestVideoFrameCallback){
+   const record=(_,meta)=>{
+    if(run!==serial)return;
+    presented=Math.round(exposureIndex(meta.mediaTime));
+    if(preroll>=0&&presented===preroll&&!video.seeking){
+     preroll=-1;video.pause();reveal();
+    }
+    callback=video.requestVideoFrameCallback(record);
+   };
+   callback=video.requestVideoFrameCallback(record);
+  }
+  attempt=setTimeout(()=>{if(run===serial&&!ready)problem('Recording timed out. Try another view.')},via===2?23000:10500);
+ }
+ function set(id,layout=sbs){
+  if(!library)return;
+  enabled=!!id;sbs=layout;chosen=+id||0;mode=-1;
+  press($('compare'),enabled);press($('side'),sbs);press($('swap'),swapped);
+  $('sourceBox').hidden=stage.hidden=divider.hidden=!enabled;
+  $('north').disabled=enabled;$('north').title=enabled?'Camera follows the recording':'Tower north';
+  document.querySelector('.help').textContent=enabled?'Drag to pan  ·  Scroll to zoom  ·  C for free orbit':'Drag to orbit  ·  Scroll to zoom  ·  Shift + drag to pan';
+  if(!enabled){release();if(running)start()}
+  else{populate();$('panel').scrollTop=0}
+  invalidate()
+ }
+ function ensure(){
+  if(!enabled)return;
+  const n=Math.round(t);
+  if(mode!==view){populate();chosen=fallback()}
+  if(!valid(chosen,n))chosen=fallback();
+  const active=chosen;
+  if(key!==active)load(active);
+  let pose=frameAt(active,n);
+  // Handheld registration follows the decoded image, even if the browser
+  // repeats it while the model is interpolating between exposure times.
+  if(running&&ready&&presented>=0&&Math.abs(pose.frame-presented)<=4&&pose.frame!==presented){
+   const dir=presented<pose.frame?-1:1;
+   for(let j=1;j<=6;j++){
+    const q=frameAt(active,n+j*dir);
+    if(q?.frame===presented){pose=q;break}
+   }
+  }
+  return {...pose,id:active,n}
+ }
+ function select(id){
+  // Two close-ups cover only a small part of the frame. Open at the
+  // corresponding inspection scale when coming from the wider view.
+  if(view===0&&id===18){choose(1,1);populate()}
+  else if(view===0&&id===56&&chapter!==0)preset(0);
+  chosen=id;
+  const [a,b]=limits(),[lo,hi]=range(id);
+  if(!valid(id,Math.round(t))){
+   seek(clamp(Math.round(t),Math.max(lo,a),Math.min(hi,b)));
+   if(t===hi&&hi<b)seek(Math.max(a,lo));
+  }
+  clock=null;invalidate();
+ }
+ function reveal(){
+  if(failed||!enabled||video.seeking||video.readyState<2||wanted<0)return;
+  if(preroll>=0){
+   if(video.paused){
+    const run=serial;video.playbackRate=.25;
+    video.play().catch(e=>{if(run===serial&&preroll>=0&&e.name!=='AbortError')problem('Unable to cue this frame.')});
+   }
+   return;
+  }
+  if(!running&&Math.abs(video.currentTime-wanted)>.47/library[key].rate&&presented!==Math.round(exposureIndex(wanted)))return;
+  clearTimeout(attempt);clearTimeout(delayMessage);
+  ready=true;video.style.visibility='visible';message('');
+  $('sourceFrame').textContent='Frame '+Math.round(exposureIndex(wanted));
+  if(running)playMovie();
+ }
+ function playMovie(){
+  if(!enabled||failed||!ready||!running||awaiting||video.seeking)return;
+  if(video.playbackRate!==rate)video.playbackRate=rate;
+  if(video.paused){
+   const run=serial;
+   awaiting=true;
+   video.play().catch(err=>{
+    if(run===serial&&running&&err.name!=='AbortError')problem('Playback unavailable. Retry or choose another view.')
+   }).finally(()=>{if(run===serial)awaiting=false});
+  }
+ }
+ function position(raw,force=false){
+  const fps=library[key].rate,goal=exposureTime(raw);
+  if(!force&&Math.abs(wanted-goal)<.001)return;
+  wanted=goal;preroll=-1;
+  if(video.readyState<1||failed)return;
+  const jump=Math.abs(video.currentTime-goal);
+  if(jump<.0025){reveal();return}
+  presented=-1;ready=false;clock=null;requestTime=performance.now();clearTimeout(delayMessage);clearTimeout(attempt);
+  if(jump>2.5/fps){video.style.visibility='hidden';message('Finding frame…')}
+  else delayMessage=setTimeout(()=>{if(!ready)message('Finding frame…')},275);
+  attempt=setTimeout(()=>problem('Recording stalled. Retry or choose another view.'),server===2?23000:12000);
+  // Some media decoders seek straight to the next keyframe when asked
+  // for the exposure immediately preceding it. Decode across that one
+  // boundary, then hold the requested frame when it is actually presented.
+  if(!running&&video.requestVideoFrameCallback&&library[key].keys.includes(raw+1)){
+   preroll=raw;
+   if(video.currentTime>goal)video.style.visibility='hidden';
+   video.currentTime=goal-.48/fps;
+  }else video.currentTime=goal;
+ }
+ // A paused single-step is presented once. Brief adjacent seeks can complete
+ // before the WebGL draw, so the source and geometry change together.
+ function prepare(){
+  if(!enabled)return true;
+  const p=ensure();if(failed)return true;
+  const f=library[key].rate,goal=exposureTime(p.frame);
+  if(!running){
+   clock=null;if(!video.paused&&preroll<0)video.pause();
+   const same=Math.abs(wanted-goal)<.001;
+   if(!same||(!video.seeking&&ready&&Math.abs(video.currentTime-goal)>.4/f))position(p.frame,true);
+   if(!ready&&(video.seeking||preroll>=0)&&video.style.visibility==='visible'){
+    if(performance.now()-requestTime<220)return false;
+    video.style.visibility='hidden';message('Finding frame…')
+   }
+  }else if(wanted<0||!clock&&Math.abs(video.currentTime-goal)>.067)position(p.frame);
+  if(running&&ready)playMovie();
+  return true
+ }
+ // The media clock is authoritative while playing. Buffering pauses the
+ // animation. Interpolate the 30 Hz model at the display refresh rate.
+ function advance(now){
+  if(!enabled||failed)return null;
+  if(mode!==view||!key||!ready||video.paused||video.seeking||video.readyState<2){
+   if(ready&&video.paused)playMovie();
+   return t;
+  }
+  const seconds=video.currentTime;
+  if(!clock||clock.speed!==rate){
+   clock={origin:t,start:seconds,speed:rate};
+  }
+  const next=clock.origin+(seconds-clock.start)*30;
+  return Math.max(t,next)
+ }
+ function align(w,h,center,cy){
+  const mobile=smallScreen();
+  const a=mobile?0:Math.min(272,w*.236),b=mobile?0:Math.min(106,w*.095);
+  const mid=(w+a-b)*.5,half=(w-a-b)*.5;
+  const x=sbs?mid:(split===null?center:split*w);
+  const sign=swapped?-1:1;
+  const model=sbs?mid+sign*half*.5:center;
+  const media=sbs?mid-sign*half*.5:center;
+  divider.style.left=x+'px';divider.classList.toggle('fixed',sbs);
+  $('handle').setAttribute('aria-valuenow',String(Math.round(x/w*100)));
+  stage.style.clipPath=swapped?'inset(0 0 0 '+x+'px)':'inset(0 '+(w-x)+'px 0 0)';
+  state.style.left=(sbs?media:swapped?(x+w-b)/2:(x+Math.min(x*.4,a))/2)+'px';
+  state.style.top=cy+'px';
+  return {model,media,half:sbs?half:0}
+ }
+ function transform(pose,axes,target,cx,cy,magnify){
+  const {axis,mat,frame}=pose;
+  const [R,V,D]=axes,L0=axis[2],delta=sub(target,axis.slice(3));
+  const L=L0-dot(delta,D),kx=dot(delta,R)/L,ky=dot(delta,V)/L;
+  const [a,b,dx,c,d,dy]=mat,scale=magnify*(L/L0)/(a*d-b*c);
+  const u=L0*(a*kx+b*ky)+dx,v=L0*(c*kx+d*ky)+dy;
+  const A=d*scale,B=c*scale,C=-b*scale,E=-a*scale;
+  const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
+  video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
+  if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+  return [kx,ky,1/L]
+ }
+ function restore(q){
+  if(!library)return;
+  const id=+q.get('source');
+  swapped=q.get('swap')==='1';
+  split=q.has('split')&&Number.isFinite(+q.get('split'))?clamp(+q.get('split'),.01,.99):null;
+  set(orders[view].includes(id)&&library[id]?id:0,q.get('layout')==='side');
+ }
+ function share(q){
+  if(!enabled)return;
+  q.set('source',String(key||chosen));
+  if(sbs)q.set('layout','side');if(swapped)q.set('swap','1');
+  if(split!==null)q.set('split',split.toFixed(4));
+ }
+ function bind(data){
+  library=data;
+  if(!library){$('compare').disabled=true;$('compare').title='Camera data unavailable';return}
+  video=$('film');stage=$('clipStage');divider=$('wipe');state=$('streamState');picker=$('camera');
+  video.onloadedmetadata=()=>{if(enabled&&key&&wanted>=0)position(Math.round(exposureIndex(wanted)),true)};
+  video.onseeked=video.oncanplay=video.onloadeddata=()=>{if(enabled&&key&&wanted>=0&&!video.seeking)reveal()};
+  video.onwaiting=()=>{if(enabled&&running&&!failed&&!video.seeking)message('Buffering…')};
+  video.onplaying=()=>{if(enabled&&!failed)message('')};
+  video.onerror=()=>{if(enabled&&video.error&&key)problem('Archive video unavailable. Choose another view or retry.')};
+  video.onended=()=>{if(enabled&&running){if(t>=limits()[1]-2){t=limits()[1];pause()}else problem('End of this recording. Choose another view.')}};
+  $('compare').onclick=()=>{set(enabled?0:fallback());hidePanel()};
+  $('retry').onclick=()=>{if(enabled){load(key||chosen);invalidate()}};
+  picker.onchange=()=>{select(+picker.value);picker.blur();hidePanel()};
+  $('side').onclick=()=>{sbs=!sbs;press($('side'),sbs);invalidate()};
+  $('swap').onclick=()=>{swapped=!swapped;press($('swap'),swapped);invalidate()};
+  const handle=$('handle');
+  const place=x=>{split=clamp(x/innerWidth,.01,.99);align(W,H,px,py)};
+  handle.onpointerdown=e=>{e.preventDefault();handle.setPointerCapture(e.pointerId);place(e.clientX)};
+  handle.onpointermove=e=>{if(handle.hasPointerCapture(e.pointerId))place(e.clientX)};
+  handle.ondblclick=()=>{split=null;align(W,H,px,py)};
+  handle.onkeydown=e=>{
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();e.stopPropagation();place(divider.offsetLeft+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?40:8))
+   }
+  };
+ }
+ return {bind,restore,share,ensure,prepare,align,transform,advance,
+  resetTime(){clock=null;wanted=-1;ready=false;preroll=-1},
+  get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return sbs}};
+})();
