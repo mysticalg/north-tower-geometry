@@ -8,8 +8,11 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 - **Play from start** follows the full 34.73 seconds in **Overview** from the first motion through the cloud descent and the exposed remnants. It uses the selected speed. Press Home or End to jump to either end of the current study.
 - **Overview** shows the estimated cloud, tower, debris and remnants in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
+- [Antenna tilt](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=6&t=0) follows the two bright sections of the shaft. **Tracked features** adds the path of the upper band.
 - **Debris** follows a broad open frame and a smaller turning object. **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
 - **Remnants** follows exposed edges after the main descent. Widths are illustrative and missing observations can leave gaps.
+- [Hanging puffs](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=7&t=252&features=1) follows the bright tuft. **Tracked features** reveals the nearest supported positions of the bright rim and the shorter dark finger.
+- [Chimney](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=8&t=420) stays on the upright column past the original 14-second boundary. [Downwind plume](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=9&t=900) holds the wider arc. Play, scrub or step through the full 34.73 seconds from any of these cameras.
 - **Compare** (C) lines the model up with a selected recording. Move the divider or choose **Side by side**. Drag to pan both views, use the wheel to zoom and press C again to return to orbit. On small screens the source menu is in **Controls**.
 - Drag to orbit, scroll to zoom, and hold Shift while dragging to pan. On a touchscreen, pinch to zoom and use two fingers to pan.
 - Space plays or pauses. Left and right step by one sample. Add Shift for a one-second step. D opens the debris view. R resets the camera. The link button preserves the time, camera and visible layers.
@@ -24,7 +27,21 @@ The coordinate system uses the tower faces as axes. Positive X is tower east, po
 
 Multiple releases can show one camera. A track can follow contrast on a moving cloud, a shadow or a solid object. A single physical feature can generate multiple tracks. Projection error measures agreement between sampled images, with no guarantee of equivalent 3D accuracy.
 
-The suspended plume uses edge measurements in eight recordings (36, 51, 55, 129, 146, 151, 156 and 179). Each fit uses the available angles at a given time and height. Regularization fills gaps. The crest of the descending cloud is estimated from seven views through about 17 seconds. The near-ground spread behind obstructions is illustrative. The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. This broader region may include dust and cannot be identified as a solid object.
+The antenna track spans 148 samples from 0 to 4.90 s. A regularized curve fits position and shaft direction to the centers, edges and local slopes of two contrasting bands. The initial upper center is set at 505.6 m above the concourse, with 45.5 m between bands. Both dimensions are approximate. The lower band drops out of view earlier, with gaps in coverage before its last three-file reading at 3.80 s. The last part of the fit relies on the upper band and its local slope. The roof inherits this orientation as an approximation. The last, partially visible transition beyond 4.90 s is extrapolated and excluded from the table.
+
+For a consistency check, each of the 14 contributing recordings was removed from the final curve fit in turn while keeping the camera solutions, tracking windows and initial reference offsets fixed. Over 2,609 band observations, the median projected discrepancy in the omitted recordings was 0.60 m at tower scale. The 90th percentile was 2.01 m. Shared camera material, time offsets, viewpoint errors and the assumed dimensions all affect these figures. The table lists file IDs accepted at each sample. It counts the two bands separately, so the same recording can occur in both lists.
+
+### Upper dust and smoke
+
+The bright tuft and adjacent shoulder are fitted separately from the faster downward motion. The fit uses image tracks propagated in both directions from several times, including the group of 39 candidate landmarks at 8.40 s. The matching windows cover 12 recordings (56, 146, 129, 69, 51, 151, 55, 73, 15, 130, 39, 161). The shorter dark finger is fitted from its boundary in at least three of five recordings (146, 69, 56, 36, 55). The [landmark table](data/crown.csv) gives 62 bright-rim samples with gaps between 4.40 and 20.40 s, and 169 dark-edge samples between 6.83 and 12.43 s. The initial bright-rim reference has no independent residual. Discrepancies are computed over the contributing projections at tower scale. The number of files can exceed the number of independent views.
+
+There are 55 moving geometric supports. Their positions follow the tracks, the time-varying motion of nearby features and an estimated continuation where material is obscured. Shapes, growth, joining folds and small-scale appearance are inferred. A feature in turbulent dust can cease to be identifiable long before the dust disappears. Individual landmark labels stop at the last supported match. The colored layers are visual aids.
+
+The chimney uses height-dependent sections fitted to image contours. They incorporate the late edge study in eight recordings (36, 51, 55, 129, 146, 151, 156 and 179). The turning upper profile uses wider shots, including 27, 39, 41, 64 and 123. The upper sky line and the shaded lower edge are estimated separately along a downwind axis. Each fit uses the available angles at a given time and height. Camera perspective and regularization link the sections. The visible surface uses interpolated cross-sections and advected detail. Width, the back side and the far end are less constrained. The fade shows a loss of coverage and does not measure smoke density.
+
+### Lower cloud and remnants
+
+The crest of the descending cloud is estimated from seven views through about 17 seconds. The near-ground spread behind obstructions is illustrative. The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. This broader region may include dust and cannot be identified as a solid object.
 
 The public edition contains viewer code, numerical geometry, source labels and reference links. Source recordings, stills, audio and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
 
@@ -38,12 +55,16 @@ The two sides share a perspective projection, a time mapping and a pan/zoom cent
 
 | File | Contents |
 | --- | --- |
+| [data/mast.csv](data/mast.csv) | Upper antenna band coordinates, upward unit vector, projected residuals, file IDs and estimated inclination |
 | [data/debris.csv](data/debris.csv) | Estimated reference positions, directions, view counts and projection residuals for the two fragments |
 | data/debris.json | Time-indexed fragment poses. The reference for A is an edge tip. Its two vectors span the fitted frame. B uses an estimated center and a long axis. |
-| data/scene.json | Estimated cloud height bands, early puff track, file labels and coverage |
+| data/scene.json | Estimated cloud height bands, antenna fit, early puff track, file labels and coverage |
 | data/motion.deflate | Short feature tracks, zlib-compressed little-endian unsigned 16-bit rows of eight fields. Each row stores segment, tick, XYZ scaled by 60 and offset by 28500, file count, residual × 100 and ray angle × 10. |
 | data/profiles.bin and data/ridges.bin | Quantized cross sections and displacement samples |
-| data/hanging.bin | Suspended plume sections at 367 times from sample 310 to 1042 in steps of two. Each time row holds two sets of 83 RGBA8 samples, from 134 to 462 m in steps of 4 m. The first stores center, mean radius and fit weight. The second stores second-harmonic support coefficients. |
+| [data/crown.csv](data/crown.csv) | Landmark coordinates, file counts and projection discrepancies for the bright rim and dark finger |
+| data/crown.bin | 492 time rows from tick 60 to 1042 in steps of two. Each holds 55 groups of four little-endian unsigned 16-bit numbers for XYZ and radius in centimetres. Subtract 25,000 from X and Y before scaling. |
+| data/hanging.bin | Suspended plume sections at 522 times from sample 0 to 1042 in steps of two. Each row holds two sets of 109 RGBA8 samples, from 134 to 566 m in steps of 4 m. The first stores center, mean radius and additional edge weight. The second stores second-harmonic support coefficients. |
+| data/outflow.bin | 175 rows of 404 RGBA8 samples along the downwind axis, spaced 4 m apart. Each stores upper and lower heights, lateral offset and half-width. The time interval is six ticks with a shorter final interval. |
 | data/remnants.json and data/profiles.deflate | Estimated vertical sections and sparse silhouette support |
 | data/cameras.json and compare.js | Source filenames, per-sample frame numbers, sensor transforms, camera axes, stream controls and comparison layouts |
 | field.js and render.js | Estimated cloud surface, WebGL 2 renderer, depth test and geometry interpolation |

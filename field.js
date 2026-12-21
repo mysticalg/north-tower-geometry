@@ -1,8 +1,17 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
 // The wake of fragment A is attached to its estimated path. Unobserved folds are illustrative.
+// Visible descending rim from seven views, every four ticks from 310 through
+// 518. The final samples lie at 520 and an inferred position behind roofs.
+const descendingEdge=[293.47,292.68,291.05,288.96,286.8,284.79,282.97,281.25,279.66,278.32,277.31,276.57,275.76,274.61,273.14,271.62,270.22,268.8,267.15,265.2,263.1,260.98,258.85,256.7,254.52,252.35,250.22,248.07,245.74,243.14,240.4,237.98,236.22,235.07,234.15,233.08,231.71,230.19,228.63,226.92,224.81,222.27,219.52,216.79,214.22,211.95,210.03,208.31,206.61,204.9,203.19,201.52,200.02,198.78,197.54];
+function crestAt(n){
+ if(n>520)return 199.4-Math.min(95,(n-520)*.31);
+ const u=Math.max(0,(n-310)/4),i=Math.floor(u),f=u-i,y=descendingEdge;
+ const a=y[i],b=y[i+1],v=(b-y[Math.max(0,i-1)])*.5,w=(y[i+2]-a)*.5;
+ return a+(b-a)*(3-2*f)*f*f+f*(1-f)*((1-f)*v-f*w);
+}
 function makeField(shape, ridgeFit, refinement=1, emit=null) {
 const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-let volume;
+let volume,frameIndex=0,gridScale=1,emittingFall=false,fallingBy=0,expansion=1;
 // Sample the spatiotemporal displacements found in the 10 image sequences.
 function displ(n,s,a,ch){
  let A=mod(a)/5,S=clamp(s*10,0,9.9999)
@@ -24,7 +33,15 @@ function knot(row,t){
  return ret
 }
 function puff(x,y,z,r){
+ if(emittingFall&&frameIndex>420){
+  const t=(frameIndex-420)/30;
+  // Only the falling front descends. The upper lobes keep their own poses.
+  z-=fallingBy;
+  x*=expansion;y*=expansion;
+  r*=1.-smooth01((t-2.96)/3.05);
+ }
  if(r<.72||z+r<3||z-r>422)return
+ x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
  x=x/pitch+NX*.5-.5;y=y/pitch+NX*.5-.5;z=z/pitch+3*refinement-.5
  const R=r/pitch,D=R+3.65*refinement,Q=D*D
@@ -42,9 +59,6 @@ function puff(x,y,z,r){
 // Distinct crest visible above the lower curtain, a hanging NE tuft, other east and west lobes.
 // Sparse control points interpolate visual landmarks. Their depth, growth and wake are estimates.
 const wisps=[
- [[2.2,6,31,359,1],[3.3,9,43,361,9],[4.8,13,51,358,14],[6.4,16,58,355,16],[8.5,17,64,351,15],[10.8,20,69,346,14],[14,26,69,330,13]],
- [[3.1,30,14,354,2],[4.7,47,18,345,10],[6.8,69,20,346,15],[8.5,89,18,339,19],[11,101,17,330,25],[14,114,12,318,30]],
- [[3.7,31,26,335,2],[5,53,29,333,8],[6.7,75,29,332,12],[8.4,94,30,319,13],[10.6,107,35,306,15],[14,122,39,289,14]],
  [[4.1,-29,26,336,2],[5.6,-51,31,336,8],[7.9,-73,28,311,12],[10.5,-95,25,282,13],[13,-109,22,250,21]],
  [[4.8,-12,33,333,2],[6,-23,56,331,7],[8.7,-30,74,309,9],[11,-31,88,276,11],[14,-36,104,224,19]],
  shape.wake
@@ -53,12 +67,19 @@ const isolated=[
  [[4.47,-7,31,269,.45],[4.77,-7,35,268,2.55],[5.16,-7,39,266.5,3.8],[5.57,-7,43,264,5.3],[6.08,-6,46,259,6.4],[6.6,-5,49,250,6]],
  [[4.48,-31,27,269,.4],[4.77,-36,27,268,2.3],[5.16,-40,27,267,3.7],[5.62,-44,28,264,4.8],[6.1,-47,28,258,5.3],[6.56,-49,29,249,6]]
 ]
-function updateCloud(n){
+function updateCloud(frame){
+ const n=Math.min(frame,420);
+ frameIndex=frame;
+ fallingBy=crestAt(420)-crestAt(frame);
+ const ageAfter=Math.max(0,(frame-420)/30);
+ expansion=1+ageAfter*.031+.043*(1-Math.exp(-ageAfter*.72));
+ gridScale=1+.30*smooth01((frame-431)/469);
+ emittingFall=true;
  if(!emit)volume=new Uint8Array(NX*NX*NZ)
 
  const t=n/30
  if(!emit)volume.fill(255)
- if(t>=1.22){
+ if(t>=1.22&&frame<=604){
   let rnd=i=>{let r=Math.sin(i*716.3+43.1)*11152.451;return r-Math.floor(r)}
   // A lofted cluster leaves a progressively wider, slowly settling trail.
   function stream(keys,ind,jet){
@@ -96,21 +117,22 @@ function updateCloud(n){
    }
   }
   // A separate, solved bright feature. Taper a wake behind it on the visible interval.
-  if(n>=41&&n<=174)for(let k=0;k<23&&n-k>=41;k++){
-    const q=shape.jet[n-k-41];if(q)puff(q[0],q[1],q[2],q[3]*(1-k/28))
-  }
-  wisps.forEach((v,j)=>stream(v,j,false));isolated.forEach((v,j)=>stream(v,j,true))
-  // The suspended folds coalesce in the two northern records as the lower dust drops.
-  let late=smooth01((t-7.5)/4.2)
-  if(late>.008){
-   for(let k=0;k<=14;k++){
-    let s=k/14,top=340+13*Math.sin(2.8*s)-12*Math.sin(s*7.1)
-    for(let j=0;j<=11;j++){
-     let a=j/11,r=(10+10*Math.sin(s*3.14)+5*a)*late
-     puff((17+79*s)*(1-a*.21)+5*Math.sin(a*5+s*3.1),55-41*s+8*Math.sin(s*7+a*2),top-(top-shape.bands[n][0]+2)*a,r)
+  if(n>=41&&n<220)for(let k=0;k<23&&n-k>=41;k++){
+    const q=shape.jet[Math.min(n,174)-k-41];if(!q)continue;
+    const dt=Math.max(0,n-174)/30;
+    const x=q[0]+dt*6.1,y=q[1]-dt*3.4,z=q[2]-dt*1.55,r=q[3]*(1-k/28)*(1-smooth01(dt/1.43));
+    puff(x,y,z,r)
+    if(k===0){
+     // The tracked highlight is part of a rising fold. Follow the crest into
+     // the nearest shoulder until its base becomes indistinct.
+     for(let l=1;l<=15;l++){
+      const w=l/15;
+      const tilt=smooth01((n-110)/64);
+      puff(x+w*(6.8+tilt*18)+Math.sin(w*6)*1.9,y+(5.-tilt*11)*w,z-w*clamp(z-shape.bands[n][0]+11,7,34),r*(.86+1.11*w+.18*Math.cos(w*9)))
+     }
     }
-   }
   }
+  wisps.forEach((v,j)=>stream(v,j+3,false));isolated.forEach((v,j)=>stream(v,j,true))
   const age=t-1.25, band=shape.bands[n],mid=band[1],bottom=band[2],top=band[0]
   const main=knot([[1.25,30],[2,37],[3,47],[4.8,63],[6.5,81],[8.5,101],[10,115],[12,128],[14,145]],t)[0]
   const fac=smooth01(age/2.4)
@@ -123,7 +145,12 @@ function updateCloud(n){
    let start=smooth01(l/1.6)
    let width=(main*.132+3.25)*(.76+.52*rnd(j*2))*start
    let reach=main*size-width*.65+fac*(5+5*Math.sin(a+1.3))
-   let z0=top-(.11+.13*rnd(j+9))*(top-mid)-width*.72+fac*(rnd(j+83)-.5)*19+26*smooth01((t-9.4)/4.3)
+   // Rising rim above the falling front. From tick 310 the visible rim
+   // follows the multi-view height curve, independently of the lower tips.
+   const rim0=knot([[0,0],[4.5,0],[6.3,4],[8.4,6],[10.33,4],[11.53,13.2]],t)[0]
+   const rim=rim0+(crestAt(n)-top-rim0)*smooth01((n-310)/28)
+   const arch=.25+.75*smooth01((t-5.75)/3.1)
+   let z0=top+rim-(.11+.13*rnd(j+9))*(top-mid)*(1-.84*arch)-width*.79+fac*(rnd(j+83)-.5)*18
    let drop=fall+(1-fall)*.51*smooth01((t-8.65)/4.55)
    let dz=Math.max(6,z0-mid+(mid-bottom)*drop-width*.64)
    let u0=31.8/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))
@@ -132,13 +159,19 @@ function updateCloud(n){
    let count=38
    for(let k=0;k<=count;k++){
     let s=k/count
-    let wave=1.36*l-5.1*s+j*3.11
+    let wave=1.36*(l+1.65*(1-Math.exp(-ageAfter/1.65)))-5.1*s+j*3.11
     let r=width*(.92+.18*Math.sin(4.4*s+.31*j)+.084*Math.cos(wave))*(1-.69*s*s*s*s)
     let rho=f0+(reach-f0)*Math.sin((.01+s*.94)*1.54)+r*.17*Math.sin(9*s+j)
     let psi=a+(.076*Math.sin(j*5.65+s*2.92)+.022*Math.sin(s*9+j))*fac
     let shift=displ(n,s,theta,0)
     rho+=shift*fac+r*.11*Math.sin(wave)+(.58+rnd(j*2+8))*s*s*fac*(main-54)*.086
-    psi+=displ(n,s,theta,1)*fac/Math.max(24,rho)
+    let side=displ(n,s,theta,1);
+    if(frame>420){
+     const carry=1.4*(1.-Math.exp(-ageAfter*2.2));
+     rho+=carry*clamp(shift-displ(410,s,theta,0),-1.8,1.8);
+     side+=carry*clamp(side-displ(410,s,theta,1),-1.8,1.8);
+    }
+    psi+=side*fac/Math.max(24,rho)
     let h=z0-dz*s*s+r*.14*Math.sin(s*8+2*j)
     let x=rho*Math.sin(psi),y=rho*Math.cos(psi)
     puff(x,y,h,r)
@@ -164,7 +197,105 @@ function updateCloud(n){
    }
   }
  }
+ emittingFall=false;
+ if(frame>=60)upperLobes(frame)
  return volume
+}
+// Interpolate the fitted motion of the small upper features. Never bind
+// these to the height field of the faster, descending lower curtain.
+function upperLobes(frame){
+ const data=shape.crown;
+ const n=(frame-60)*.5,i=Math.floor(n),frac=n-i,count=55;
+ const a=i*count*4,b=Math.min(i+1,491)*count*4;
+ const read=k=>(data[a+k]+(data[b+k]-data[a+k])*frac)*.01;
+ const row=[];
+ for(let j=0;j<count;j++){
+  const k=j*4,x=read(k)-250,y=read(k+1)-250,z=read(k+2);
+  const r=read(k+3)*(j<20?.81:j<28?.81:j<29?.85:j<39?.88:1);
+  row.push([x,y,z,r]);
+  puff(x,y,z,r);
+  if(r<2.3)continue;
+  // Sub-lobes are display detail, registered to the moving supports.
+  const age=(frame-252)/30;
+  for(let h=0;h<8;h++){
+   const spin=j*2.563+h*2.40+age*(j%2?.11:-.075);
+   const v=.92-.26*h;
+   const rxy=r*.91*Math.sqrt(1-v*v);
+   puff(x+rxy*Math.cos(spin),y+rxy*Math.sin(spin),z+.9*r*v,r*(.32+.116*Math.sin(j*2.3+h*1.975)));
+  }
+ }
+ function bridge(pts,pressure){
+  for(let i=1;i<pts.length;i++){
+   const p=row[pts[i-1]],q=row[pts[i]];
+   if(Math.min(p[3],q[3])<1.)continue;
+   const count=Math.min(23,Math.ceil(Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])/Math.max(2.,Math.min(p[3],q[3])*.57)));
+   for(let j=1;j<count;j++){
+    const f=j/count,lerp=k=>p[k]+(q[k]-p[k])*f;
+    puff(lerp(0),lerp(1),lerp(2),lerp(3)*(1.-pressure*Math.sin(Math.PI*f)))
+   }
+  }
+ }
+ bridge([0,3,17,15,20,22,23,25,27,28],.14);
+ bridge([8,10,11,14,21,23],.18);bridge([5,4,9,16,20,24,25],.18);
+ bridge([29,30,31,32,45,46,53],.14);bridge([34,35,36,37,39,43,48,50,52],.13);
+ bridge([38,40,41,42,49,50,51],.15);bridge([29,33,35,44,43,45],.17);
+ // The hanging strands stretch down and fold inwards as the front recedes.
+ // Upper ends ride the fitted lobes. The hidden lower ends are inferred.
+ const age=(frame-252)/30;
+ // Lower folds run from the shoulders into the V under the two bright tufts.
+ // Let these grow as the two lobes overlap, leaving the cleft at the top.
+ const fill=smooth01((frame-212)/118)*(1.-.76*smooth01((frame-605)/290));
+ function fold(a,b,thick,drop,pull){
+  const A=row[a],B=row[b],len=Math.hypot(...[0,1,2].map(k=>B[k]-A[k]));
+  const count=clamp(Math.ceil(len/1.85),6,36);
+  for(let k=0;k<=count;k++){
+   const f=k/count,y=Math.sin(f*Math.PI),m=i=>A[i]+(B[i]-A[i])*f;
+   const r=thick*m(3)*(1.+.14*Math.cos(12*f+age*.54+b));
+   puff(m(0)+y*Math.sin(7*f+age*.38)*2.4,m(1)+y*pull,m(2)-drop*y,r)
+  }
+ }
+ if(fill>.015){
+  fold(32,22,.64*fill,8,7);
+  fold(45,23,.98*fill,13,12);
+  fold(53,25,.95*fill,9,11);
+  fold(52,28,.94*fill,5,10);
+  fold(15,23,.79*fill,1,7);
+ }
+ if(frame>93&&frame<253){
+  const early=smooth01((frame-93)/43)*(1.-smooth01((frame-182)/71));
+  fold(4,31,.88*early,9,0);
+  fold(16,32,1.24*early,3,1);
+  fold(22,45,1.21*early,5,2);
+ }
+ const foot=knot([[5,330],[7,293],[9,270],[10.33,245],[11.53,221],[14,183],[17.33,144],[22,124],[34.74,110]],frame/30)[0];
+ for(const [root,X,Y,F,curve] of [[28,9,27,.89,-1],[26,2,42,.61,1],[52,59,11,.88,-1],[51,91,12,.55,1],[53,38,25,.73,1],[46,35,5,.65,-1]]){
+  const [x,y,z,r]=row[root],amount=smooth01((frame-161)/69)*(1.-.52*smooth01((frame-610)/402));
+  if(amount*r<.8)continue;
+  for(let k=0;k<=33;k++){
+   const s=k/33,lag=.45*s+.55*s*s,fold=Math.sin(s*Math.PI);
+   const targetX=X+Math.max(age-4,0)*3.1,targetY=Y-Math.max(age-4,0)*2.8;
+   const rad=r*F*amount*(.97+.45*s+.13*Math.sin(11*s+age*.6+root));
+   const a=x+lag*(targetX-x)+curve*fold*(5+2.65*Math.cos(s*8+age*.46+root));
+   const b=y+lag*(targetY-y)+fold*(7+2.4*Math.sin(s*10+age*.33+root));
+   const h=z+s*(Math.min(foot,z-12)-z);
+   puff(a,b,h,rad);
+   if(k%2===1)puff(a+rad*.72*Math.cos(s*13+root),b+rad*.76,h,rad*(.41+.125*Math.cos(k*.45+age*.58)));
+  }
+ }
+ const [dx,dy,dz,dr]=row[54];
+ if(dr>1.){
+  const length=clamp(dz-foot,19,145);
+  for(let k=1;k<26;k++){
+   const f=k/25;
+   const r=dr*(.82+.87*f+.14*Math.cos(10*f));
+   const x=dx+dr*(1.7*f+Math.sin(f*5.14)*.29),y=dy+dr*1.98*f;
+   puff(x,y,dz-length*f,r);
+   // The narrow dark lobe rolls back into shadow as the notch closes.
+   const l=smooth01((frame-231)/138);
+   if(f>.08)puff(x+r*(.53+.92*f),y-r*.24,dz-length*f,r*(.36+.55*f+l*.54));
+  }
+  fold(54,26,(.41+.45*fill)*smooth01((frame-195)/63)*(1.-smooth01((frame-434)/167)),16,-6);
+ }
 }
 return updateCloud;
 }

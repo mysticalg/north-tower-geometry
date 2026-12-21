@@ -9,13 +9,13 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,2,18,55],[156,18,179,2,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,18,55],[156,18,179,2,146,151,51,129,36],[146,129,55,151,51,36]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
- const fallback=()=>view===1?156:146;
+ const fallback=()=>view===1?156:view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
  const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
  const exposureIndex=sec=>(sec-library[key].origin)*library[key].rate;
  function frameAt(id,n){
@@ -122,7 +122,13 @@ const Comparison=(()=>{
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
   if(view===0&&id===18){choose(1,1);populate()}
-  else if(view===0&&id===56&&chapter!==0)preset(0);
+  else if(view===0&&(id===27||id===123)&&chapter!==9){
+   const at=Math.round(t);preset(9);
+   if(valid(id,at))seek(at);
+  }else if(view===0&&id===56&&chapter!==7&&chapter!==0){
+   const at=Math.round(t);preset(at<133?0:7);
+   if(valid(id,at))seek(at);
+  }
   chosen=id;
   const [a,b]=limits(),[lo,hi]=range(id);
   if(!valid(id,Math.round(t))){
@@ -277,6 +283,11 @@ const Comparison=(()=>{
   };
  }
  return {bind,restore,share,ensure,prepare,align,transform,advance,
+  followMoment(i,prior){
+   if(!enabled||view!==0||mode!==0)return;
+   if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
+   if(i!==9&&prior===9&&[27,123].includes(chosen))chosen=146;
+  },
   resetTime(){clock=null;wanted=-1;ready=false;preroll=-1},
   get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return sbs}};
 })();
