@@ -250,7 +250,7 @@ const FieldParts=(()=>{
  function build(r,i,tinted=true){
   let vertices=[];
   if(!r)return vertices;
-  const rgb=tinted?palette[i]:[.88,.91,.94];
+  const rgb=tinted?palette[i]:i===0?[.239,.258,.287]:[.385,.407,.424];
   if(i>=2)return movingFrame(r[0],i,rgb,vertices);
   function face(a,b,c,d,k=1){
    let n=unit(cross(diff(b,a),diff(c,a))),color=scale(rgb,k);

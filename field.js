@@ -471,6 +471,53 @@ function puff(x,y,z,r){
    r*=1.-.31*smooth01((delta+7.)/26.)*force
   }
  }
+ if(frameWeight>0&&x+r>8.&&z-r<frameEnd[2]+63.){
+  // Pull the far-side folds into the measured silhouette. Check the
+  // underside in three projection directions with a common 3D displacement.
+  const dx=x-frameEnd[0],dy=y-frameEnd[1],dz=z-frameEnd[2];
+  let maxPress=0;
+  for(const {p,row} of framePlanes){
+   const inv=1./(1.+p[6]*dx+p[7]*dy+p[8]*dz);
+   const u=(p[0]*dx+p[1]*dy+p[2]*dz-.47*r)*inv;
+   if(u>=11.)continue;
+   const k=clamp(33.+u,0.,43.999),i=Math.floor(k);
+   const bottom=row[i]+(row[i+1]-row[i])*(k-i);
+   const height=(p[3]*dx+p[4]*dy+p[5]*dz-r)*inv;
+   const w=1.-smooth01((u-1.)/10.);
+   maxPress=Math.max(maxPress,w*(bottom-height))
+  }
+  const a=smooth01((x+r-8.)/19.)*smooth01((dy+94.)/38.);
+  const flow=frameWeight*a*smooth01((maxPress+.8)/8.);
+  if(flow>0.){
+   const twist=.087*x-.17*dy+frameIndex*.064;
+   const shift=maxPress*flow;
+   const fall=smooth01((maxPress-4.)/25.);
+   x-=shift*(.13+.2*fall);
+   z+=shift*(.98-.24*fall)+flow*1.65*Math.sin(twist);
+   y-=shift*.153;
+   r*=1.-flow*(.14+.23*fall)
+  }
+ }
+ if(frameWeight>0&&x+r>5.&&y+r>frameEnd[1]-6.&&z-r<frameEnd[2]+53.){
+  // The first exposed portion is the dark lower corner. The dense
+  // curtain draws back unevenly above the edge as the grid turns.
+  const dx=x-frameEnd[0],dy=y-frameEnd[1];
+  const side=dx+.375*dy;
+  const a=smooth01((side+21.+.33*r)/17.);
+  const b=1.-smooth01((side-25.)/23.);
+  const w=frameWeight*a*b*smooth01((dy+r+6.)/10.);
+  if(w>.002){
+   const twist=.133*frameIndex+.24*side+.074*y;
+   const rim=frameEnd[2]+frameGap+1.04*clamp(side,-12.,12.)-.10*dy;
+   const h=rim+1.13*r+1.45*Math.sin(twist)+1.12*Math.cos(twist*1.41);
+   const delta=h-z;
+   const lift=.5*(delta+Math.sqrt(delta*delta+43.))*w;
+   z+=lift;
+   y-=.32*lift;
+   x-=.12*lift;
+   r*=1.-.24*w*smooth01((delta+4.)/20.)
+  }
+ }
  if(!placingJet&&liftHook>0&&y+r>16.&&x-r< -26.&&x+r> -63.&&z-r<338.){
   // Keep the short, turning projection distinct from the longer streak
   // behind it. The hollow above the west wall closes as the edge drops.
@@ -502,6 +549,23 @@ function puff(x,y,z,r){
    r*=1.-.22*w*smooth01((d+3.)/13.);
   }
  }
+ // A dark turning silhouette is in front of the near shoulder in the
+ // close views. Recess the whole fold there. Use the same world-space
+ // limit for every viewing direction and for both branches of the wake.
+ if(turnGain>0.&&x+r>turn[0]-23.&&y+r>turn[1]-6.){
+  const dx=x-turn[0],dy=y-turn[1],dz=z-turn[2];
+  const side=dx+.32*dy,high=dz+.29*dy;
+  const offset=Math.hypot(.92*side,1.06*high);
+  const blend=turnGain*(1.-smooth01((offset-.61*r-3.2)/10.7));
+  if(blend>.001){
+   const d=dy+1.07*r+.81-.049*offset*offset;
+   const push=.5*(d+Math.sqrt(d*d+15.))*blend;
+   y-=push*.89;
+   x-=push*.08;
+   z+=push*(.061+.11*clamp(high*.18,-1.,1.));
+   r*=1.-.105*blend*smooth01((d+3.)/9.)
+  }
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -528,10 +592,100 @@ const wisps=[
 // Lower envelope of the early curtain. The grid encodes the clear space
 // under the dust in the registered wall and skyline views. It steers the
 // centres and widths of the moving lobes before they enter the volume.
-const front=shape.parts?.early,flow=shape.parts?.jets;
+const front=shape.parts?.early,flow=shape.parts?.jets,wakeA=shape.parts?.frameWake;
+let frameEnd,frameGap=0,frameWeight=0,framePlanes=[];
+let turn,turnGain=0;
+function placeFrame(n){
+ const m=shape.turning;
+ turnGain=m?smooth01((n-m.start+9)/13)*(1.-smooth01((n-m.end+4)/14)):0;
+ turnGain*=.76+.24*smooth01((n-124)/11);
+ if(turnGain>0)turn=m.poses[clamp(n,m.start,m.end)-m.start];
+ frameWeight=wakeA?smooth01((n-104)/21)*(1.-smooth01((n-198)/41)):0;
+ if(!wakeA||n<104||n>262)return;
+ const lo=shape.parts.lo,idx=clamp(n,lo,270)-lo;
+ frameEnd=shape.parts.frames[idx][0][0];
+ frameGap=6.9+14.6*smooth01((n-133)/68);
+ const {first,last,planes}=wakeA.limits;
+ const i=clamp(n,first,last)-first;
+ framePlanes=planes.map(({basis,rows})=>({p:basis[i],row:rows[i]}))
+}
+// Two narrow bright edges can be followed beside the open frame.
+// Interpolate the moving horizontal sections at 3 m height intervals.
+function frameTrails(n,sections){
+ if(!wakeA||n<=112||n>=262)return;
+ const {first,last,paths}=wakeA;
+ const idx=clamp(n,first,last)-first;
+ const gain=smooth01((n-112)/12)*(1.-smooth01((n-232)/30));
+ for(let j=0;j<2;j++){
+  const row=paths[j][idx];
+  const stop=j?7.+7.*smooth01((n-131)/23)+2.7*smooth01((n-168)/28):
+    4.7+9.1*smooth01((n-144)/42)+6.7*smooth01((n-180)/37);
+  for(let i=0;i<=56;i++){
+   const k=Math.min(13,i>>2),a=i*.25-k;
+   const at=d=>row[k*4+d]+(row[k*4+4+d]-row[k*4+d])*a;
+   const h=7.+i*.75,phase=n*.082-.177*h+3.21*j;
+   const grow=smooth01((h-17.)/30.);
+   const exposure=smooth01((h-stop+4.)/5.);
+   const weight=at(3);
+   const x=frameEnd[0]+at(0)+.42*Math.sin(phase*1.67);
+   const y=frameEnd[1]+at(1)+.6*Math.cos(phase*1.3);
+   const z=frameEnd[2]+h;
+   const r=at(2)*gain*(1.4+.32*grow)*(.57+.43*weight)*exposure*(1.+.081*Math.sin(phase*3.5));
+   if(sections&&(i&3)===0){
+    const m=60*j+i;
+    sections[m]=x;sections[m+1]=y;sections[m+2]=z;sections[m+3]=r
+   }
+   puff(x,y,z,r);
+   if(i%2===0){
+    const b=phase*3.14;
+    puff(x+.79*r*Math.sin(b),y+.84*r*Math.cos(b),z+.48*r*Math.sin(b+.82),r*.61)
+   }
+   // A broader roll feeds each thin crest from behind.
+   const reach=smooth01((h-stop+4.)/16.);
+   if(reach>.03){
+    const back=r*(1.14+reach*.82);
+    puff(x+(.34+.18*j)*back,y-.81*back,z+.67*back,back*reach);
+    if(!j){
+     const wrap=1.-smooth01((n-155)/51.);
+     const foot=smooth01((h-stop+5.)/10.);
+     puff(x+back*.5,y-.29*back,z-1.1,back*foot*(.47+.59*wrap))
+    }
+   }
+  }
+ }
+ // The dark edge is resolved earlier than the openings. Estimate how far
+ // the bright roll reaches across each of the five ends. The reverse face
+ // is not constrained. Lay the dust in the moving frame and let its far
+ // edge feed the two slower, separately measured trails above.
+ const edge=wakeA.roll[clamp(n-121,0,wakeA.roll.length-1)];
+ const fade=smooth01((n-113)/9)*(1.-smooth01((n-216)/39));
+ const length=Math.hypot(frameEnd[6],frameEnd[7],frameEnd[8]);
+ if(fade>0.)for(let i=0;i<=21;i++){
+  const u=i*.05,k=clamp(Math.floor(u*4.),0,3),f=clamp(u*4.-k,0.,1.);
+  const a=u*11.84+n*.095;
+  const first=edge[k]+(edge[k+1]-edge[k])*f;
+  const wave=Math.sin(a+.78*Math.cos(u*6.-n*.127));
+  const t=smooth01((n-177)/53.);
+  const open=smooth01((n-163)/29.);
+  const reach=first*(.74+.26*open)+.026+.071*open+.16*t+.051*wave;
+  const width=(2.11+.48*wave+.3*Math.cos(a*2.3)+1.17*u)*fade;
+  for(let h=0;h<=7;h++){
+   const s=h/7,phi=a-s*4.15;
+   const v=reach+width/length+s*(1.04-reach);
+   const c=l=>frameEnd[l]+u*frameEnd[l+3]+v*frameEnd[l+6];
+   const r=width*(.93+.36*s+.11*Math.sin(phi*2.1));
+   const x=c(0)+s*.91*Math.cos(phi);
+   const y=c(1)+1.21+1.42*s+.54*Math.cos(phi);
+   const z=c(2)+s*s*6.65-1.13*s*wave+.23*Math.sin(phi);
+   puff(x,y,z,r);
+   if(i%2===0&&h%2===1)puff(x+.17*r*Math.sin(phi),y+.88*r,z+.53*r*Math.cos(phi),.55*r)
+  }
+ }
+}
 let frontPhase=0,frontPrev,frontNext,frontMix,edgeSample=false;
 let nearLeft,nearRight,hook,liftTwin=0,liftHook=0,placingJet=false;
 function setFront(n){
+ placeFrame(n);
  frontPhase=front?smooth01((n-76)/20)*(1.-smooth01((n-173)/43)):0;
  liftTwin=flow?smooth01((n-106)/15)*(1.-smooth01((n-141)/27)):0;
  liftHook=flow?smooth01((n-101)/16)*(1.-smooth01((n-130)/24)):0;
@@ -683,7 +837,7 @@ function jets(n){
  track('north',false,false,[-.6,31.35,280.3],2.14,25);
  placingJet=false
 }
-function updateCloud(frame,mode=0){
+function updateCloud(frame,mode=0,sections=null){
  const n=Math.min(frame,420);
  frameIndex=frame;
  setFront(frame);
@@ -705,7 +859,7 @@ function updateCloud(frame,mode=0){
  const t=n/30
  if(!emit)volume.fill(255)
  if(mode===2){
-  emittingFall=false;edgeSample=true;edgeStrength=0;
+  emittingFall=false;edgeSample=true;edgeStrength=0;frameWeight=turnGain=0;
   jets(frame);
   edgeSample=false;return volume
  }
@@ -716,6 +870,7 @@ function updateCloud(frame,mode=0){
    let start=keys[0][0],end=keys[keys.length-1][0],age=t-start
    if(age<0||t>end+.48)return
    let fade=1-smooth01((t-end)/.48)
+   if(ind===5&&wakeA)fade*=smooth01((frame-213)/41.);
    if(!jet&&(ind===3||ind===4))fade*=1-.75*smooth01((t-8.8)/3.85)
    let dur=jet?1.1:ind===5?2.65:3.3
    for(let k=0;k<=24;k++){
@@ -762,7 +917,9 @@ function updateCloud(frame,mode=0){
      }
     }
   }
-  wisps.forEach((v,j)=>stream(v,j+3,false))
+  wisps.forEach((v,j)=>{
+   if(j!==2||!wakeA||frame>=213)stream(v,j+3,false)
+  })
   const age=t-1.25, band=shape.bands[n],mid=band[1],bottom=band[2],top=band[0]
   const main=knot([[1.25,30],[2,37],[3,47],[4.8,63],[6.5,81],[8.5,101],[10,115],[12,128],[14,145]],t)[0]
   const fac=smooth01(age/2.4)
@@ -854,6 +1011,8 @@ function updateCloud(frame,mode=0){
  if(slot)gridWake(frame,slot);
  edgeSample=true;
  drape(frame);
+ frameWeight=0;
+ frameTrails(frame,sections);
  if(mode!==1)jets(frame);
  edgeSample=false;
  return volume

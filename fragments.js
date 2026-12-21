@@ -24,7 +24,7 @@ const SmallParts=(()=>{
  const shapes=new WeakMap();
  function shape(track){
   if(shapes.has(track))return shapes.get(track);
-  const L=track.length,w=.5*track.width,h=w*(L/track.width>4?.55:.44);
+  const L=track.length,w=.5*track.width,h=track.depth ? .5*track.depth : w*(L/track.width>4?.55:.44);
   const out=[],stations=[-.49,-.41,-.28,-.14,0,.14,.28,.41,.49];
   const rings=track.profile.map(([mid,r],i)=>{
    const slope=i===0?.15*w:i===8?-.08*w:0;
@@ -60,7 +60,8 @@ const SmallParts=(()=>{
   for(const [f,list] of buckets){
    const begin=mesh.length/9;
    for(const {track,p,x,y,z} of list){
-    const g=shape(track),rgb=marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):[.68,.72,.75];
+    const g=shape(track),rgb=marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):
+     track.depth?[.206,.231,.256]:track.start<195?[.452,.48,.507]:[.68,.72,.75];
     for(let j=0;j<g.length;j+=7){
      for(let k=0;k<3;k++)mesh.push(p[k]+x[k]*g[j]+y[k]*g[j+1]+z[k]*g[j+2]);
      for(let k=0;k<3;k++)mesh.push(x[k]*g[j+3]+y[k]*g[j+4]+z[k]*g[j+5]);
@@ -83,7 +84,14 @@ const SmallParts=(()=>{
  // A single continuous registration per source, shared by all of its short
  // tracks. Each row gives time and the fitted shift of the reference plane.
  const calibration={"35":[[0.000304269,-0.000700383,0.000130198,0.971486594],[[159.0,-0.385663,0.712062,4.731716],[204.0,-0.466462,0.621985,4.435983],[221.0,-0.580454,0.407537,3.548787],[241.0,-0.676568,0.177033,2.533439],[261.0,-0.67153,0.039951,1.784251],[275.0,-0.757221,-0.013769,1.695531],[300.0,-0.903709,-0.02793,1.96169],[325.0,-0.961331,-0.221554,1.054778],[338.0,-0.972512,-0.220914,1.084351]]],"16":[[0.000543828,-0.001092234,0.000348246,0.923734141],[[159.0,0.50219,0.158064,-0.28848],[204.0,0.960902,0.223964,-0.798128],[221.0,1.111916,0.234769,-1.000064],[241.0,1.389032,0.351285,-1.067376],[261.0,1.606709,0.474997,-1.019296],[275.0,1.640013,0.565162,-0.788512],[300.0,1.726638,0.660414,-0.62504],[325.0,1.877206,0.716987,-0.682736],[338.0,1.839284,0.793149,-0.38464]]],"109":[[0.000508969,-0.001055113,0.000320534,0.929803011],[[159.0,-0.504235,-0.105515,0.453336],[204.0,-0.292325,-0.038455,0.337591],[221.0,-0.302145,-0.087146,0.192909],[241.0,-0.195691,-0.1237,-0.096454],[261.0,-0.032421,-0.047872,-0.1061],[275.0,-0.050768,-0.009838,0.048227],[300.0,-0.131348,0.042127,0.347236],[325.0,-0.21683,-0.010829,0.308654],[338.0,-0.193897,-0.05837,0.115745]]],"2":[[4.3536e-05,-0.00020329,4.62e-07,0.999807402],[[159.0,-0.978377,-0.206845,1.179997],[204.0,-1.027278,-0.217272,1.199997],[221.0,-0.978261,-0.207389,0.929998],[241.0,-0.899918,-0.191179,0.679998],[261.0,-0.841188,-0.178897,0.549999],[275.0,-0.821566,-0.175013,0.409999],[300.0,-0.850878,-0.181404,0.359999],[325.0,-0.977968,-0.208757,0.299999],[338.0,-1.075751,-0.229698,0.299999]]]};
- function registration(key,t,target){
+ function registration(key,t,target,early=false){
+  if(early){
+   if(+key!==105)return [0,0,0];
+   // Remaining change in the NBC crop, shared across this group of
+   // fragments. Apply it in the vertical plane of the near view.
+   const u=Math.min(1,Math.max(0,(t-128)/29));
+   return [0,0,2.44+u*2.13]
+  }
   const entry=calibration[key];
   if(!entry)return [0,0,0];
   const [lens,table]=entry;

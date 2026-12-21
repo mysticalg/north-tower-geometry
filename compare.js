@@ -9,7 +9,7 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55],[156,18,179,2,35,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
@@ -18,6 +18,7 @@ const Comparison=(()=>{
  const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
  const fallback=()=>view===2&&valid(129,Math.round(t))?129:
   view===1&&chapter>=7?flankSource(Math.round(t)):
+  view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
   view===0&&chapter===14&&valid(105,Math.round(t))?105:
   view===0&&(chapter===14||chapter===1)&&valid(35,Math.round(t))?35:
@@ -129,6 +130,10 @@ const Comparison=(()=>{
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
   if(view===0&&id===18){choose(1,1);populate()}
+  else if(view===1&&id===105&&!earlyPieces()&&!(picked&&picked.start<=163&&picked.end>=128)){
+   const at=Math.round(t);preset(18);
+   if(valid(id,at))seek(at);
+  }
   else if(view===0&&id===105&&chapter!==14){
    const at=Math.round(t);preset(14);
    if(valid(id,at))seek(at);
@@ -253,7 +258,8 @@ const Comparison=(()=>{
   const [a,b,dx,c,d,dy]=mat,scale=magnify*(L/L0)/(a*d-b*c);
   // Apply the camera registration used during the small-fragment fit.
   // This offset is common to every tracked piece in a recording.
-  const ray=picked||fragmentGroup()?plus(delta,SmallParts.registration(key,t,target)):delta;
+  const early=earlyPieces()||picked?.start<195;
+  const ray=picked||fragmentGroup()?plus(delta,SmallParts.registration(key,t,target,early)):delta;
   const distance=L0-dot(ray,D),rx=dot(ray,R)/distance,ry=dot(ray,V)/distance;
   const u=L0*(a*rx+b*ry)+dx,v=L0*(c*rx+d*ry)+dy;
   const A=d*scale,B=c*scale,C=-b*scale,E=-a*scale;

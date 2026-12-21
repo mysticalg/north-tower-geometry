@@ -22,6 +22,7 @@ uniform vec2 res;
 uniform vec3 band;
 uniform vec4 westRim;
 uniform vec4 frontA,frontB,westHook,westTip,westUnder,frontUnder;
+uniform vec4 frameRidges[30];
 uniform vec4 revealN,revealW;
 uniform vec3 revealP;
 uniform vec3 plumeTip,shadowTip;
@@ -262,6 +263,29 @@ float curtain(vec3 p){
    }
   }
   d-=relief;
+  // The slender parts of the two bright streaks can be thinner than the
+  // cloud atlas sampling interval. Join the original sections directly
+  // in 3D, interpolated in both height and time, including the taper.
+  if((flags&8)==0&&tick>153.&&tick<252.&&p.x>17.&&p.y>5.&&p.x<92.&&p.y<81.){
+   float h=(p.z-frameRidges[0].z)/3.;
+   if(h>0.&&h<14.){
+    int k=int(floor(h));
+    float fade=smoothstep(153.,193.,tick)*(1.-smoothstep(236.,252.,tick))*
+     smoothstep(.0,1.7,h)*(1.-smoothstep(11.5,14.,h));
+    for(int j=0;j<2;j++){
+     int q=k+15*j;
+     vec4 row=mix(frameRidges[q],frameRidges[q+1],fract(h));
+     float r=row.w*fade;
+     float tube=length(p.xy-row.xy);
+     if(tube<r+4.){
+      vec3 uv=vec3(p.xy-row.xy,p.z+tick*.60);
+      float ripple=roll(.62*uv)*.71+.29*noise1(uv*2.19);
+      float trail=tube-r*(.88+ripple*.33)+max(0.,1.-r)*4.;
+      d=unionD(d,trail,1.18);
+     }
+    }
+   }
+  }
  }
  return d;
 }
@@ -502,7 +526,7 @@ void main(){
  vec3 a=normalize(N);if(a.z<0.)a=-a;
  vec3 l=normalize(vec3(-.43,.77,.70));
  float lum=.38+.62*max(0.,dot(a,l))+.14*pow(1.-abs(a.z),3.);
- float spec=.22*pow(max(0.,dot(a,normalize(l+vec3(0.,0.,1.)))),18.);
+ float spec=.22*smoothstep(.19,.52,C.g)*pow(max(0.,dot(a,normalize(l+vec3(0.,0.,1.)))),18.);
  color=vec4(C*lum+spec,hidden?.81:1.);
 }`;
 const cloudVS=`#version 300 es
@@ -593,7 +617,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
  scene.parts=parts;
  scene.wake=[];
  for(let k=0;k<=95;k+=5){
-  const q=parts.frames[k][0][0],p=plus(plus(q,q.slice(3,6),.52),q.slice(6),.85);
+  const q=parts.frames[175+k-parts.lo][0][0],p=plus(plus(q,q.slice(3,6),.52),q.slice(6),.85);
   scene.wake.push([(k+175)/30,...p,6.25+.014*k]);
  }
  const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
@@ -601,7 +625,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
  const dim=fine?312:156,depth=fine?328:164,cols=fine?19:13,rows=Math.ceil(depth/cols);
  const w=dim*cols,h=dim*rows,pitch=413.4/dim;
  const draw=program(sliceVS,sliceFS),[vao,instance]=setupBuffer([4,1]),fb=gl.createFramebuffer(),slices=[];
- const keys=[-1,-1];
+ const keys=[-1,-1],ridges=[new Float32Array(120),new Float32Array(120)];
  gl.bindVertexArray(vao);gl.vertexAttribDivisor(0,1);gl.vertexAttribDivisor(1,1);gl.bindVertexArray(null);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
  for(let slot=0;slot<2;slot++){
@@ -625,7 +649,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
   const slot=n%2;
   const key=n+mode*2048;
   if(keys[slot]===key)return;
-  length=0;collect(n,mode);
+  length=0;collect(n,mode,ridges[slot]);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slices[slot],0);
   gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
@@ -642,7 +666,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
   gl.enable(gl.DITHER);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   keys[slot]=key;
  }
- return {upload,dim,depth,cols,rows,keys,fb,slices};
+ return {upload,dim,depth,cols,rows,keys,fb,slices,ridges};
 }
 // Lower field in site coordinates. A 3.25 m pitch leaves space for
 // surrounding blocks beyond the finer suspended-cloud volume. Every
@@ -816,6 +840,7 @@ function setup(canvas,data,invalidate=()=>{}){
  const structure=Spire.mount(gl,program,setupBuffer,common,data.spire);
  const lower=lowerField(gl,program,setupBuffer,base,data.ground);
  const context=blocks(gl,program,setupBuffer,data.ground.roofs);
+ data.scene.turning=data.smallParts.find(r=>r.id==='M105');
  const volume=cloudField(gl,program,setupBuffer,data.scene,data.ridges,data.parts);
  const obj=setupBuffer([3,3,3]),mass=setupBuffer([3,2]);
  let cloudCount=0,cloudFrame=-1;
@@ -851,6 +876,7 @@ function setup(canvas,data,invalidate=()=>{}){
  texture(5,'outflow',404,175,0,data.outflow);
  gl.uniform1i(base.loc.probeCount,10);
  gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
+ const ridgeValues=new Float32Array(120);
  function samples(n,m,s){
   // Bind nearby frames in chronological order. The pixel shader only samples
   // the left atlas while paused, regardless of the index parity.
@@ -874,6 +900,11 @@ function setup(canvas,data,invalidate=()=>{}){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const u=use(base);samples(a,b,frac);lower.bind(t);
+  if((flags&2)&&!(flags&8)&&t>153&&t<252){
+   const x=volume.ridges[a%2],y=volume.ridges[b%2];
+   for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;
+   gl.uniform4fv(u['frameRidges[0]'],ridgeValues)
+  }
   const bands=data.scene.bands;
   const band=bands[n].map((x,k)=>x+(bands[m][k]-x)*s);
   const mast=opts.mast||mastPose(data.scene,t);
@@ -935,13 +966,13 @@ function setup(canvas,data,invalidate=()=>{}){
   const mesh=[],draws=[];
   rows.forEach((row,k)=>{
    if(!row)return;
-   const from=mesh.length/9,vertices=build(row,k),[start,end]=data.parts.spans[k];
+   const from=mesh.length/9,vertices=build(row,k,opts.isolated||opts.marked),[start,end]=data.parts.spans[k];
    // Lose sight of the pieces over a few samples in the combined view.
    // The strip and toe end with short, explicitly marked continuations.
    // Inspection shows every sample.
    let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/6);
    for(const x of vertices)mesh.push(x);
-   draws.push([from,vertices.length/9,a*a*(3.-2.*a)]);
+   draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
   const startBars=mesh.length/9;
