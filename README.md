@@ -9,7 +9,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 - **Play from start** follows the full 34.73 seconds in **Overview** from the first motion through the cloud descent and the exposed remnants. It uses the selected speed. Press Home or End to jump to either end of the current study.
 - **Overview** shows the estimated cloud, tower, debris and remnants in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
 - [Antenna tilt](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=6&t=0) follows the two bright sections of the shaft. **Tracked features** adds the path of the upper band.
-- **Debris** follows a broad open frame and a smaller turning object. **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
+- **Debris** follows four estimated pieces. Inspect the [low rails](https://mysticalg.github.io/north-tower-geometry/#view=1&shot=3) and [split panel](https://mysticalg.github.io/north-tower-geometry/#view=1&shot=4), or [watch both moving wakes](https://mysticalg.github.io/north-tower-geometry/#view=1&shot=5&context=1). **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
 - **Remnants** follows the moving edges above the dust. **Inner branches** shows how the side prong and inner upright shift relative to the tall tip. Toggle **Reconstructed frame** to switch between the connected model and the original tracked sections. Turn off **Lower silhouettes** to isolate the mesh.
 - [Hanging puffs](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=7&t=252&features=1) follows the bright tuft. **Tracked features** reveals the nearest supported positions of the bright rim and the shorter dark finger.
 - [Chimney](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=8&t=420) stays on the upright column past the original 14-second boundary. [Downwind plume](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=9&t=900) holds the wider arc. Play, scrub or step through the full 34.73 seconds from any of these cameras.
@@ -32,6 +32,23 @@ Multiple releases can show one camera. A track can follow contrast on a moving c
 The antenna track spans 148 samples from 0 to 4.90 s. A regularized curve fits position and shaft direction to the centers, edges and local slopes of two contrasting bands. The initial upper center is set at 505.6 m above the concourse, with 45.5 m between bands. Both dimensions are approximate. The lower band drops out of view earlier, with gaps in coverage before its last three-file reading at 3.80 s. The last part of the fit relies on the upper band and its local slope. The roof inherits this orientation as an approximation. The last, partially visible transition beyond 4.90 s is extrapolated and excluded from the table.
 
 For a consistency check, each of the 14 contributing recordings was removed from the final curve fit in turn while keeping the camera solutions, tracking windows and initial reference offsets fixed. Over 2,609 band observations, the median projected discrepancy in the omitted recordings was 0.60 m at tower scale. The 90th percentile was 2.01 m. Shared camera material, time offsets, viewpoint errors and the assumed dimensions all affect these figures. The table lists file IDs accepted at each sample. It counts the two bands separately, so the same recording can occur in both lists.
+
+### Falling pieces and their trails
+
+A is the broad open frame. B is a smaller turning piece. The close view by Bob and Bri helps resolve the openings on A. C is the lower horizontal feature on a second trail. D is the taller split feature above it. All four are animated meshes in the same coordinate system as the cloud. Their overlapping fitted intervals run from 8.67 to 9.00 s. The labels describe their silhouettes. No structural origin or exact identification is established.
+
+| Feature | Coverage | Fitted reference | Main uncertainties |
+| --- | --- | --- | --- |
+| A | 5.83–9.00 s | Near edge and grid | Far-side openings and broken ends |
+| B | 7.63–9.23 s | Center and long axis | Rotation about the long axis |
+| C | 6.50–10.43 s | Outer end of the lower rail | Angle and depth of the transverse members, especially when seen edge on |
+| D | 8.67–11.40 s | Lower end beside the open notch | Upper contour under the dust, individual vertical members and thickness |
+
+For C and D, local contrast filters locate the exposed edge in stabilized images of the fall. A robust multi-view fit with a smooth acceleration penalty estimates the 3D reference path. C has 119 samples with a median of six contributing files and a median per-sample projected RMS of 1.26 m at tower scale. D has 83 samples with a median of five files and a median projected RMS of 1.95 m. Each accepted sample has support from three or more camera groups and at least 19° of angular separation. The counts can include camera directions very close to one another. The figures describe agreement within the fit. True depth errors can be larger.
+
+The orientation of C uses the changing tangent of the lower rail and the apparent separation of the ribs, particularly in NY1 and the aerial view. The fitted orientation of D uses the changing difference between the projected ends and the outer slope. Their spacing in the model is about 7 m. The open notch and stepped outline remain visible as the mesh turns. The model estimates widths, thicknesses, hidden members and reverse faces. Solid geometry ends at the last accepted sample for each reference.
+
+For C and D the [streak table](data/streaks.csv) reports offsets relative to each reference. A bright-to-dark transition was sampled at seven height offsets, from 6 m to 30 m. A local fit estimates horizontal displacement relative to the same tip in each view over a five-sample window. Its residual is horizontal at the chosen level. The transition can include part of the moving panel as well as dust. There are 704 accepted samples for C and 470 for D. The volume follows smoothed offsets, with the upper trail bending toward earlier positions. Thickness, intervening folds and the dust beyond the visible tips are inferred.
 
 ### Upper dust and smoke
 
@@ -72,8 +89,9 @@ In Follow mode the two sides share a perspective projection, a time mapping and 
 | File | Contents |
 | --- | --- |
 | [data/mast.csv](data/mast.csv) | Upper antenna band coordinates, upward unit vector, projected residuals, file IDs and estimated inclination |
-| [data/debris.csv](data/debris.csv) | Estimated reference positions, directions, view counts and projection residuals for the two fragments |
-| data/debris.json | Time-indexed fragment poses. The reference for A is an edge tip. Its two vectors span the fitted frame. B uses an estimated center and a long axis. |
+| [data/debris.csv](data/debris.csv) | Estimated reference positions, directions, view counts and projection residuals for the four fragments |
+| data/debris.json | Time-indexed fragment poses. The reference for A is an edge tip. Its two vectors span the fitted frame. B uses an estimated center and a long axis. C uses an edge, longitudinal axis and transverse axis. D uses a lower end, the span to the second end and the long direction. |
+| [data/streaks.csv](data/streaks.csv) | Local horizontal estimates at fixed heights above C and D with contributing file IDs |
 | data/scene.json | Estimated cloud height bands, antenna fit, early puff track, file labels and coverage |
 | data/motion.deflate | Short feature tracks, zlib-compressed little-endian unsigned 16-bit rows of eight fields. Each row stores segment, tick, XYZ scaled by 60 and offset by 28500, file count, residual × 100 and ray angle × 10. |
 | data/profiles.bin and data/ridges.bin | Quantized cross sections and displacement samples |

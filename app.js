@@ -3,19 +3,26 @@ const $=id=>document.getElementById(id), all=q=>Array.from(document.querySelecto
 const {plus,diff:sub,blend,scale:mul,dot,unit,cross,read,center}=FieldParts;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),smooth=t=>{let a=clamp(t,0,1);return a*a*(3-2*a)},deg=Math.PI/180;
 const colors=['#88e8d7','#d3afff','#ffbb76','#6ad9ee','#b4e7a7','#d7baff','#fbe39c','#efb7df'],label=['A','B','Tall upright','Short upright','Frame edge','Outward arm','Inner upright','Side prong'];
+const fragments=[
+ ['frame','Open frame',colors[0]],['small','Turning piece',colors[1]],
+ ['rails','Low rails','#ff9b7d'],['panelD','Split panel','#81caff']
+];
+const partID=i=>String.fromCharCode(65+i);
 const pages=[
  {title:'Study moments',interval:[0,1042],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,20,-5,165,10,276],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',785,-7.6,-14,198,0,222],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
    ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486],['Ground front',856,-12.09,-.13,405,0,145],['Descending fork',374,-12.09,-.13,154,0,244],['River skyline',803,-120.7,-6.06,438,38,175],['Street sightline',785,-7.6,-13.65,228,-3,199]],
   layers:[['dust','Dust','#e8b680'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
- {title:'Debris study',interval:[175,277],home:1,
-  shots:[['Open frame',208,-16,-2,36,0,0,0],['Both fragments',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1]],
-  layers:[['frame','A · Open frame',colors[0]],['small','B · Turning piece',colors[1]],['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
+ {title:'Debris study',interval:[175,342],home:1,
+  shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
+   ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
+   ['C and D',288,-12,-4,127,0,0,-2],['All four',263,-9,-3,221,0,0,-3]],
+  layers:[...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
 ];
-const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
@@ -24,13 +31,14 @@ let freeOrbit=false,fixedCamera=null,displayedCamera=null;
 const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('scrub');
 const smallScreen=()=>matchMedia('(max-width:800px),(max-height:645px)').matches;
 const head=()=>pages[view],shot=()=>head().shots[chapter];
-const limits=()=>view===1&&shot()[7]>=0?(shot()[7]===0?[175,270]:[229,277]):head().interval;
+const limits=()=>view!==1?head().interval:shot()[7]>=0?d.parts.spans[shot()[7]]:
+ shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=spire2');
+ const r=await fetch('data/'+path+'?v=rails3');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -101,7 +109,7 @@ function panel(){
   b.dataset.key=key;c.className='check';b.append(name,c);b.style.setProperty('--swatch',ink);press(b,prefs[key]);
   b.onclick=()=>{
    prefs[key]=!prefs[key];press(b,prefs[key]);$('details').hidden=view===0&&!prefs.features;
-   if(view===1&&['frame','small'].includes(key)&&!prefs.frame&&!prefs.small&&!prefs.context){
+   if(view===1&&fragments.some(([k])=>k===key)&&!fragments.some(([k])=>prefs[k])&&!prefs.context){
     prefs.context=true;press(document.querySelector('[data-key="context"]'),true);
    }
    invalidate()
@@ -116,7 +124,10 @@ function choose(i,k=pages[i].home){
 function resetCamera(){
  fixedCamera=displayedCamera=null;
  [,,az,elev,span,pan,z]=shot();
- if(view===1){prefs.frame=shot()[7]!==1;prefs.small=shot()[7]!==0}
+ if(view===1){
+  const group=shot()[7];
+  fragments.forEach(([key],k)=>{prefs[key]=group===k||group===-3||group===-1&&k<2||group===-2&&k>=2});
+ }
  invalidate();
 }
 function preset(i){
@@ -335,11 +346,16 @@ function fitCamera(){
  return {axes:[R[0],V[0],D[0],R[1],V[1],D[1],R[2],V[2],D[2]],lens,target,mast,scale:[scalePx*2/W,scalePx*2/H],offset:[2*px/W-1,1-2*py/H],span:H/scalePx};
 }
 function follow(n){
- const A=center(read(d.parts,clamp(n,175,270),0),0);
- const B=center(read(d.parts,clamp(n,229,277),1),1);
- if(shot()[7]===0)return A;
- if(shot()[7]===1)return B;
- return blend(A,B,.46*smooth((n-216)/13)+.54*smooth((n-265)/12))
+ const group=shot()[7],get=i=>center(read(d.parts,clamp(n,...d.parts.spans[i]),i),i);
+ if(group>=0)return get(group);
+ const ab=()=>blend(get(0),get(1),.46*smooth((n-216)/13)+.54*smooth((n-265)/12));
+ const cd=()=>blend(get(2),get(3),.48*smooth((n-242)/18)+.52*smooth((n-304)/18));
+ if(group===-1)return ab();
+ if(group===-2)return cd();
+ const focus=blend(ab(),cd(),.5*smooth((n-179)/20)+.5*smooth((n-273)/24));
+ // Keep the tall end of D clear of the header during the overlap.
+ focus[2]+=13.*smooth((n-237)/22)*(1.-smooth((n-271)/18));
+ return focus
 }
 // Parameterize the measured centerline by arc length before interpolating. Adjacent
 // detections may end at different heights because of a passing foreground edge.
@@ -472,11 +488,11 @@ function annotations(mast){
   if(view===1&&prefs.paths){
    const pts=[];
    for(let j=Math.floor(t)-50;j<=t;j++){const q=read(d.parts,j,i);if(q)pts.push(center(q,i))}
-   pts.push(p);path(pts,colors[i])
+   pts.push(p);path(pts,fragments[i][2])
   }
   if(view===0||prefs.paths){
-   const r=(i===0?-1:1)*clamp(scalePx*(i===0?13:5),27,Math.min(W,H)*.235);
-   labelAt(p,colors[i],label[i],r,-Math.abs(r)*.56,false)
+   const r=(i===0||i===2?-1:1)*clamp(scalePx*[13,5,10,12][i],27,Math.min(W,H)*.235);
+   labelAt(p,fragments[i][2],partID(i),r,(i===2?.52:-.56)*Math.abs(r),false)
   }
  }
  if(view===0&&remnants[0]&&chapter!==9&&(chapter<12||prefs.features)){
@@ -540,7 +556,8 @@ function updateUI(mast){
  const height=(id,p)=>'<div><strong>'+id+'</strong><span>'+(p?'~'+Math.round(p[2])+' m':'—')+'</span></div>';
  if(view===0){
   const phase=t<41?'Onset':t<175?'Upper collapse':t<310?'Falling trails':t<382?'Lower cloud':t<560?'Emerging remnants':t<905?'Above the dust':t<=978?'Remnant descent':'Fading silhouette';
-  s=(mobile?'':'Estimated geometry  /  ')+phase+(rows.some(Boolean)?'  ·  A / B debris':'');
+  const visible=rows.map((r,k)=>r?partID(k):'').filter(Boolean).join(' / ');
+  s=(mobile?'':'Estimated geometry  /  ')+phase+(visible?'  ·  '+visible+' debris':'');
   $('readings').innerHTML='<div><strong>Visible points</strong><span>'+featureCount+'</span></div><p>Traces follow contrast in images. A trace can be part of a changing dust cloud.</p>';
   if(chapter===12||chapter===13)s=mobile?'Estimated sightline':'Estimated sightline  /  Roofs for scale, obscured sections inferred';
   if(chapter===7)s=mobile?'Upper puffs':t>581?'Upper cloud  /  Individual lobes increasingly uncertain':'Hanging puffs  /  Estimated shape and motion';
@@ -569,7 +586,10 @@ function updateUI(mast){
   }
  }else if(view===1){
   s=mobile?'Debris · Estimated shapes':(prefs.context?'Hatching shows occluded debris':'Isolated debris')+'  /  Fitted motion, approximate shape';
-  $('readings').innerHTML=rows.map((r,k)=>height(['Open frame','Turning piece'][k],r&&center(r,k))).join('')+'<p>Heights follow the estimated centers. Hidden surfaces and thickness are uncertain.</p>';
+  const seen=rows.filter(Boolean),pose=seen.length===1?seen[0]:null;
+  let desc=pose?pose[1].length+' recordings · '+Math.round(pose[2][0])+'° span. ':'';
+  desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
+  $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
  }else{
   s=t>978?'Fading outline · May include dust':mobile?'Remnants · Estimated sections':prefs.structure?'Reconstructed frame  /  Hidden sections inferred':'Visible ridges  /  Fitted sections only';
   $('readings').innerHTML=t>978?'<p>The sharp tip is no longer resolved. The softer region shows overlapping silhouettes and can include dust.</p>':remnantRows().map((r,k)=>height(label[k+2],r?.[0])).join('')+'<p>Dashes mark gaps in the observations. Bracing and hidden shapes are inferred.</p>';
@@ -584,13 +604,13 @@ function render(){
  const opts=fitCamera();let flags=0;
  if(view===0)flags=(prefs.tower?1:0)|(prefs.dust?2:0)|(prefs.plume?4:0);
  if(view===1&&prefs.context)flags=7;
- rows=view===2?[]:[0,1].map(i=>(view===0?prefs.debris:i?prefs.small:prefs.frame)?read(d.parts,t,i):null);
+ rows=view===2?[]:fragments.map(([key],i)=>(view===0?prefs.debris:prefs[key])?read(d.parts,t,i):null);
  remnants=view===2||(view===0&&prefs.remains&&t>=382)?d.steel.frames.map(tr=>{
   const n=Math.floor(t),a=tr[n],b=tr[n+1],f=t-n;
   if(!a||!b||!f)return a;
   const v=a.slice();v[0]=a[0].length===3||b[0].length===3?blend(a[0],b[0],f):interpolateLine(a[0],b[0],f);v[5]=a[5]+(b[5]-a[5])*f;return v
  }):[];
- graphics.draw({...opts,t,flags,rows,remnants,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
+ graphics.draw({...opts,t,flags,rows,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
  annotations(opts.mast);updateUI(opts.mast);frames++;needs=false;
 }
 function hidePanel(){

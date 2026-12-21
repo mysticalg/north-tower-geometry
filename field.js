@@ -1,5 +1,5 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
-// The wake of fragment A is attached to its estimated path. Unobserved folds are illustrative.
+// The wakes of A, C and D follow distinct fitted paths. Hidden folds are illustrative.
 // Visible descending rim from seven views, every four ticks from 310 through
 // 518. The final samples lie at 520 and an inferred position behind roofs.
 const descendingEdge=[293.47,292.68,291.05,288.96,286.8,284.79,282.97,281.25,279.66,278.32,277.31,276.57,275.76,274.61,273.14,271.62,270.22,268.8,267.15,265.2,263.1,260.98,258.85,256.7,254.52,252.35,250.22,248.07,245.74,243.14,240.4,237.98,236.22,235.07,234.15,233.08,231.71,230.19,228.63,226.92,224.81,222.27,219.52,216.79,214.22,211.95,210.03,208.31,206.61,204.9,203.19,201.52,200.02,198.78,197.54];
@@ -25,6 +25,84 @@ function displ(n,s,a,ch){
  return ((n%2?.5*(xy((n-1)/2)+xy((n+1)/2)):xy(n/2))-128)/9
 }
 const smooth01=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+// The two outer trails run close in projection but separate in depth.
+// Use the actual leading-edge sample whenever it exists. Only the dust,
+// never a solid fragment, is continued into the obscured intervals.
+function dustEdge(k,n){
+ const parts=shape.parts,[a,b]=parts.spans[k],i=clamp(n,a,b);
+ const v=parts.frames[i-parts.lo][k][0];
+ if(i===n)return v;
+ const step=i===a?6:-6,r=parts.frames[i+step-parts.lo][k][0],dt=n-i;
+ return [v[0]+(r[0]-v[0])*dt/step,v[1]+(r[1]-v[1])*dt/step,
+  v[2]+(r[2]-v[2])*dt/step-.0038*dt*dt];
+}
+let edgeC,edgeD,edgeStrength=0;
+function railTrails(n){
+ if(!shape.parts||n<158||n>475)return;
+ for(const k of [2,3]){
+  const rails=k===2,first=rails?157:214,stop=rails?387:408;
+  if(n<first)continue;
+  const f=smooth01((n-first)/36)*(1.-smooth01((n-stop+10)/64));
+  if(f===0)continue;
+  const tail=rails?78:69,late=smooth01((n-(rails?262:275))/60);
+  const tip=rails?edgeC:edgeD,end=shape.parts.spans[k][1];
+  const after=smooth01((n-end)/50);
+  const [begin]=shape.parts.spans[k],stripe=shape.parts.streaks[k-2][clamp(n,begin,end)-begin];
+  const fit=smooth01((n-begin+14)/18)*(1.-after);
+  const h0=rails?2.25:6.7+late*10.6;
+  // A visible light/dark edge was fitted at seven heights above the
+  // reference tip. The edge moves across the panel as it turns.
+  function stripeAt(h){
+   const u=clamp((h-6.)*.25,0,6),i=Math.min(5,Math.floor(u)),t=u-i;
+   const val=d=>stripe[3*i+d]*(1.-t)+stripe[3*i+d+3]*t;
+   return [tip[0]+val(0),tip[1]+val(1),val(2)];
+  }
+  if(fit>0)for(let h=h0;h<34;h+=1.52){
+   const [x,y,w]=stripeAt(h),grow=smooth01((h-h0)/18.);
+   const r=fit*f*(.81+w*.19)*(rails?2.85+2.15*grow:2.32+1.7*grow);
+   puff(x+.44,y+.15,tip[2]+h,r);
+   const angle=.37*h+.075*n;
+   puff(x+1.8+.62*Math.cos(angle),y+1.25,tip[2]+h,r*.59);
+   if(rails)puff(x-3.35+.83*Math.sin(angle),y-.62,tip[2]+h+1.1,r*.86)
+  }
+  for(let j=0;j<=tail&&n-j>=first;j+=2){
+   const row=dustEdge(k,n-j),s=j/tail,d=j/30,lag=.96*d*d;
+   const fold=smooth01((j-4)/30),v=smooth01((n-j-first)/22);
+   const flow=1.7*d+.022*j*Math.sin(1.19*d+k);
+   // Roll the surface around each trail. Position and phase follow the
+   // earlier sample rather than teleporting to the current panel pose.
+   const phase=(n-j)*.17+d*2.40+k*3.7;
+   let width=(rails?3.0+7.3*fold+2*s:3.2+4.6*fold+1.8*s);
+   width*=(1.-.25*late+.18*after)*(1.+.092*Math.cos(phase*.72));
+   const r=width*f*v;
+   if(r<.76)continue;
+   let x=row[0]+flow+(rails?-5.45-1.95*fold:2.65-1.8*fold)+r*.115*Math.sin(phase);
+   let y=row[1]+(rails?.4:-2.9)+d*.6+r*.13*Math.sin(phase*.71);
+   const lift=rails?4.3:9.9+late*8.8;
+   const z=row[2]-lag+lift+(rails?1.:1.9)*s;
+   if(z<3.||z<tip[2]-3.)continue;
+   const h=z-tip[2];
+   if(fit>0.&&h<55){
+    const [a,b,w]=stripeAt(h),pull=fit*(1.-smooth01((h-23.)/32.))*(.65+.23*w);
+    x+=(a-(rails?2.9:.85)-.28*Math.max(0,h-30.)-x)*pull;
+    y+=(b-1.25-y)*pull;
+   }
+   puff(x,y,z,r);
+   // The white filaments lie on the outer lip and spread more slowly.
+   const corner=rails?3.85:2.55;
+   const dx=corner*(1.-.4*s)+.73*Math.sin(phase);
+   puff(x+dx,y+r*.27,z+(rails?-1.45:1.48),r*(.53+.085*Math.cos(phase)));
+   if(j%4===0){
+    const a=phase*.68+1.7;
+    puff(x+.73*r*Math.cos(a),y+.87*r*Math.sin(a),z+.86*s,r*(.46+.09*Math.cos(a*2.3)));
+   }
+   if(rails&&j>4){
+    const w=r*(.54+.16*Math.sin(phase*.44));
+    puff(x-6.4-.14*j,y+3.8+s*6.9,z+1.8,w);
+   }
+  }
+ }
+}
 function knot(row,t){
  let i=0;while(i+2<row.length&&row[i+1][0]<t)i++
  let a=row[i],b=row[i+1],l=row[Math.max(0,i-1)],r=row[Math.min(row.length-1,i+2)]
@@ -33,6 +111,25 @@ function knot(row,t){
  return ret
 }
 function puff(x,y,z,r){
+ if(edgeStrength>0&&x+r>40&&z<edgeD[2]+73){
+  // Move the broad curtain inboard of the two resolved edges. Limit the
+  // reach smoothly in both projections, preserving valleys on the underside.
+  const [cx,cy,cz]=edgeC,h=z-cz;
+  const lift=smooth01((h+13.)/43.);
+  const fade=edgeStrength*(1.-smooth01((z-edgeD[2]-9.)/64.));
+  const edge=cx-(34.-lift*14.)+.070*Math.max(h,0.);
+  const away=Math.max(.214*(y-cy),-.429*(y-cy));
+  const lateral=.34*Math.min(47.,away);
+  const chisel=1.7*Math.sin(z*.087+frameIndex*.059)+2.34*Math.cos(y*.145+z*.054);
+  const press=x+1.04*r-edge+lateral+chisel;
+  if(press>-7.){
+   const blend=smooth01((press+7.)/28.)*fade;
+   const take=.5*(press+Math.sqrt(press*press+27.));
+   x-=.79*take*fade;
+   r*=1.-.22*blend;
+   z+=blend*(6.4+2.4*Math.cos(.19*y));
+  }
+ }
  if(emittingFall&&frameIndex>420){
   const t=(frameIndex-420)/30;
   // Only the falling front descends. The upper lobes keep their own poses.
@@ -83,6 +180,10 @@ const isolated=[
 function updateCloud(frame){
  const n=Math.min(frame,420);
  frameIndex=frame;
+ edgeStrength=shape.parts?smooth01((frame-139)/58)*(1.-smooth01((frame-321)/62)):0;
+ if(shape.parts&&frame>=140&&frame<=475){
+  edgeC=dustEdge(2,frame);edgeD=dustEdge(3,frame)
+ }
  fallingBy=crestAt(420)-crestAt(frame);
  const ageAfter=Math.max(0,(frame-420)/30);
  expansion=1+ageAfter*.031+.043*(1-Math.exp(-ageAfter*.72));
@@ -213,6 +314,8 @@ function updateCloud(frame){
  emittingFall=false;
  lowShoulders(frame);
  if(frame>=60)upperLobes(frame)
+ edgeStrength=0;
+ railTrails(frame);
  return volume
 }
 // Interpolate the fitted motion of the small upper features. Never bind

@@ -197,12 +197,18 @@ float curtain(vec3 p){
  if(d<9.35){
   float mid=band.y-1.48*descent;
   float fall=smoothstep(1.8,6.,t)*(1.-smoothstep(mid-28.,mid+51.,p.z));
-  vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.+fall*(321.-mid)*.47);
+  vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.);
   float f=smoothstep(4.5,9.,t)*smoothstep(band.x-descent-7.,band.x-descent+31.,p.z);
   // Blend the two displacement fields in place so their different velocities
   // cannot stretch a noise coordinate across the top of the falling curtain.
   vec3 loft=p-vec3(5.7,-3.8,-1.6)*t;
-  float lower=f>.999?0.:detail(pos*1.24)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
+  // Transport the surface above and below the roll separately. Changing
+  // vertical position with a height-dependent velocity stretched the front
+  // into vertical lines, clearest beside the descending panels.
+  vec3 toe=pos+vec3(-p.xy*.057, (321.-mid)*.76);
+  float ridge=fall>.999?0.:detail(pos*1.24);
+  float grain=fall<.001?0.:detail(toe*1.37);
+  float lower=f>.999?0.:mix(ridge,grain,fall)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
   float upper=f<.001?0.:roll(loft*.892)*3.7+detail(loft*1.92)*2.15;
   d-=mix(lower,upper,f);
  }
@@ -421,7 +427,9 @@ precision highp float;
 in vec3 N,C;
 out vec4 color;
 uniform bool hidden;
+uniform float visibility;
 void main(){
+ if(visibility<1.&&fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=visibility)discard;
  if(hidden&&mod(gl_FragCoord.x-gl_FragCoord.y,5.)>2.6)discard;
  vec3 a=normalize(N);if(a.z<0.)a=-a;
  vec3 l=normalize(vec3(-.43,.77,.70));
@@ -514,6 +522,7 @@ void main(){
  value=vec4(clamp(v,0.,1.),0.,0.,1.);
 }`;
 function cloudField(gl,program,setupBuffer,scene,ridge,parts){
+ scene.parts=parts;
  scene.wake=[];
  for(let k=0;k<=95;k+=5){
   const q=parts.frames[k][0][0],p=plus(plus(q,q.slice(3,6),.52),q.slice(6),.85);
@@ -815,16 +824,30 @@ function setup(canvas,data,invalidate=()=>{}){
   gl.uniform1f(u.crest,crestAt(t));
   gl.uniform1f(u.blendN,frac);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
   gl.drawArrays(gl.TRIANGLES,0,3);
-  let mesh=rows.flatMap((row,k)=>build(row,k));
+  const mesh=[],draws=[];
+  rows.forEach((row,k)=>{
+   if(!row)return;
+   const from=mesh.length/9,vertices=build(row,k),[start,end]=data.parts.spans[k];
+   // Lose sight of the pieces over a few samples in the combined view.
+   // No mesh is extrapolated past its fit. Inspection shows every sample.
+   let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/6);
+   for(const x of vertices)mesh.push(x);
+   draws.push([from,vertices.length/9,a*a*(3.-2.*a)]);
+  });
+  const startBars=mesh.length/9;
   for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
+  if(mesh.length/9>startBars)draws.push([startBars,mesh.length/9-startBars,1]);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
+   const pieces=()=>{for(const [first,count,alpha] of draws){
+    gl.uniform1f(u.visibility,alpha);gl.drawArrays(gl.TRIANGLES,first,count)
+   }};
    if(flags){
     gl.depthMask(false);gl.depthFunc(gl.GREATER);gl.enable(gl.BLEND);gl.uniform1i(u.hidden,1);
-    gl.drawArrays(gl.TRIANGLES,0,mesh.length/9);gl.disable(gl.BLEND);gl.depthMask(true);
+    pieces();gl.disable(gl.BLEND);gl.depthMask(true);
    }
-   gl.depthFunc(gl.LEQUAL);gl.uniform1i(u.hidden,0);gl.drawArrays(gl.TRIANGLES,0,mesh.length/9);
+   gl.depthFunc(gl.LEQUAL);gl.uniform1i(u.hidden,0);pieces();
   }
   if(opts.structure)structure(t,opts.inspection,use);
   if(opts.roofs)context(use);

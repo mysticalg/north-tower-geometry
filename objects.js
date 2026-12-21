@@ -5,21 +5,85 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[.88,.91,.94]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.]];
  function read(data,t,i){
-  let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>(i?data.hi:270))return;
+  let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
   return [b?a[0].map((x,k)=>x+s*(b[0][k]-x)):a[0],a[1],a[2]]
  }
  function center(r,i){
   if(!r)return;
-  let p=r[0];if(i)return p.slice(0,3);
-  return plus(plus(p.slice(0,3),p.slice(3,6),.46),p.slice(6),.53)
+  let p=r[0];if(i===1)return p.slice(0,3);
+  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47][i]),p.slice(6),[.53,0,.035,.51][i])
+ }
+ // C and D have a fitted moving basis. Construct their cross sections
+ // once in metres, keeping the gaps open even when seen from the side.
+ const forms=[];
+ function form(i){
+  if(forms[i])return forms[i];
+  const out=[];
+  function quad(a,b,c,d,k){
+   const n=unit(cross(diff(b,a),diff(c,a)));
+   for(const v of [a,b,c,a,c,d])out.push(...v,...n,k);
+  }
+  function member(x0,y0,x1,y1,w,h,z,k,cut=0,taper=1){
+   const u=unit([x1-x0,y1-y0,0]),v=[-u[1],u[0],0];
+   const loop=(x,y,s,slant)=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+    plus(plus([x,y,z+b*h*.5],v,a*s*w*.5),u,a*slant));
+   const a=loop(x0,y0,1,cut),b=loop(x1,y1,taper,-cut*.37);
+   for(let l=0;l<4;l++){const j=(l+1)%4;quad(a[l],a[j],b[j],b[l],k*(l%2?.82:1))}
+   quad(a[3],a[2],a[1],a[0],k*.80);quad(...b,k*.86)
+  }
+  if(i===2){
+   // The NY1 view separates three long rails. The short return edges
+   // and the depth of the connecting pieces are less certain.
+   for(const [j,y,x0,x1] of [[0,-4.52,.46,10.2],[1,.08,.04,10.8],[2,4.45,1.1,9.7]]){
+    member(x0,y,x1,y-.23,.49,.41,0,1.03,.14);
+    member(x0+.13,y,x1-.08,y-.23,.69,.105,.23,.89,.08);
+    member(x0,y,x1-.19,y-.23,.59,.09,-.229,.94,.07)
+   }
+   for(const [x,y0,y1,w] of [[1.49,-4.9,4.58,.89],[5.29,-4.75,4.98,1.05],[9.15,-4.89,4.62,.86]]){
+    member(x,y0,x+.28,y1,w,.32,-.04,.83,.24);
+    member(x-.31,y0,x-.04,y1-.13,.18,.51,-.025,1.06,.07)
+   }
+   member(9.44,-3.08,10.57,-2.88,.28,.32,-.06,.88,.08);
+   member(9.23,1.25,10.08,1.47,.37,.25,.1,.92,.07)
+  }else{
+   // Two ends straddle the open notch. Shorter outer runs and five
+   // cross bands give the upper outline its uneven, stepped shoulder.
+   const uprights=[[-.65,.16,19.38],[.38,-.38,23.27],[1.4,.12,22.77],
+    [2.42,3.7,22.32],[3.46,4.03,19.81],[4.5,4.29,19.25],
+    [5.54,3.82,16.08],[6.57,-.13,15.71],[7.6,.33,12.31]];
+   for(let j=0;j<uprights.length;j++){
+    const [x,low,high]=uprights[j],v=x-.084*j/4,offset=.10*Math.sin(j*2.63);
+    member(x,low,v,high,.52,.57,offset,.95,.17);
+    member(x-.018,low+.04,v,high-.04,.66,.092,offset+.31,1.1,.065);
+    member(x,low-.018,v,high-.15,.57,.08,offset-.303,.94,.06)
+   }
+   for(const [j,start,end] of [[0,-1.22,8.22],[1,-1.13,8.46],[2,-1.38,8.08],[3,-.97,7.08],[4,-.93,5.06]]){
+    const y=4.66+3.78*j,tip=y-.46-.12*(j%2);
+    member(start,y,end,tip,1.21,.44,-.02,.83,.19,.93);
+    member(start,y-.51,end+.07,tip-.51,.17,.78,.03,.97,.075)
+   }
+   member(2.6,22.13,-.13,22.75,.58,.39,0,.88,.15,.77);
+   member(7.13,8.46,8.65,7.67,.41,.4,-.23,.95,.11,.69)
+  }
+  return forms[i]=new Float32Array(out)
+ }
+ function movingFrame(q,i,rgb,out){
+  const mesh=form(i),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
+  for(let j=0;j<mesh.length;j+=7){
+   for(let k=0;k<3;k++)out.push(q[k]+mesh[j]*x[k]+mesh[j+1]*y[k]+mesh[j+2]*z[k]);
+   for(let k=0;k<3;k++)out.push(mesh[j+3]*x[k]+mesh[j+4]*y[k]+mesh[j+5]*z[k]);
+   for(let k=0;k<3;k++)out.push(rgb[k]*mesh[j+6]);
+  }
+  return out;
  }
  function build(r,i,tinted=true){
   let vertices=[];
   if(!r)return vertices;
-  const rgb=palette[tinted?i:2];
+  const rgb=tinted?palette[i]:[.88,.91,.94];
+  if(i>=2)return movingFrame(r[0],i,rgb,vertices);
   function face(a,b,c,d,k=1){
    let n=unit(cross(diff(b,a),diff(c,a))),color=scale(rgb,k);
    for(let p of [a,b,c,c,d,a])vertices.push(...p,...n,...color)
