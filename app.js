@@ -62,8 +62,8 @@ async function boot(){
   loaded=true;render();$('loader').hidden=true;
   window.study={get time(){return t},get mode(){return view},get ready(){return loaded&&!!motion&&!!d.shell},get fps(){return hz},get count(){return frames},get camera(){return [az,elev,span,pan,z]},get scale(){return resolution},get error(){return graphics.gl.getError()}};
   requestAnimationFrame(animate);
-  asset('motion.deflate').then(b=>{motion=parseMotion(b);invalidate()}).catch(()=>disable('features'));
-  asset('profiles.deflate').then(b=>{d.shell=b;invalidate()}).catch(()=>disable('veil'));
+  asset('motion.deflate').then(b=>{motion=parseMotion(b);if(prefs.features&&view!==2)invalidate()}).catch(()=>disable('features'));
+  asset('profiles.deflate').then(b=>{d.shell=b;if(view===2&&prefs.veil)invalidate()}).catch(()=>disable('veil'));
  }catch(e){console.error(e);$('loadText').textContent='Unable to start the viewer. '+String(e.message).slice(0,192);document.querySelector('.loaderMark').hidden=true}
 }
 function disable(key){prefs[key]=false;document.querySelector('[data-key="'+key+'"]')?.setAttribute('disabled','');toast('One optional geometry layer could not load.');invalidate()}

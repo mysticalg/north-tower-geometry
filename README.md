@@ -14,7 +14,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 The common clock has 30 sample positions per second. Quarter-speed playback targets 60 display frames per second by interpolation. Device performance and refresh rate affect playback.
 
-In **Auto**, the drawing resolution can decrease during playback and rises when paused. **Native** locks to display density within browser limits. **2× detail** uses supersampling, subject to the size of the drawing buffer. The readout shows the actual render dimensions. The paused dust field can refine from 156 × 156 × 164 to 312 × 312 × 328 cells. This sharpens the modeled surface without adding observations.
+In **Auto**, the drawing resolution can decrease during playback and rises when paused. **Native** locks to display density within browser limits. **2× detail** uses supersampling, subject to the size of the drawing buffer. The readout shows the actual render dimensions. The GPU builds a 312 × 312 × 328 field on supported devices and a smaller field on constrained devices. Playback and frame stepping use the same geometry resolution. Each sample is presented once, with no delayed replacement.
 
 ## Reading the evidence
 

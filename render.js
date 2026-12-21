@@ -8,6 +8,11 @@ precision highp float;
 uniform mat3 B;
 uniform vec2 scale,offset;
 uniform vec3 target;
+uniform vec3 lens;
+vec4 project(vec3 q){
+ float w=1.-q.z*lens.z;
+ return vec4((q.xy+q.z*lens.xy)*scale+offset*w,-q.z/900.*w,w);
+}
 `;
 const surfaceFS=`#version 300 es
 `+common+`
@@ -17,8 +22,22 @@ uniform vec2 res;
 uniform vec3 band;
 uniform int flags;
 uniform sampler2D profile;
-uniform sampler3D noiseMap,sliceA,sliceB,fineSlice;
-uniform bool fineMode;
+uniform sampler3D noiseMap;
+uniform sampler2D sliceA,sliceB;
+uniform vec4 grid;
+float field(vec3 coord){
+ float z=coord.z*grid.y-.5;
+ float k=floor(z);
+ vec2 local=clamp(coord.xy,vec2(.5/grid.x),vec2(1.-.5/grid.x));
+ vec2 xy=(local+vec2(mod(k,grid.z),floor(k/grid.z)))/grid.zw;
+ vec2 other=(local+vec2(mod(k+1.,grid.z),floor((k+1.)/grid.z)))/grid.zw;
+ vec2 d=vec2(textureLod(sliceA,xy,0.).r,textureLod(sliceA,other,0.).r);
+ if(blendN>.00001){
+  vec2 b=vec2(textureLod(sliceB,xy,0.).r,textureLod(sliceB,other,0.).r);
+  d=mix(d,b,blendN);
+ }
+ return mix(d.x,d.y,fract(z));
+}
 out vec4 color;
 const vec3 sun=vec3(.557,.296,.776);
 float noise1(vec3 p){return textureLod(noiseMap,p/64.,0.).r-.5;}
@@ -68,7 +87,7 @@ float dust(vec3 p){
  float outside=max(length(p.xy)-max(68.,t*11.+46.),max(p.z-400.,band.z-61.-p.z));
  if(outside>14.)return outside;
  vec3 uvw=clamp((p/2.65+vec3(78.,78.,3.))/vec3(156.,156.,164.),vec3(.0035),vec3(.9965));
- float s=fineMode?textureLod(fineSlice,uvw,0.).r:mix(textureLod(sliceA,uvw,0.).r,textureLod(sliceB,uvw,0.).r,blendN);
+ float s=field(uvw);
  float d=max((s*255.-128.)*(2.65/34.),outside);
  float zcut=max(p.z-band.x,band.z-p.z);
  if(t>1.77&&zcut<17.){
@@ -104,7 +123,8 @@ vec3 normal(vec3 p,float h){
 void main(){
  vec2 screen=gl_FragCoord.xy/res*2.-1.;
  vec2 xy=(screen-offset)/scale;
- vec3 front=vec3(0.,0.,1.)*B;
+ vec3 front=normalize(vec3(-lens.xy-xy*lens.z,1.))*B;
+ float depthScale=dot(front,vec3(0.,0.,1.)*B);
  vec3 plane=target+vec3(xy,0.)*B;
  vec3 bg=mix(vec3(.159,.207,.242),vec3(.035,.068,.092),smoothstep(0.,1.44,length((screen-offset)*vec2(.89,1.))));
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
@@ -145,7 +165,7 @@ void main(){
     tint=mix(vec3(.36,.54,.66),vec3(.83,.90,.94),tone);
     shade=vec3((.44+.44*light)*(.52+.67*tone));
    }
-   gl_FragDepth=clamp(.5-s/1800.,0.,1.);
+   gl_FragDepth=clamp(.5-s*depthScale/1800.,0.,1.);
    color=vec4(tint*shade*(.20+.80*ao)+vec3(.026,.039,.054)+grain*.006,1.);
    break;
   }
@@ -159,7 +179,7 @@ layout(location=0) in vec3 p;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 tint;
 out vec3 N,C;
-void main(){vec3 q=B*(p-target);gl_Position=vec4(q.xy*scale+offset,-q.z/900.,1.);N=B*normal;C=tint;}
+void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;}
 `;
 const hardFS=`#version 300 es
 precision highp float;
@@ -180,7 +200,7 @@ layout(location=0) in vec3 p;
 layout(location=1) in vec2 w;
 uniform float radius,phase;
 out float a;
-void main(){vec3 q=B*(p-target);a=mix(w.x,w.y,phase);gl_Position=vec4(q.xy*scale+offset,-q.z/900.,1.);gl_PointSize=radius*(.65+.48*a);}`;
+void main(){vec3 q=B*(p-target);a=mix(w.x,w.y,phase);gl_Position=project(q);gl_PointSize=radius*(.65+.48*a);}`;
 const cloudFS=`#version 300 es
 precision highp float;
 in float a;
@@ -205,32 +225,91 @@ function bars(rec,i,mesh){
   prev=ring;
  }
 }
-function fields(scene,ridge,parts){
- // Tie the northeast wake to the broad object's observed motion.
+// Rasterize the distance to every cloud kernel on all the depth slices
+// touched by its support. MIN blending implements the union. The atlas
+// is complete before the screen pass. No background job changes a still.
+const sliceVS=`#version 300 es
+precision highp float;
+layout(location=0) in vec4 ball;
+layout(location=1) in float slice;
+uniform vec2 dims;
+uniform vec2 tiles;
+out vec3 local;
+flat out float radius;
+void main(){
+ float idx=float(gl_VertexID);
+ vec2 vertex=vec2((idx==1.||idx==4.||idx==5.)?1.:-1.,(idx==2.||idx==3.||idx==5.)?1.:-1.);
+ float pitch=413.4/dims.x;
+ vec2 origin=vec2(mod(slice,tiles.x),floor(slice/tiles.x));
+ float height=(slice+.5)*pitch-7.95-ball.z;
+ float support=ball.w+9.98;
+ float halfSize=sqrt(max(support*support-height*height,0.));
+ vec2 xy=clamp(ball.xy+halfSize*vertex,vec2(-206.7),vec2(206.7));
+ vec2 uv=(origin+xy/413.4+.5)/tiles;
+ local=vec3(xy-ball.xy,height);radius=ball.w;
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+}`;
+const sliceFS=`#version 300 es
+precision highp float;
+in vec3 local;
+flat in float radius;
+out vec4 value;
+void main(){
+ float v=(128.+(length(local)-radius)*(34./2.65))/255.;
+ value=vec4(clamp(v,0.,1.),0.,0.,1.);
+}`;
+function cloudField(gl,program,setupBuffer,scene,ridge,parts){
  scene.wake=[];
  for(let k=0;k<=95;k+=5){
   const q=parts.frames[k][0][0],p=plus(plus(q,q.slice(3,6),.52),q.slice(6),.85);
   scene.wake.push([(k+175)/30,...p,6.25+.014*k]);
  }
- const buffer=new Map(),pending=new Set(),sync=makeField(scene,ridge);
- let worker=null,last=0;
- try{
-  const code=makeField.toString()+'\nlet fn;onmessage=({data:k})=>{if(typeof k!=="number"){fn=makeField(k.scene,k.ridge);return}const field=fn(k);postMessage([k,field],[field.buffer])}';
-  const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-  worker=new Worker(url);URL.revokeObjectURL(url);
-  worker.postMessage({scene,ridge});
-  worker.onerror=()=>{worker.terminate();worker=null;pending.clear()};
-  worker.onmessage=({data:[n,v]})=>{pending.delete(n);if(n>=last-1&&n<=last+7)buffer.set(n,v)};
- }catch(e){worker=null}
- return (n)=>{
-  last=n;
-  for(const k of buffer.keys())if(k<n-2||k>n+7)buffer.delete(k);
-  if(worker&&pending.size<6)for(let k=n+1;k<=n+4&&k<=420;k++){
-    if(!pending.has(k)&&!buffer.has(k)){pending.add(k);worker.postMessage(k)}
-  }
-  if(!buffer.has(n))buffer.set(n,sync(n));
-  return buffer.get(n);
+ const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
+ const fine=max>=5928&&!(navigator.deviceMemory<=3);
+ const dim=fine?312:156,depth=fine?328:164,cols=fine?19:13,rows=Math.ceil(depth/cols);
+ const w=dim*cols,h=dim*rows,pitch=413.4/dim;
+ const draw=program(sliceVS,sliceFS),[vao,instance]=setupBuffer([4,1]),fb=gl.createFramebuffer(),slices=[];
+ const keys=[-1,-1];
+ gl.bindVertexArray(vao);gl.vertexAttribDivisor(0,1);gl.vertexAttribDivisor(1,1);gl.bindVertexArray(null);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+ for(let slot=0;slot<2;slot++){
+  const tex=gl.createTexture();slices.push(tex);gl.activeTexture(gl.TEXTURE2+slot);gl.bindTexture(gl.TEXTURE_2D,tex);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.R8,w,h);
+  for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,f,gl.LINEAR);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Insufficient graphics memory for the cloud atlas.');
  }
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ let buf=new Float32Array(5*150000),length=0;
+ const collect=makeField(scene,ridge,1,(x,y,z,r)=>{
+  const a=Math.max(0,Math.ceil((z+7.95-r-9.98)/pitch-.5));
+  const b=Math.min(depth-1,Math.floor((z+7.95+r+9.98)/pitch-.5));
+  if(length+5*(b-a+1)>buf.length){const tmp=new Float32Array(buf.length*2);tmp.set(buf);buf=tmp}
+  for(let k=a;k<=b;k++){
+   buf[length++]=x;buf[length++]=y;buf[length++]=z;buf[length++]=r;buf[length++]=k;
+  }
+ });
+ function upload(n){
+  const slot=n%2;
+  if(keys[slot]===n)return;
+  length=0;collect(n);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slices[slot],0);
+  gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
+  gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  if(length){
+   gl.useProgram(draw.p);gl.bindVertexArray(vao);
+   gl.uniform2f(draw.loc.dims,dim,depth);gl.uniform2f(draw.loc.tiles,cols,rows);
+   gl.bindBuffer(gl.ARRAY_BUFFER,instance);
+   gl.bufferData(gl.ARRAY_BUFFER,buf.subarray(0,length),gl.STREAM_DRAW);
+   gl.enable(gl.BLEND);gl.blendEquation(gl.MIN);gl.blendFunc(gl.ONE,gl.ONE);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,6,length/5);
+   gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
+  }
+  gl.enable(gl.DITHER);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  keys[slot]=n;
+ }
+ return {upload,dim,depth,cols,rows,keys,fb,slices};
 }
 function setup(canvas,data,invalidate=()=>{}){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
@@ -252,7 +331,8 @@ function setup(canvas,data,invalidate=()=>{}){
   sizes.forEach((dim,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,dim,gl.FLOAT,false,sizes.reduce((a,b)=>a+b)*4,pos*4);pos+=dim});
   gl.bindVertexArray(null);return [a,b];
  };
- const src=fields(data.scene,data.ridges,data.parts),vols=[-1,-1],obj=setupBuffer([3,3,3]),mass=setupBuffer([3,2]);
+ const volume=cloudField(gl,program,setupBuffer,data.scene,data.ridges,data.parts);
+ const obj=setupBuffer([3,3,3]),mass=setupBuffer([3,2]);
  let cloudCount=0,cloudFrame=-1;
  gl.useProgram(base.p);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
  function texture(id,name,a,b,d,v){
@@ -267,55 +347,30 @@ function setup(canvas,data,invalidate=()=>{}){
  let state=27461;
  const noise=new Uint8Array(64**3);for(let k=0;k<noise.length;k++){state=(Math.imul(state,1664525)+1013904223)>>>0;noise[k]=state>>>24}
  texture(0,'profile',226,421,0,data.profiles);texture(1,'noiseMap',64,64,64,noise);
- texture(2,'sliceA',156,156,164,null);texture(3,'sliceB',156,156,164,null);
- // Compute a denser volume for a paused sample away from the playback queue.
- // One texture is retained. A moving playhead cancels stale requests.
- let detailWorker=null,detailFrame=-1,desired=-1,working=-1,delay=0,allocated=false;
- try{
-  if(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)>=328){
-   texture(4,'fineSlice',1,1,1,null);
-   const code=makeField.toString()+'\nlet solve;onmessage=({data:k})=>{if(typeof k!=="number"){solve=makeField(k.scene,k.ridge,2);return}const a=solve(k);postMessage([k,a],[a.buffer])}';
-   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-   detailWorker=new Worker(url);URL.revokeObjectURL(url);
-   detailWorker.postMessage({scene:data.scene,ridge:data.ridges});
-   detailWorker.onmessage=({data:[n,vol]})=>{
-    working=-1;
-    if(desired!==n){ask();return}
-    gl.activeTexture(gl.TEXTURE4);
-    if(!allocated){gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,312,312,328,0,gl.RED,gl.UNSIGNED_BYTE,vol);allocated=true}
-    else gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,312,312,328,gl.RED,gl.UNSIGNED_BYTE,vol);
-    detailFrame=n;invalidate();
-   };
-   detailWorker.onerror=()=>{detailWorker.terminate();detailWorker=null;working=-1};
-  }else gl.uniform1i(base.loc.fineSlice,2);
- }catch(e){detailWorker=null;gl.uniform1i(base.loc.fineSlice,2)}
- function ask(){
-  if(!detailWorker||desired<0||working>=0||detailFrame===desired)return;
-  working=desired;detailWorker.postMessage(desired);
- }
- function upload(n){
-  const k=n%2;if(vols[k]===n)return;
-  const v=src(n);gl.activeTexture(gl.TEXTURE2+k);gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,156,156,164,gl.RED,gl.UNSIGNED_BYTE,v);vols[k]=n;
+ gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
+ function samples(n,m,s){
+  // Bind nearby frames in chronological order. The pixel shader only samples
+  // the left atlas while paused, regardless of the index parity.
+  const slot=n%2;
+  gl.uniform1i(base.loc.sliceA,2+slot);gl.uniform1i(base.loc.sliceB,3-slot);
  }
  function draw(opts){
   const {t,axes,scale,offset,target,flags,span,rows,remnants,veil}=opts;
   const use=prog=>{
    gl.useProgram(prog.p);const u=prog.loc;
    gl.uniformMatrix3fv(u.B,false,axes);gl.uniform2fv(u.scale,scale);gl.uniform2fv(u.offset,offset);gl.uniform3fv(u.target,target);
+   gl.uniform3fv(u.lens,opts.lens||[0,0,0]);
    return u;
   };
+  const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
+  if(flags&2){volume.upload(n);if(s>.00001&&n!==m)volume.upload(m)}
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
-  const u=use(base),v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
-  const goal=opts.precise&&(flags&2)&&s<.0001?n:-1;
-  if(goal!==desired){desired=goal;clearTimeout(delay);if(goal>=0)delay=setTimeout(ask,115)}
-  const detailed=goal>=0&&detailFrame===goal;
-  gl.uniform1i(u.fineMode,detailed?1:0);
-  if((flags&2)&&!detailed){upload(n);if(s>.0001&&n!==m)upload(m)}
+  const u=use(base);samples(n,m,s);
   const bands=data.scene.bands;
   gl.uniform3fv(u.band,bands[n].map((x,k)=>x+(bands[m][k]-x)*s));
   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,v/30);gl.uniform1f(u.tick,v);
-  gl.uniform1f(u.blendN,n%2?1-s:s);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
+  gl.uniform1f(u.blendN,s);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
   gl.drawArrays(gl.TRIANGLES,0,3);
   let mesh=rows.flatMap((row,k)=>build(row,k));
   for(let i=0;i<remnants.length;i++)bars(remnants[i],i,mesh);
@@ -348,7 +403,7 @@ function setup(canvas,data,invalidate=()=>{}){
   }
   gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  }
- return {draw,gl,get fineFrame(){return detailFrame}};
+ return {draw,gl,volume};
 }
 return {setup};
 })();

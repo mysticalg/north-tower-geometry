@@ -1,6 +1,6 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
 // The wake of fragment A is attached to its estimated path. Unobserved folds are illustrative.
-function makeField(shape, ridgeFit, refinement=1) {
+function makeField(shape, ridgeFit, refinement=1, emit=null) {
 const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let volume;
 // Sample the spatiotemporal displacements found in the 10 image sequences.
@@ -25,6 +25,7 @@ function knot(row,t){
 }
 function puff(x,y,z,r){
  if(r<.72||z+r<3||z-r>422)return
+ if(emit){emit(x,y,z,r);return}
  x=x/pitch+NX*.5-.5;y=y/pitch+NX*.5-.5;z=z/pitch+3*refinement-.5
  const R=r/pitch,D=R+3.65*refinement,Q=D*D
  const zl=Math.max(0,Math.ceil(z-D)),zh=Math.min(NZ-1,Math.floor(z+D))
@@ -53,10 +54,10 @@ const isolated=[
  [[4.48,-31,27,269,.4],[4.77,-36,27,268,2.3],[5.16,-40,27,267,3.7],[5.62,-44,28,264,4.8],[6.1,-47,28,258,5.3],[6.56,-49,29,249,6]]
 ]
 function updateCloud(n){
- volume=new Uint8Array(NX*NX*NZ)
+ if(!emit)volume=new Uint8Array(NX*NX*NZ)
 
  const t=n/30
- volume.fill(255)
+ if(!emit)volume.fill(255)
  if(t>=1.22){
   let rnd=i=>{let r=Math.sin(i*716.3+43.1)*11152.451;return r-Math.floor(r)}
   // A lofted cluster leaves a progressively wider, slowly settling trail.
