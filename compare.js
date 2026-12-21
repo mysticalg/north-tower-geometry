@@ -15,7 +15,7 @@ const Comparison=(()=>{
   return [a.start,b.start+b.samples.length-1];
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
- const fallback=()=>view===1?156:view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
+ const fallback=()=>view===1?156:view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
  const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
  const exposureIndex=sec=>(sec-library[key].origin)*library[key].rate;
  function frameAt(id,n){
@@ -121,7 +121,7 @@ const Comparison=(()=>{
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
   if(view===0&&id===18){choose(1,1);populate()}
-  else if(view===0&&(id===27||id===123)&&chapter!==9){
+  else if(view===0&&(id===27||id===123)&&chapter!==9&&chapter!==10){
    const at=Math.round(t);preset(9);
    if(valid(id,at))seek(at);
   }else if(view===0&&id===56&&chapter!==7&&chapter!==0){
@@ -284,6 +284,8 @@ const Comparison=(()=>{
  return {bind,restore,share,ensure,prepare,align,transform,advance,
   followMoment(i,prior){
    if(!enabled||view!==0||mode!==0)return;
+   if(i===10||i===11){chosen=2;return}
+   if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
    if(i!==9&&prior===9&&[27,123].includes(chosen))chosen=146;
   },

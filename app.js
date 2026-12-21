@@ -6,8 +6,8 @@ const colors=['#88e8d7','#d3afff','#ffbb76','#6ad9ee','#b4e7a7','#d7baff'],label
 const pages=[
  {title:'Study moments',interval:[0,1042],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,20,-5,165,10,276],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',765,23,-6,165,0,248],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
-   ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486]],
-  layers:[['dust','Dust','#e8b680'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb']]},
+   ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486],['Ground front',856,-12.09,-.13,405,0,145],['Descending fork',374,-12.09,-.13,154,0,244]],
+  layers:[['dust','Dust','#e8b680'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[175,277],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['Both fragments',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1]],
   layers:[['frame','A · Open frame',colors[0]],['small','B · Turning piece',colors[1]],['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
@@ -15,7 +15,7 @@ const pages=[
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',765,27,8,125,0,248],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239]],
   layers:[['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
 ];
-const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,frame:true,small:true,paths:true,context:false,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,paths:true,context:false,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
@@ -30,7 +30,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=orbit2');
+ const r=await fetch('data/'+path+'?v=front1');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -53,9 +53,10 @@ function parseMotion(bytes){
 }
 async function boot(){
  try{
-  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin')]);
+  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true)]);
+  scene.fork=ground.fork;
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
-  d={scene,parts,steel,profiles,ridges,hanging,outflow};credits();
+  d={scene,parts,steel,profiles,ridges,hanging,outflow,ground};credits();
   $('loadText').textContent='Preparing 3D geometry…';
   graphics=Graphics.setup(world,d,invalidate);
   const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
@@ -126,6 +127,8 @@ function preset(i){
  if(view===0&&(i===4||i===5))prefs.remains=true;
  if(view===0&&i===6)prefs.tower=true;
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
+ if(view===0&&[10,11].includes(i))prefs.roofs=true;
+ else if(view===0&&[10,11].includes(prior))prefs.roofs=false;
  if(view===1)prefs.context=false;
  if(view===2&&i===4)prefs.veil=true;
  panel();ticks();invalidate();
@@ -290,6 +293,15 @@ function fitCamera(){
     visibleSpan*=1.+.79*age;
    }else if(chapter===8){
     anchor[0]=35.+57.*age;anchor[1]=-24.-27.*age;
+   }else if(chapter===11){
+    const u=clamp(t-312,0,112),k=Math.floor(u),pts=d.ground.fork.samples;
+    const point=blend(pts[k],pts[Math.min(k+1,112)],u-k),age=smooth((t-413)/231);
+    anchor[0]=point[0];anchor[1]=point[1]-14;
+    h+=point[2]-222.+age*7;
+    visibleSpan*=1+1.4*age;
+   }else if(chapter===10){
+    anchor[0]=2.;anchor[1]=78.;
+    visibleSpan*=Math.max(1.,1.44*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
    }else{
     anchor[0]=433.;anchor[1]=-358.;
     visibleSpan*=Math.max(1.,1.57*limit/(layout?.half||Math.max(W-(mobile?14:278),200)));
@@ -393,6 +405,25 @@ function drawFeatures(){
 }
 function annotations(mast){
  ctx.clearRect(0,0,W,H);drawFeatures();
+ if(view===0&&chapter===11&&prefs.features){
+  const rec=d.ground.fork,at=n=>rec.samples[n-rec.first]?.[3]?rec.samples[n-rec.first]:null;
+  const n=Math.round(t),v=at(n);
+  if(v){
+   const pts=[];
+   for(let i=n-36;i<=n;i++)pts.push(at(i));
+   path(pts,colors[0],1.65);labelAt(v,colors[0],'Bright tip',-79,28);
+  }
+ }
+ if(view===0&&chapter===10&&prefs.features){
+  const records=d.ground.fronts;
+  for(const [k,name,col,dx]of [[0,'East',colors[0],-48],[2,'West',colors[1],48],[5,'Near',colors[2],-37]]){
+   const rec=records[k],v=GroundFront.mark(rec,t);
+   if(!v)continue;
+   const pts=[];
+   for(let n=t-84;n<=t;n+=3)pts.push(GroundFront.mark(rec,n));
+   path(pts,col,1.55);labelAt(v,col,name,dx,-36);
+  }
+ }
  if(view===0&&chapter===7&&prefs.features){
   // Connect only adjacent sampled positions. No labels are extrapolated.
   for(const [key,name,step,col] of [['cap','Bright rim',6,colors[0]],['finger','Dark finger',1,colors[1]]]){
@@ -493,6 +524,18 @@ function updateUI(mast){
    $('readings').innerHTML=height('Bright rim',cap)+height('Dark finger',dark)+'<p>Nearest matched height. A dash means the landmark could no longer be resolved at this sample.</p>';
   }
   if(chapter===8)s=mobile?'Chimney':'Chimney  /  Estimated cross-sections from recorded outlines';
+  if(chapter===11){
+   const rec=d.ground.fork,v=rec.samples[Math.round(t)-rec.first];
+   s=mobile?'Descending fork':v?.[3]?'Descending fork  /  Bright tip  ·  '+v[3]+' recordings':'Descending fork  /  Tip obscured or unresolved';
+   if(prefs.features)$('readings').innerHTML=height('Bright tip',v?.[3]?v:null)+'<p>Height of the visible edge. The upper attachment is inferred.</p>';
+  }
+  if(chapter===10){
+   s=mobile?'Ground front':t<547?'Ground front  /  Estimated spread below roofs':'Ground front  /  Visible edges fitted, hidden spread estimated';
+   if(prefs.features){
+    const row=k=>GroundFront.mark(d.ground.fronts[k],t);
+    $('readings').innerHTML=height('East',row(0))+height('West',row(2))+height('Near',row(5))+'<p>Estimated edge height, sampled every 0.1 s. Gaps have too little visible support.</p>';
+   }
+  }
   if(chapter===9)s=mobile?'Downwind plume':'Downwind plume  /  Fading edge indicates limited coverage';
   if(chapter===6&&t<=147&&prefs.tower){
    const r=mast.record;
@@ -522,7 +565,7 @@ function render(){
   if(!a||!b||!f)return a;
   const v=a.slice();v[0]=a[0].length===3||b[0].length===3?blend(a[0],b[0],f):interpolateLine(a[0],b[0],f);v[5]=a[5]+(b[5]-a[5])*f;return v
  }):[];
- graphics.draw({...opts,t,flags,rows,remnants,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
+ graphics.draw({...opts,t,flags,rows,remnants,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
  annotations(opts.mast);updateUI(opts.mast);frames++;needs=false;
 }
 function hidePanel(){

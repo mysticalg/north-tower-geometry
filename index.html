@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=orbit2">
+<link rel="stylesheet" href="style.css?v=front1">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -98,7 +98,7 @@
   <h3>How to read the model</h3>
   <p><b>Cloud and tower.</b> The shaded dust surface combines outlines and changes in the recordings with interpolated lobes and simulated fine texture. The tower provides scale and a reference for direction. Hiding the smoke can reveal surfaces that were obscured in every view. Their shapes and motion carry substantial uncertainty.</p>
   <p><b>Antenna.</b> Two bright bands help track the shaft. Up to 14 recordings contribute across the first 4.90 seconds. The upper band remains visible longer. The orientation of the roof beneath it is an estimate. A short continuation shows the tip disappearing behind smoke. The coordinate file ends with the fitted track.</p>
-  <p><b>Full sequence.</b> Play from start follows the collapse into the exposed remnants on a single timeline. The suspended plume follows changing silhouettes. Choose <b>Hanging puffs</b> to follow the upper tuft, <b>Chimney</b> to watch the column, or <b>Downwind plume</b> to see the full arc. These cameras stay on the cloud as you scrub. The height of the descending cloud edge is estimated from seven recordings through about 17 seconds. Ground-level motion behind roofs and dust is illustrative. A sharp tip can be tracked to 32.60 seconds. The soft region that remains uses fading silhouettes from five camera views. A lost track does not establish when a section fell.</p>
+  <p><b>Full sequence.</b> Play from start follows the collapse into the exposed remnants on a single timeline. The suspended plume follows changing silhouettes. Choose <b>Hanging puffs</b> to follow the upper tuft, <b>Chimney</b> to watch the column, or <b>Downwind plume</b> to see the full arc. These cameras stay on the cloud as you scrub. The height of the descending cloud edge is estimated from seven recordings through about 17 seconds. Choose <b>Descending fork</b> to follow the moving bright tip between two shoulders. <b>Ground front</b> shows eight rolling sections with estimated edges. <b>Nearby roofs</b> toggles eleven reference buildings. Spread beneath the recorded skyline and behind obstructions is inferred. A sharp tip can be tracked to 32.60 seconds. The soft region that remains uses fading silhouettes from five camera views. A lost track does not establish when a section fell.</p>
   <p><b>Cloud landmarks.</b> In <b>Hanging puffs</b>, turn on <b>Tracked features</b> to inspect the bright rim and the shorter dark finger. Their markers end when the matches run out. The moving surface continues using the surrounding flow. Its depth, fine folds and estimated back are uncertain. The wide view fades where fewer recordings cover the plume.</p>
   <p><b>Tracked features.</b> The dots and short paths are estimates from points of contrast seen in several views. A visible patch can change shape or disappear. A track can be a shadow, edge or part of a cloud. Several tracks may describe the same feature.</p>
   <p id="coverage"></p>
@@ -114,13 +114,14 @@
   <p><b>Camera.</b> Choose <b>Free orbit</b> or press O to hold the current center and zoom through playback. Drag to rotate the model, even with Compare open. Shift and drag to move the pivot. Pinch or scroll to zoom. Choose <b>Follow</b> to resume tracking and align the model to the recording. C switches Compare on and off.</p>
   <input id="search" type="search" placeholder="Find a recording" aria-label="Find a recording">
   <ol id="credits"></ol>
-  <p class="links"><a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
+  <p class="links"><a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
  </article>
 </dialog>
-<script defer src="objects.js?v=orbit2"></script>
-<script defer src="field.js?v=orbit2"></script>
-<script defer src="render.js?v=orbit2"></script>
-<script defer src="compare.js?v=orbit2"></script>
-<script defer src="app.js?v=orbit2"></script>
+<script defer src="objects.js?v=front1"></script>
+<script defer src="field.js?v=front1"></script>
+<script defer src="fronts.js?v=front1"></script>
+<script defer src="render.js?v=front1"></script>
+<script defer src="compare.js?v=front1"></script>
+<script defer src="app.js?v=front1"></script>
 </body>
 </html>

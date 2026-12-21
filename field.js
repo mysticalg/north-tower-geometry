@@ -40,6 +40,19 @@ function puff(x,y,z,r){
   x*=expansion;y*=expansion;
   r*=1.-smooth01((t-2.96)/3.05);
  }
+ if(emittingFall&&frameIndex>266&&y>32&&z>79&&frameIndex<610){
+  // Bring the underlying northern skirt back behind the measured fork.
+  // All changes are applied to the 3D kernels before rasterization.
+  const u=smooth01((frameIndex-266)/62)*(1.-smooth01((frameIndex-527)/83));
+  const slope=1.-smooth01((Math.abs(x+9.)-23.)/35.);
+  const a=u*slope*smooth01((y-32.)/47.)*smooth01((z-79.)/66.);
+  const p=shape.fork.samples[clamp(frameIndex-312,0,112)];
+  const cutoff=p[1]-25.-.69*clamp(z-p[2],-19.,51.)+.18*Math.max(0,frameIndex-424);
+  const press=Math.max(0,y+r-cutoff);
+  y-=a*press;
+  z-=a*(5.+.21*press);
+  r*=1.-.22*a;
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -198,6 +211,7 @@ function updateCloud(frame){
   }
  }
  emittingFall=false;
+ lowShoulders(frame);
  if(frame>=60)upperLobes(frame)
  return volume
 }
@@ -297,5 +311,92 @@ function upperLobes(frame){
   fold(54,26,(.41+.45*fill)*smooth01((frame-195)/63)*(1.-smooth01((frame-434)/167)),16,-6);
  }
 }
+// Reconstruct the projecting bright strip and the two distinct shoulders
+// around it. The short trailing arc uses measured ridge sections behind
+// the tip. Later folds continue the observed descent into the lower rolls.
+function lowShoulders(frame){
+ if(frame<272||frame>709)return;
+ const fall=n=>knot([[272,312],[310,292],[352,272],[380,260],[420,247],[465,225],[498,212],[540,191],[570,168],[604,153],[675,122],[709,115]],n)[0];
+ const age=(frame-352)/30,entrance=smooth01((frame-272)/56);
+ function chain(knots,phase,strength,ruffle,edge){
+  let last=knots[0];
+  for(let k=1;k<knots.length;k++){
+   const next=knots[k];
+   const count=Math.max(2,Math.ceil(Math.hypot(...[0,1,2].map(i=>next[i]-last[i]))/1.6));
+   for(let j=0;j<=count;j++){
+    const f=j/count,s=(k-1+f)/(knots.length-1),blend=i=>last[i]+(next[i]-last[i])*f;
+    const h=blend(2),q=h*.145+age*.91+phase;
+    const r=blend(3)*strength*(1+ruffle*.055*Math.sin(q*1.44));
+    const x=blend(0)+.088*r*ruffle*Math.sin(q),y=blend(1)+.046*r*ruffle*Math.cos(q*.75);
+    puff(x,y,h,r);
+    if(j%2===0&&r>2.7){
+     const spin=phase+h*.26+age*.59;
+     const side=.72+.11*Math.sin(q);
+     puff(x+r*side*Math.sin(spin),y+r*side*Math.cos(spin),h+.13*r*Math.sin(q),r*(.31+.055*ruffle));
+     if(edge)puff(x+.76*r,y+.5*r*Math.cos(q*.51),h,r*(.46+.091*Math.sin(q*1.75)));
+    }
+   }
+   last=next;
+  }
+ }
+ const top=fall(frame),outside=entrance*(1-smooth01((frame-516)/157));
+ if(outside>.005){
+  // Near shoulder rolls over at roof height. A narrow lit edge separates
+  // it from the previously continuous curtain in the northern footage.
+  const X=knot([[272,12],[335,9],[385,12],[432,14],[512,18],[567,21],[687,29]],frame)[0];
+  const Y=knot([[272,75],[330,97],[360,109],[405,117],[465,127],[533,136],[680,150]],frame)[0];
+  const size=1+.41*smooth01((frame-392)/148);
+  chain([[X+6,Y-35,top-12,13],[X+1,Y-13,top-8,9],[X,Y,top-9,10.5],[X+3,Y+6,top-14,11.5],[X+8,Y+11,top-27,14],[X+13,Y+18,top-54,15],[X+16,Y+24,top-89,13],[X+21,Y+32,top-129,7]],1,outside*size,1.1,true);
+  // Second shoulder sits farther back, with its own later, brighter
+  // descending tuft tracked between the two tall foreground buildings.
+  const x=knot([[273,-33],[352,-41],[380,-44],[425,-47],[500,-46],[557,-35],[616,-36],[678,-37]],frame)[0];
+  const y=knot([[273,62],[352,78],[380,82],[430,86],[510,94],[577,100],[680,109]],frame)[0];
+  const z=top+knot([[273,1],[352,2],[382,11],[436,14],[498,17],[556,22],[617,12],[680,3]],frame)[0];
+  chain([[x+20,y-28,z-27,13],[x+7,y-10,z-14,13],[x,y,z-13,14.6],[x-6,y+9,z-23,17.3],[x-10,y+11,z-39,16],[x-19,y+21,z-66,17],[x-17,y+23,z-90,12],[x-24,y+36,z-129,6.8]],3.7,outside,1.23,true);
+  const rim=outside*smooth01((frame-361)/64);
+  chain([[x-1,y+3,z-14,7.8],[x-4,y+5,z-9,7.9],[x-7,y+7,z-3,5.7],[x-11,y+5,z+.7,3.4]],6,rim,1.54,true);
+  const bridging=outside*smooth01((frame-366)/66);
+  chain([[X-1,Y-11,top-13,10],[0,Y-15,top-16,14],[-21,y+11,top-20,12],[x,y,top-20,14]],4,bridging,.82,false);
+ }
+ if(frame>=312&&frame<=478){
+  const line=shape.fork.samples[Math.min(424,frame)-312],dt=Math.max(0,frame-424);
+  const weight=smooth01((frame-312)/12)*(1-smooth01((frame-411)/67));
+  const [x,y,z]=line,points=[[x,y,z+1.55,1.85]];
+  const ceiling=top-1.7;
+  for(let i=4;i<line.length;i+=4){
+   const h=line[i+2];if(h>ceiling||line[i+3]<.24)break;
+   const r=line[i+3]*(1.+.20*smooth01((frame-377)/47));
+   points.push([line[i],line[i+1],h,Math.min(r,Math.max(1.,h-z+.5))]);
+  }
+  if(points.length>1){
+   const end=points.at(-1);
+   if(ceiling-end[2]>5)points.push([end[0]-2.7,end[1]-14,ceiling-5,8.5]);
+   const ex=points.at(-1);
+   points.push([ex[0]+1,ex[1]-5,ex[2]-3,Math.max(ex[3],6.8)]);
+   points.push([-13,ex[1]-15,ex[2]-6,11.5]);
+   const ext=points.map(([a,b,c,r])=>[a+dt*.035,b+dt*.13,c-dt*.64,r]);
+   chain(ext,4.1,weight,.34,false);
+   // The far oblique recordings show a continuous, darker skirt beneath
+   // the bright arc. Keep its upper edge recessed behind the fitted lip.
+   const toe=ext[0],f=smooth01((frame-316)/31)*(1.-smooth01((frame-435)/61));
+   for(let h=0;h<=6;h++){
+    const step=h/6,shift=17.*(step-.5);
+    const x=toe[0]+shift,y=toe[1]-10.-6.5*step;
+    chain([[x-4,y-35,toe[2]+15,9],[x-5,y-19,toe[2]+3.,11],[x-6,y-6,toe[2]-11.,11.8],[x-5,y-2,toe[2]-29.,10],[x-9,y-6,toe[2]-51.,9]],3.1+step,f,.49,false);
+   }
+  }
+ }
+ if(frame>443){
+  // Two smaller, independently descending tips are visible at the
+  // handoff between the falling front and the rising western roll.
+  const f=smooth01((frame-443)/87)*(1-smooth01((frame-612)/97));
+  const [x,y,h]=knot([[443,-17,84,220],[493,-22,95,209],[558,-25,104,198],[610,-18,113,161],[674,-7,120,134],[709,-5,119,125]],frame);
+  chain([[x-9,y-6,h-68,19],[x-9,y-5,h-41,22],[x,y,h-21,14],[x+1,y-2,h-11,8],[x-4,y-4,h+1,3]],1.3,f,1.53,true);
+  const u=x-23,v=y+10,z=h-(20-14*smooth01((frame-550)/71));
+  chain([[u+6,v,z-54,16],[u-4,v+6,z-26,18],[u,v+10,z-14,11],[u-6,v+13,z-3,6]],4.5,f,1.55,true);
+ }
+}
+
+
 return updateCloud;
 }
