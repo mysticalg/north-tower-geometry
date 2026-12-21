@@ -15,7 +15,7 @@ const pages=[
  {title:'Study moments',interval:[0,1042],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,-12,-6,122,0,294],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',785,-7.6,-14,198,0,222],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
    ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486],['Ground front',856,-12.09,-.13,405,0,145],['Descending fork',374,-12.09,-.13,154,0,244],['River skyline',803,-120.7,-6.06,438,38,175],['Street sightline',785,-7.6,-13.65,228,-3,199],
-   ['Early jets',128,-27.55,-24.3,98,0,320]],
+   ['Early jets',128,-27.55,-24.3,98,0,320],['North face puff',268,-23.48,-9.68,42,-5,0]],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -27,7 +27,8 @@ const pages=[
    ['Crossbars',265,-23.5,-10,23,0,0,6],['Curved panel',280,-23.5,-10,39,0,0,7],
    ['G and H',269,-23.5,-10,104,0,0,-8],
    ['Broad grid',286,-23.5,-10,51,0,0,8],['North face',269,-23.5,-10,122,0,0,-9],
-   ['Early fragments',143,-23.5,-15.9,56,0,0,-10]],
+   ['Early fragments',143,-23.5,-15.9,56,0,0,-10],
+   ['North crossings',276,-23.48,-9.68,27,0,0,-11]],
   layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
@@ -44,17 +45,18 @@ const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('s
 const smallScreen=()=>matchMedia('(max-width:800px),(max-height:645px)').matches;
 const head=()=>pages[view],shot=()=>head().shots[chapter];
 const earlyPieces=()=>view===1&&shot()[7]===-10;
-const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces());
+const northPieces=()=>view===1&&shot()[7]===-11;
+const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()||northPieces());
 const sideFilter=()=>chapter===11?1:chapter===12||earlyPieces()?-1:0;
-const pieceList=()=>earlyPieces()?d.earlyPieces:chapter===12?d.latePieces:d.smallParts;
-const limits=()=>picked?[picked.start,picked.end]:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
+const pieceList=()=>northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
+const limits=()=>picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
  shot()[7]===-1?[d.parts.spans[0][0],277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=arc9');
+ const r=await fetch('data/'+path+'?v=arc10');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -80,9 +82,11 @@ async function boot(){
   const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire,smallParts]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true),asset('fragments.json',true)]);
   scene.fork=ground.fork;
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
-  const earlyPieces=smallParts.filter(p=>p.start<195),latePieces=smallParts.filter(p=>p.start>=195);
+  const earlyPieces=smallParts.filter(p=>p.start<195),latePieces=smallParts.filter(p=>p.start>=195&&!p.north);
+  const north=smallParts.filter(p=>p.north);
+  const northSpan=[Math.min(...north.map(p=>p.start)),Math.max(...north.map(p=>p.end))];
   const earlySpan=[Math.min(...earlyPieces.map(p=>p.start)),Math.max(...earlyPieces.map(p=>p.end))];
-  d={scene,parts,smallParts,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,spire:Spire.decode(spire)};credits();
+  d={scene,parts,smallParts,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,spire:Spire.decode(spire)};credits();
   $('loadText').textContent='Preparing 3D geometry…';
   graphics=Graphics.setup(world,d,invalidate);
   const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
@@ -123,7 +127,8 @@ function fragmentPanel(){
  menu.value=picked?.id||'';
  const message=picked?(picked.ids.length===1?'CBS silhouette with estimated depth.':'Matched across '+picked.ids.length+' recordings.')+
   ' Approx. '+picked.length.toFixed(1)+' m long.':'Tap a fragment to follow it. M uses multiple views. S uses one view with inferred depth.';
- $('partNote').textContent=message;
+ $('partNote').textContent=picked?.north?message+' The views are close in angle. Depth is uncertain.':
+  northPieces()&&!picked?'Select a piece to follow it. These three paths use two nearby views. Depth and rotation are approximate.':message;
 }
 function inspectFragment(track){
  if(track===picked)return;
@@ -180,6 +185,7 @@ function panel(){
 }
 function focusMoment(){
  const box=$('panel'),active=box.querySelector('#moments .active');
+ if(picked||northPieces()){box.scrollTop=0;return}
  if(!active||!box.clientHeight||Comparison.enabled)return;
  const r=active.getBoundingClientRect(),view=box.getBoundingClientRect();
  if(r.bottom>view.bottom-9)box.scrollTop+=r.bottom-view.bottom+24;
@@ -208,7 +214,7 @@ function preset(i){
  if(view===0&&i===0)prefs.dust=true;
  if(view===0&&(i===4||i===5||i===12||i===13))prefs.remains=true;
  if(view===0&&i===6)prefs.tower=true;
- if(view===0&&(i===1||i===14))prefs.jets=true;
+ if(view===0&&(i===1||i===14||i===15))prefs.jets=true;
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
@@ -361,6 +367,7 @@ function fitCamera(){
  const anchor=view===1?follow(t):view===2?[-13,9,0]:[0,0,0];
  const mast=Graphics.mastPose(d.scene,t);
  let h=z,visibleSpan=span,shift=pan;
+ if(!picked&&northPieces()&&(mobile||layout?.half))visibleSpan*=mobile?1.14:1.04;
  if(!picked&&view===1&&chapter===17&&(mobile||layout?.half))visibleSpan*=mobile?1.15:1.04;
  if(!picked&&view===1&&chapter===10&&(mobile||layout?.half))visibleSpan*=mobile?1.39:1.17;
  if(view===0){
@@ -393,6 +400,10 @@ function fitCamera(){
     anchor[0]=point[0];anchor[1]=point[1]-14;
     h+=point[2]-222.+age*7;
     visibleSpan*=1+1.4*age;
+   }else if(chapter===15){
+    const q=northPosition(t);
+    anchor[0]=q[0];anchor[1]=q[1];h+=q[2];
+    visibleSpan*=Math.max(1.,1.12*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
    }else if(chapter===14){
     anchor[0]=-7;anchor[1]=23;
     const dip=clamp(t-128,-27,55);
@@ -416,7 +427,7 @@ function fitCamera(){
  scalePx=Math.max(120,limit)/visibleSpan;
  const target=fixedCamera?.target||plus(plus(anchor,R,shift),[0,0,h]);
  const axes=pose&&fixedCamera?cameraAxes(pose.axis[0],pose.axis[1]):[R,V,D];
- const reference=view===0?(chapter===12?2044:chapter===13?918:chapter===14?732:0):0;
+ const reference=view===0?(chapter===12?2044:chapter===13?918:chapter===14?732:chapter===15?1291:0):0;
  const localLens=reference?[0,0,1/reference]:[0,0,0];
  const matchedLens=pose?Comparison.transform(pose,axes,target,layout.media,py,scalePx):localLens;
  const lens=fixedCamera?.lens||matchedLens;
@@ -428,8 +439,16 @@ function fitCamera(){
  };
  return {axes:[R[0],V[0],D[0],R[1],V[1],D[1],R[2],V[2],D[2]],lens,target,mast,scale:[scalePx*2/W,scalePx*2/H],offset:[2*px/W-1,1-2*py/H],span:H/scalePx};
 }
+function northPosition(n){
+ const tr=d.parts.jets.northJet,u=clamp(n-tr.first,0,tr.last-tr.first),i=Math.floor(u);
+ return blend(tr.points[i],tr.points[Math.min(i+1,tr.points.length-1)],u-i).slice(0,3)
+}
 function follow(n){
  if(picked)return SmallParts.pose(picked,clamp(n,picked.start,picked.end)).p;
+ if(northPieces()){
+  const c=northPosition(n);
+  return plus(c,[-7.8,16.,-2.4])
+ }
  if(earlyPieces()){
   const lead=d.scene.turning,frame=read(d.parts,clamp(n,...d.parts.spans[0]),0);
   const p=SmallParts.pose(lead,clamp(n,lead.start,lead.end)).p;
@@ -523,11 +542,12 @@ function labelAt(pos,col,s,dx,dy,marker=true){
  ctx.beginPath();ctx.roundRect(u-w/2,v-11,w,22,5);ctx.fillStyle='#0b171ff0';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle=col;ctx.fillText(s,u,v+.6)
 }
-const studyingJets=()=>view===0&&(chapter===1||chapter===14)&&prefs.jets&&t>=88&&t<212;
+const jetTime=()=>(t>=88&&t<212)||(t>250&&t<315);
+const studyingJets=()=>view===0&&prefs.jets&&((chapter===1||chapter===14)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
 const jetLabels=[
  ['eastLobe','Front 1',-83,-30],['westLobe','Front 2',-71,33],
  ['short','Hook',63,-45],['high','West',65,23],
- ['low','Lower west',61,41],['north','Lower front',-73,32]
+ ['low','Lower west',61,41],['north','Lower front',-73,32],['northJet','North puff',87,-41]
 ];
 function observedJets(){
  const n=Math.floor(t),tracks=d.parts.jets,visible=[];
@@ -536,7 +556,7 @@ function observedJets(){
   if(t<tr.first||t>tr.last)return;
   const a=tr.points[n-tr.first],b=tr.points[n-tr.first+1];
   const point=b?blend(a,b,t-n):a;
-  const limited=a[4]<3||a[5]<19||a[6]>=3.5;
+  const limited=(tr.groups?.[n-tr.first]??a[4])<3||a[5]<19||a[6]>=3.5;
   visible.push({name,dx,dy,point,limited,ink:colors[i],count:a[4],path:tr.points.slice(Math.max(0,n-tr.first-28),n-tr.first+1)})
  });
  return visible
@@ -712,7 +732,8 @@ function updateUI(mast){
   if(studyingJets()){
    const active=observedJets(),weak=active.filter(v=>v.limited).map(v=>v.name);
    if(active.length){
-    s=mobile?active.length+' jet tracks':'Façade jets  /  '+active.length+' fitted positions';
+    s=active.length===1?'Façade jets  /  '+active[0].name:
+     mobile?active.length+' jet tracks':'Façade jets  /  '+active.length+' fitted positions';
     if(!prefs.dust)s+='  ·  Isolated';
     const note=weak.length?'Limited angles for '+weak.join(', ')+'.':'Each marker has at least three camera groups.';
     $('readings').innerHTML=active.map(v=>height(v.name+' · '+v.count+' clips',v.point)).join('')+'<p>'+note+' Hidden shapes and the ends of trails are estimates.</p>';
@@ -762,11 +783,12 @@ function updateUI(mast){
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
   if(picked&&smallRows.length){
    const r=smallRows[0],src=picked.ids.filter((j,i)=>r.mask&(1<<i));
-   const type=picked.ids.length===1?'Inferred depth':'Multiview fit';
+   const type=picked.north?'Two nearby views':picked.ids.length===1?'Inferred depth':'Multiview fit';
    const sample=src.length===0?'Interpolated position':src.length===1?'One view at this sample':src.length+' views at this sample';
    const detail=src.length?(src.length>1?'Sources ':'Source ')+src.join(' · '):sample;
    s=picked.id+'  ·  '+(mobile?sample:type+'  /  '+detail);
-   $('readings').innerHTML=height(picked.id,r.p)+'<p>'+sample+'. '+type+' over the path. Cross section and hidden faces are estimated.</p>'
+   const note=picked.north?'The two camera angles are close. Depth, thickness and rotation are uncertain.':type+' over the path. Cross section and hidden faces are estimated.';
+   $('readings').innerHTML=height(picked.id,r.p)+'<p>'+sample+'. '+note+'</p>'
   }else if(fragmentGroup()){
    const multi=smallRows.filter(r=>r.track.ids.length>1).length,one=smallRows.length-multi;
    s=smallRows.length+' active tracks  ·  '+(mobile?'Tap to inspect':'Select a fragment to examine its motion');
@@ -785,7 +807,7 @@ function render(){
  if(!Comparison.prepare())return;
  const opts=fitCamera();let flags=0;
  if(view===0)flags=(prefs.tower?1:0)|(prefs.dust?2:0)|(prefs.plume?4:0);
- if(view===0&&prefs.jets&&!prefs.dust&&t>=88&&t<212)flags|=10;
+ if(view===0&&prefs.jets&&!prefs.dust&&jetTime())flags|=10;
  if(view===1&&prefs.context)flags=7;
  const showParts=view===1&&(fragmentGroup()||chapter===10),main=view===0&&prefs.debris;
  smallRows=SmallParts.sample(view===1?pieceList():d.smallParts,t,main||sideFilter()!==-1,main||sideFilter()!==1,
@@ -859,7 +881,7 @@ function restore(){
  const i=Math.round(num('view',0,2,0));
  choose(i,Math.round(num('shot',0,pages[i].shots.length-1,pages[i].home)));
  for(const k in prefs)if(q.has(k))prefs[k]=q.get(k)==='1';
- if(view===0&&chapter===14&&!prefs.dust&&!prefs.plume&&!prefs.tower&&!q.has('debris'))prefs.debris=false;
+ if(view===0&&(chapter===14||chapter===15)&&!prefs.dust&&!prefs.plume&&!prefs.tower&&!q.has('debris'))prefs.debris=false;
  if(view===1&&(fragmentGroup()||chapter===10)&&q.has('piece')){
   picked=pieceList().find(r=>r.id===q.get('piece')&&(!sideFilter()||r.side===sideFilter()))||null;
   if(picked){

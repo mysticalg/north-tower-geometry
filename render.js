@@ -22,6 +22,7 @@ uniform vec2 res;
 uniform vec3 band;
 uniform vec4 westRim;
 uniform vec4 frontA,frontB,westHook,westTip,westUnder,frontUnder;
+uniform vec4 northPuff,northLobes[7];
 uniform vec4 frameRidges[30];
 uniform vec4 revealN,revealW;
 uniform vec3 revealP;
@@ -82,6 +83,34 @@ float tower(vec3 p){
  // smoke hides the lower band well before the upper tip is lost.
  float bottom=mix(-54.,6.,smoothstep(109.,138.,tick))+106.*smoothstep(122.,174.,tick);
  return min(spine,max(min(roof,antenna),bottom-q.z));
+}
+// Refine the coarse ray-march hit on the façade. Starting the ribs at the
+// march threshold made straight lines wobble as the foreground dust moved.
+// Return distance into the wall and the resolved exterior and reveal masks.
+vec3 wallHit(vec3 q,vec3 eye){
+ bool side=abs(q.x)>abs(q.y);
+ vec2 a=side?q.xy:q.yx,dir=side?eye.xy:eye.yx;
+ float along=dir.x*sign(a.x);
+ if(along<.015||abs(a.x)<31.42)return vec3(0.,.5,0.);
+ float base=(abs(a.x)-31.75)/along;
+ float across=a.y-dir.y*base;
+ if(abs(across)>29.65)return vec3(0.,.83,0.);
+ // Use the measured pitch in tower coordinates. The depth of the
+ // recessed glass, rib section and corner transitions are estimates.
+ float pitch=1.034;
+ float u=across-pitch*floor(across/pitch+.5);
+ float halfWidth=.213;
+ float footprint=stepSize/max(along,.18);
+ float near=1.-smoothstep(.26,.92,footprint);
+ float aa=clamp(.53*footprint,.009,.22);
+ float solid=1.-smoothstep(halfWidth-aa,halfWidth+aa,abs(u));
+ float delta=(u*dir.y>=0.?abs(u):pitch-abs(u))-halfWidth;
+ float rise=.16*near/along;
+ float edge=max(0.,delta)/max(abs(dir.y),.0001);
+ float strip=(1.-solid)*near;
+ float depth=base+strip*min(edge,rise);
+ float lip=strip*smoothstep(-aa,aa,(rise-edge)*abs(dir.y))*smoothstep(.01,.09,abs(dir.y));
+ return vec3(depth,mix(.51,solid,near),lip);
 }
 // Local plume coordinates. The long axis follows the observed upper drift.
 const vec2 wind=vec2(.771625,-.636078);
@@ -334,9 +363,31 @@ float groundCloud(vec3 p){
  return d*.79;
 }
 
+// This feature is smaller than one cloud voxel at onset. Evaluate its
+// overlapping fitted lobes in metres, even when the main cloud is hidden.
+float northTip(vec3 p,float d){
+ vec3 q=p-northPuff.xyz;
+ float r=northPuff.w;
+ float nearD=length(q)-3.1*r-1.35;
+ if(nearD>3.1)return min(d,nearD);
+ float f=30.;
+ float width=.27*r+.14;
+ for(int k=0;k<7;k++){
+  vec4 v=northLobes[k];
+  f=unionD(f,length(q-v.xyz)-v.w,width);
+ }
+ if(f<2.2){
+  // Carry the fine folds along the same path, with a smaller roll behind.
+  vec3 w=q*1.47+vec3(-.53,-2.25,.75)*(t-8.4);
+  f-=(roll(w)*.54+noise1(w.zxy*2.72)*.17)*min(1.,r*.51);
+ }
+ // Account for the ray hit threshold, especially at the first few samples.
+ return unionD(d,f+.24+max(0.,.39-r)*1.12,.26+.27*r);
+}
 float dust(vec3 p){
  if(t<1.25)return 700.;
  float d=curtain(p);
+ if(northPuff.w>.001)d=northTip(p,d);
  if(t>10.13334)d=unionD(d,groundCloud(p),4.5+smoothstep(11.,17.,t)*6.);
  return max(d,1.8-p.z);
 }
@@ -411,6 +462,8 @@ void main(){
    float h=clad?.17:gray?clamp(1.1+stepSize,.93,4.4):clamp(.48+stepSize*.90,.53,2.38);
    if(!clad&&!gray&&tick>88.&&tick<211.&&p.z<338.&&p.z>251.)
     h*=1.-.42*(1.-smoothstep(.065,.42,stepSize));
+   if(!clad&&!gray&&northPuff.w>.001&&length(p-northPuff.xyz)<northPuff.w*3.+1.)
+    h*=1.-.67*(1.-smoothstep(.06,.36,stepSize));
    // Share one field evaluation between normal, ambient and shadow probes.
    // A bounded dynamic loop keeps compile times down on translating drivers.
    vec3 n=vec3(0.),search=vec3(0.);
@@ -457,6 +510,12 @@ void main(){
     shade*=1.-.51*valley*(1.-fold)*forkTip.w;
     tint=mix(tint,vec3(1.,.935,.802),fold*forkTip.w);
     shade+=vec3(.22,.213,.194)*fold*forkTip.w;
+    if(northPuff.w>.001){
+     float tip=puffLight(p,vec4(northPuff.xyz,1.48*northPuff.w));
+     tint=mix(tint,vec3(.966,.92,.804),.83*tip);
+     ao=mix(ao,1.,.72*tip);
+     shade+=vec3(.276,.26,.242)*tip*(.94+.21*n.z-.33*light);
+    }
     if(tick>88.&&tick<202.){
      // Keep light on the small projecting tips even in the shadow of the
      // larger mass. All probes are in scene metres and follow the volume.
@@ -471,10 +530,13 @@ void main(){
    }
    if(clad){
     vec3 q=p;
-    if(tick<175.&&p.z>joinZ-.3)q=upper(p)+vec3(0.,0.,417.);
-    float rib=cos((abs(q.x)>abs(q.y)?q.y:q.x)*6.079);
-    float window=smoothstep(-.78,.27,rib);
-    float facade=mix(.67,.44+.46*window,1.-smoothstep(.27,.87,stepSize));
+    bool moving=tick<175.&&p.z>joinZ-.3;
+    vec3 viewRay=moving?localAxis*front:front;
+    if(moving)q=upper(p)+vec3(0.,0.,417.);
+    vec3 hit=wallHit(q,viewRay);
+    q-=hit.x*viewRay;
+    s-=hit.x;
+    float facade=.421+.48*hit.y+.177*hit.z;
     float z=q.z;
     float stripe=min(min(abs(z-154.),abs(z-282.)),abs(z-395.));
     float tone=facade*(1.-.39*(1.-smoothstep(2.7,5.,stripe)));
@@ -877,6 +939,24 @@ function setup(canvas,data,invalidate=()=>{}){
  gl.uniform1i(base.loc.probeCount,10);
  gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
  const ridgeValues=new Float32Array(120);
+ const northValues=new Float32Array(28);
+ function northJet(u,t,hidden){
+  const tr=data.parts.jets?.northJet;
+  if(hidden||!tr||t<=tr.first-2||t>=tr.last+16){
+   gl.uniform4f(u.northPuff,0,0,0,0);return
+  }
+  const tick=Math.min(tr.last-tr.first,Math.max(0,t-tr.first)),i=Math.floor(tick),frac=tick-i;
+  const m=Math.min(tr.last-tr.first,i+1);
+  const start=tr.points[i],end=tr.points[m],before=tr.points[Math.max(0,i-6)];
+  const tail=Math.max(0,t-tr.last);
+  const at=k=>start[k]+(end[k]-start[k])*frac+tail*(start[k]-before[k])/6;
+  const w=Math.min(1,(t-tr.first+2)/2,(tr.last+16-t)/16);
+  const growth=w*w*(3-2*w)*(1+tail*.02);
+  gl.uniform4f(u.northPuff,at(0),at(1),at(2)-tail*tail*.009,at(3)*growth);
+  const a=tr.lobes[i],b=tr.lobes[m];
+  for(let k=0;k<28;k++)northValues[k]=(a[k]+(b[k]-a[k])*frac)*growth;
+  gl.uniform4fv(u['northLobes[0]'],northValues)
+ }
  function samples(n,m,s){
   // Bind nearby frames in chronological order. The pixel shader only samples
   // the left atlas while paused, regardless of the index parity.
@@ -900,6 +980,7 @@ function setup(canvas,data,invalidate=()=>{}){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const u=use(base);samples(a,b,frac);lower.bind(t);
+  northJet(u,t,!(flags&2)||opts.hideJets);
   if((flags&2)&&!(flags&8)&&t>153&&t<252){
    const x=volume.ridges[a%2],y=volume.ridges[b%2];
    for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;

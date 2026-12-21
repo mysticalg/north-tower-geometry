@@ -566,6 +566,21 @@ function puff(x,y,z,r){
    r*=1.-.105*blend*smooth01((d+3.)/9.)
   }
  }
+ // The north tip is still lit through the gap off the edge of the G
+ // wake. Turn the wider foreground fold aside until the gap closes.
+ if(northGap>0&&y>56&&x<1.&&z<249.&&z>147.){
+  const dy=y-northRef[1],side=x-northRef[0]+.435*dy;
+  const h=z-northRef[2]+.164*dy;
+  const reach=smooth01((y-56.)/27.)*(1.-smooth01((Math.abs(side)-.59*r-7.)/14.));
+  const bend=reach*northGap*smooth01((h+24.)/22.)*(1.-smooth01((h-12.-r)/19.))*
+   (.61+.39*smooth01((r-2.)/4.));
+  if(bend>.001){
+   const push=.5*(r+6.-h+Math.hypot(r+6.-h,3.7))*bend;
+   z+=.79*push;
+   x+=.35*push*clamp(.18*side,-1.,1.);
+   r*=1.-.12*bend
+  }
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -684,6 +699,7 @@ function frameTrails(n,sections){
 }
 let frontPhase=0,frontPrev,frontNext,frontMix,edgeSample=false;
 let nearLeft,nearRight,hook,liftTwin=0,liftHook=0,placingJet=false;
+let northGap=0,northRef;
 function setFront(n){
  placeFrame(n);
  frontPhase=front?smooth01((n-76)/20)*(1.-smooth01((n-173)/43)):0;
@@ -840,6 +856,8 @@ function jets(n){
 function updateCloud(frame,mode=0,sections=null){
  const n=Math.min(frame,420);
  frameIndex=frame;
+ northGap=flow?.northJet ? .86*smooth01((frame-274)/16)*(1.-smooth01((frame-288)/16)) : 0;
+ if(northGap)northRef=flow.northJet.points[clamp(frame,252,299)-252];
  setFront(frame);
  prepareLip(frame);
  prepareOpening(frame);

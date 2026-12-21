@@ -21,7 +21,7 @@ const Comparison=(()=>{
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
   view===0&&chapter===14&&valid(105,Math.round(t))?105:
-  view===0&&(chapter===14||chapter===1)&&valid(35,Math.round(t))?35:
+  view===0&&(chapter===14||chapter===1||chapter===15)&&valid(35,Math.round(t))?35:
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
   view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
  const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
@@ -50,6 +50,9 @@ const Comparison=(()=>{
    const name=item.name+' · '+item.angle+(partial?'  ('+seconds(Math.max(lo,a))+'–'+seconds(Math.min(hi,b))+' s)':'');
    picker.add(new Option(name,id));
   }
+  // Keeping the same recording across a change of study does not fire
+  // load(). Restore its selection after rebuilding the menu as well.
+  if(key&&orders[mode].includes(key))picker.value=String(key)
  }
  function message(s){
   if(state.textContent!==s)state.textContent=s;
@@ -129,7 +132,7 @@ const Comparison=(()=>{
  function select(id){
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
-  if(view===0&&id===18){choose(1,1);populate()}
+  if(view===0&&id===18&&chapter!==15){choose(1,1);populate()}
   else if(view===1&&id===105&&!earlyPieces()&&!(picked&&picked.start<=163&&picked.end>=128)){
    const at=Math.round(t);preset(18);
    if(valid(id,at))seek(at);
@@ -255,14 +258,17 @@ const Comparison=(()=>{
   const {axis,mat,frame}=pose;
   const [R,V,D]=axes,L0=axis[2],delta=sub(target,axis.slice(3));
   const L=L0-dot(delta,D),kx=dot(delta,R)/L,ky=dot(delta,V)/L;
-  const [a,b,dx,c,d,dy]=mat,scale=magnify*(L/L0)/(a*d-b*c);
+  const [a,b,dx,c,sy,dy]=mat,scale=magnify*(L/L0)/(a*sy-b*c);
   // Apply the camera registration used during the small-fragment fit.
   // This offset is common to every tracked piece in a recording.
   const early=earlyPieces()||picked?.start<195;
-  const ray=picked||fragmentGroup()?plus(delta,SmallParts.registration(key,t,target,early)):delta;
+  const north=view===0&&chapter===15||northPieces()||picked?.north;
+  const correction=north?d.parts.jets.northJet.offsets?.[key]:null;
+  const ray=north?(correction?plus(delta,correction):delta):
+   picked||fragmentGroup()?plus(delta,SmallParts.registration(key,t,target,early)):delta;
   const distance=L0-dot(ray,D),rx=dot(ray,R)/distance,ry=dot(ray,V)/distance;
-  const u=L0*(a*rx+b*ry)+dx,v=L0*(c*rx+d*ry)+dy;
-  const A=d*scale,B=c*scale,C=-b*scale,E=-a*scale;
+  const u=L0*(a*rx+b*ry)+dx,v=L0*(c*rx+sy*ry)+dy;
+  const A=sy*scale,B=c*scale,C=-b*scale,E=-a*scale;
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
   video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
   if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
@@ -311,7 +317,7 @@ const Comparison=(()=>{
   followMoment(i,prior){
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
-   if(i===14||i===1||chosen===105){chosen=fallback();return}
+   if(i===14||i===1||i===15||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
