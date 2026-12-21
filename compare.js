@@ -244,7 +244,11 @@ const Comparison=(()=>{
   const [R,V,D]=axes,L0=axis[2],delta=sub(target,axis.slice(3));
   const L=L0-dot(delta,D),kx=dot(delta,R)/L,ky=dot(delta,V)/L;
   const [a,b,dx,c,d,dy]=mat,scale=magnify*(L/L0)/(a*d-b*c);
-  const u=L0*(a*kx+b*ky)+dx,v=L0*(c*kx+d*ky)+dy;
+  // Apply the camera registration used during the small-fragment fit.
+  // This offset is common to every tracked piece in a recording.
+  const ray=picked||fragmentGroup()?plus(delta,SmallParts.registration(key,t,target)):delta;
+  const distance=L0-dot(ray,D),rx=dot(ray,R)/distance,ry=dot(ray,V)/distance;
+  const u=L0*(a*rx+b*ry)+dx,v=L0*(c*rx+d*ry)+dy;
   const A=d*scale,B=c*scale,C=-b*scale,E=-a*scale;
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
   video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';

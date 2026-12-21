@@ -13,35 +13,39 @@ const pages=[
  {title:'Study moments',interval:[0,1042],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,20,-5,165,10,276],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',785,-7.6,-14,198,0,222],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
    ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486],['Ground front',856,-12.09,-.13,405,0,145],['Descending fork',374,-12.09,-.13,154,0,244],['River skyline',803,-120.7,-6.06,438,38,175],['Street sightline',785,-7.6,-13.65,228,-3,199]],
-  layers:[['dust','Dust','#e8b680'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[175,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
    ['C and D',288,-12,-4,127,0,0,-2],['A through D',263,-9,-3,221,0,0,-3],
    ['Thin strip',212,-19,-8,17,0,0,4],['Turning edge',260,-30,-11,16,0,0,5],
-   ['E and F',232,-24,-11,34,0,0,-4],['Both sides',233,-17,-4,273,0,0,-5]],
-  layers:[...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
+   ['E and F',232,-24,-11,34,0,0,-4],['Both sides',233,-17,-4,273,0,0,-5],
+   ['West fragments',252,-23.5,-10,133,0,0,-6],['East fragments',227,-23.5,-10,156,0,0,-7]],
+  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
 ];
-const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
 let W,H,dpr,px,py,scalePx,project,rows=[],remnants=[],featureCount=0,reticle=null;
+let picked=null,smallRows=[],priorFrame=null;
 let freeOrbit=false,fixedCamera=null,displayedCamera=null;
 const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('scrub');
 const smallScreen=()=>matchMedia('(max-width:800px),(max-height:645px)').matches;
 const head=()=>pages[view],shot=()=>head().shots[chapter];
-const limits=()=>view!==1?head().interval:shot()[7]>=0?d.parts.spans[shot()[7]]:
+const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7);
+const sideFilter=()=>chapter===11?1:chapter===12?-1:0;
+const limits=()=>picked?[picked.start,picked.end]:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]>=0?d.parts.spans[shot()[7]]:
  shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=lip4');
+ const r=await fetch('data/'+path+'?v=spray5');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -64,10 +68,10 @@ function parseMotion(bytes){
 }
 async function boot(){
  try{
-  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true)]);
+  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire,smallParts]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true),asset('fragments.json',true)]);
   scene.fork=ground.fork;
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
-  d={scene,parts,steel,profiles,ridges,hanging,outflow,ground,spire:Spire.decode(spire)};credits();
+  d={scene,parts,smallParts,steel,profiles,ridges,hanging,outflow,ground,spire:Spire.decode(spire)};credits();
   $('loadText').textContent='Preparing 3D geometry…';
   graphics=Graphics.setup(world,d,invalidate);
   const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
@@ -96,7 +100,43 @@ function credits(){
  };
  $('search').oninput=fill;fill();
 }
+function fragmentPanel(){
+ const shown=view===1&&(fragmentGroup()||chapter===10);
+ $('partBox').hidden=!shown;
+ $('begin').hidden=!!picked;$('groupBack').hidden=!picked;
+ if(!shown)return;
+ const menu=$('piece'),list=d.smallParts.filter(x=>(!sideFilter()||x.side===sideFilter())&&
+  (x.ids.length>1?prefs.chips:prefs.inferred));
+ menu.replaceChildren(new Option('All pieces',''));
+ for(const piece of list)menu.add(new Option(piece.id+'  ·  '+(piece.start/30).toFixed(2)+' – '+(piece.end/30).toFixed(2)+' s',piece.id));
+ menu.value=picked?.id||'';
+ const message=picked?(picked.ids.length===1?'CBS silhouette with estimated depth.':'Matched across '+picked.ids.length+' recordings.')+
+  ' Approx. '+picked.length.toFixed(1)+' m long.':'Tap a fragment to follow it. M uses multiple views. S uses one view with inferred depth.';
+ $('partNote').textContent=message;
+}
+function inspectFragment(track){
+ if(track===picked)return;
+ pause();
+ if(track){
+  if(!picked)priorFrame={span,pan,z,fixedCamera,freeOrbit,context:prefs.context};
+  picked=track;
+  if(t<track.start||t>track.end)t=Math.floor((track.start+track.end)*.5);
+  span=clamp(track.length*3.35,10,21);pan=z=0;fixedCamera=null;
+  prefs.context=false
+ }else{
+  picked=null;fixedCamera=null;
+  if(priorFrame){
+   ({span,pan,z}=priorFrame);prefs.context=priorFrame.context;
+   if(freeOrbit&&priorFrame.freeOrbit)fixedCamera=priorFrame.fixedCamera;
+  }else{
+   [,,,,span,pan,z]=shot();prefs.context=true
+  }
+  priorFrame=null;
+ }
+ panel();ticks();cameraUI();hidePanel();invalidate()
+}
 function panel(){
+ fragmentPanel();
  $('chapter').textContent=head().title;
  $('moments').replaceChildren();$('layers').replaceChildren();
  $('details').hidden=view===0&&!prefs.features;
@@ -111,7 +151,12 @@ function panel(){
   const b=document.createElement('button'),c=document.createElement('span');
   b.dataset.key=key;c.className='check';b.append(name,c);b.style.setProperty('--swatch',ink);press(b,prefs[key]);
   b.onclick=()=>{
+   if(picked&&key===(picked.ids.length>1?'chips':'inferred')){inspectFragment(null);prefs[key]=false;panel();return}
    prefs[key]=!prefs[key];press(b,prefs[key]);$('details').hidden=view===0&&!prefs.features;
+   if(view===1&&(key==='chips'||key==='inferred'))fragmentPanel();
+   if(view===1&&fragmentGroup()&&!prefs.chips&&!prefs.inferred&&!prefs.context&&!fragments.some(([k])=>prefs[k])){
+    prefs.context=true;press(document.querySelector('[data-key="context"]'),true)
+   }
    if(view===1&&fragments.some(([k])=>k===key)&&!fragments.some(([k])=>prefs[k])&&!prefs.context){
     prefs.context=true;press(document.querySelector('[data-key="context"]'),true);
    }
@@ -138,6 +183,7 @@ function resetCamera(){
 }
 function preset(i){
  const prior=chapter;
+ picked=priorFrame=null;
  pause();chapter=i;resetCamera();t=shot()[1];reticle=null;
  Comparison.followMoment(i,prior);
  if(view===0&&i===0)prefs.dust=true;
@@ -146,7 +192,11 @@ function preset(i){
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
- if(view===1)prefs.context=i===9||i===10;
+ if(view===1){
+  prefs.context=i===9||i===10||fragmentGroup();
+  prefs.chips=i===10||fragmentGroup();
+  if(fragmentGroup()||i===10)prefs.inferred=true;
+ }
  if(view===2&&i===4)prefs.veil=true;
  if(view===2&&(i===5||i===6))prefs.structure=true;
  panel();ticks();invalidate();
@@ -291,7 +341,7 @@ function fitCamera(){
  const anchor=view===1?follow(t):view===2?[-13,9,0]:[0,0,0];
  const mast=Graphics.mastPose(d.scene,t);
  let h=z,visibleSpan=span,shift=pan;
- if(view===1&&chapter===10&&(mobile||layout?.half))visibleSpan*=1.17;
+ if(!picked&&view===1&&chapter===10&&(mobile||layout?.half))visibleSpan*=1.17;
  if(view===0){
   const [alt,size,cx,cy]=framingAt(t),[base,homeSize]=framingAt(shot()[1]);
   const weight=1-smooth((Math.abs(t-shot()[1])-16)/80);
@@ -353,6 +403,11 @@ function fitCamera(){
  return {axes:[R[0],V[0],D[0],R[1],V[1],D[1],R[2],V[2],D[2]],lens,target,mast,scale:[scalePx*2/W,scalePx*2/H],offset:[2*px/W-1,1-2*py/H],span:H/scalePx};
 }
 function follow(n){
+ if(picked)return SmallParts.pose(picked,clamp(n,picked.start,picked.end)).p;
+ if(fragmentGroup()){
+  const age=n-248;
+  return sideFilter()===1?[-94-.285*age,-27-.21*age,251-.562*age]:[89+.16*age,15+.08*age,258-.58*age]
+ }
  const group=shot()[7],get=i=>center(read(d.parts,clamp(n,...d.parts.spans[i]),i),i);
  if(group>=0)return get(group);
  const ab=()=>blend(get(0),get(1),.46*smooth((n-216)/13)+.54*smooth((n-265)/12));
@@ -510,6 +565,12 @@ function annotations(mast){
    labelAt(p,fragments[i][2],partID(i),r,(i===2||i===4?.65:-.64)*Math.abs(r),false)
   }
  }
+ if(picked&&smallRows.length&&prefs.paths){
+  const r=smallRows[0];
+  const pts=picked.poses.slice(Math.max(0,Math.floor(t)-picked.start-22),Math.floor(t)-picked.start+1).map(q=>q.slice(0,3));
+  pts.push(r.p);const col=picked.ids.length>1?'#9cf0f2':'#e0bd85';
+  path(pts,col,1.5);labelAt(plus(r.p,r.x,picked.length*.5),col,picked.id,clamp(scalePx*.88,38,76),-47,false)
+ }
  if(view===0&&remnants[0]&&chapter!==9&&(chapter<12||prefs.features)){
   labelAt(remnants[0][0],colors[2],'Tall upright',Math.min(102,W*.19),-33);
  }
@@ -610,6 +671,16 @@ function updateUI(mast){
    s=mobile?why:s.split('  /  ')[0]+'  /  '+why
   }else desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
+  if(picked&&smallRows.length){
+   const r=smallRows[0],src=picked.ids.filter((j,i)=>r.mask&(1<<i));
+   const type=picked.ids.length===1?'Inferred depth':'Multiview fit';
+   s=picked.id+'  ·  '+type+(mobile?'':'  /  '+(src.length?'Source '+src.join(' · '):'Interpolated position'));
+   $('readings').innerHTML=height(picked.id,r.p)+'<p>'+type+' · Sources '+picked.ids.join(', ')+'. Cross section and hidden faces are estimated.</p>'
+  }else if(fragmentGroup()){
+   const multi=smallRows.filter(r=>r.track.ids.length>1).length,one=smallRows.length-multi;
+   s=smallRows.length+' active tracks  ·  '+(mobile?'Tap to inspect':'Select a fragment to examine its motion');
+   $('readings').innerHTML='<div><strong>Multiview</strong><span>'+multi+'</span></div><div><strong>Inferred depth</strong><span>'+one+'</span></div><p>Counts include hidden pieces. A track can end as a piece passes behind dust.</p>'
+  }
  }else{
   s=t>978?'Fading outline · May include dust':mobile?'Remnants · Estimated sections':prefs.structure?'Reconstructed frame  /  Hidden sections inferred':'Visible ridges  /  Fitted sections only';
   $('readings').innerHTML=t>978?'<p>The sharp tip is no longer resolved. The softer region shows overlapping silhouettes and can include dust.</p>':remnantRows().map((r,k)=>height(label[k+2],r?.[0])).join('')+'<p>Dashes mark gaps in the observations. Bracing and hidden shapes are inferred.</p>';
@@ -624,13 +695,16 @@ function render(){
  const opts=fitCamera();let flags=0;
  if(view===0)flags=(prefs.tower?1:0)|(prefs.dust?2:0)|(prefs.plume?4:0);
  if(view===1&&prefs.context)flags=7;
- rows=view===2?[]:fragments.map(([key],i)=>(view===0?prefs.debris:prefs[key])?read(d.parts,t,i):null);
+ const showParts=view===1&&(fragmentGroup()||chapter===10),main=view===0&&prefs.debris;
+ smallRows=SmallParts.sample(d.smallParts,t,main||sideFilter()!==-1,main||sideFilter()!==1,
+  main||view===1&&prefs.chips,(main||showParts||view===1&&prefs.chips)&&prefs.inferred,picked);
+ rows=view===2||picked?[]:fragments.map(([key],i)=>(view===0?prefs.debris:prefs[key])?read(d.parts,t,i):null);
  remnants=view===2||(view===0&&prefs.remains&&t>=382)?d.steel.frames.map(tr=>{
   const n=Math.floor(t),a=tr[n],b=tr[n+1],f=t-n;
   if(!a||!b||!f)return a;
   const v=a.slice();v[0]=a[0].length===3||b[0].length===3?blend(a[0],b[0],f):interpolateLine(a[0],b[0],f);v[5]=a[5]+(b[5]-a[5])*f;return v
  }):[];
- graphics.draw({...opts,t,flags,rows,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
+ graphics.draw({...opts,t,flags,rows,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
  annotations(opts.mast);updateUI(opts.mast);frames++;needs=false;
 }
 function hidePanel(){
@@ -647,11 +721,12 @@ function controls(){
  world.onpointerdown=e=>{
   hidePanel();world.focus({preventScroll:true});world.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(points.size===2)lastSpan=dist();
-  gesture={pan:(Comparison.enabled&&!freeOrbit)||e.shiftKey||e.button===1||e.button===2};
+  gesture={x:e.clientX,y:e.clientY,tap:points.size===1&&e.button===0&&!e.shiftKey,pan:(Comparison.enabled&&!freeOrbit)||e.shiftKey||e.button===1||e.button===2};
  };
  world.onpointermove=e=>{
   const a=points.get(e.pointerId);if(!a)return;
   const dx=e.clientX-a.x,dy=e.clientY-a.y;
+  if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>4)gesture.tap=false;
   points.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(points.size===2){const n=dist();if(n>2&&lastSpan>2)zoom(lastSpan/n);lastSpan=n}
   if(points.size>1||gesture.pan||e.shiftKey){
@@ -666,14 +741,24 @@ function controls(){
   }else{az=(az-dx*.27)%360;elev=clamp(elev+dy*.22,-87,87)}
   invalidate();
  };
- world.onpointerup=world.onpointercancel=world.onlostpointercapture=e=>points.delete(e.pointerId);
+ world.onpointerup=e=>{
+  const tap=points.has(e.pointerId)&&gesture.tap;
+  points.delete(e.pointerId);
+  if(tap&&!picked&&view===1&&(fragmentGroup()||chapter===10)){
+   const part=SmallParts.pick(smallRows,project,e.clientX,e.clientY,e.pointerType==='touch');
+   if(part)inspectFragment(part);
+  }
+ };
+ world.onpointercancel=world.onlostpointercapture=e=>points.delete(e.pointerId);
+ $('groupBack').onclick=()=>inspectFragment(null);
+ $('piece').onchange=e=>inspectFragment(d.smallParts.find(r=>r.id===e.target.value)||null);
  world.oncontextmenu=e=>e.preventDefault();
  world.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.deltaMode===1?16:1)*.00125,-.54,.54)))},{passive:false});
  $('plus').onclick=()=>zoom(.78);$('minus').onclick=()=>zoom(1/.78);
  $('north').onclick=()=>{az=0;elev=0;invalidate()};
  $('freeOrbit').onclick=()=>{changeCameraMode(true);hidePanel()};
  $('follow').onclick=()=>{changeCameraMode(false);hidePanel()};
- $('reset').onclick=()=>{const [,,a,e,r,p,h]=shot();az=a;elev=e;span=r;pan=p;z=h;fixedCamera=null;invalidate()};
+ $('reset').onclick=()=>{const [,,a,e,r,p,h]=shot();az=a;elev=e;span=picked?clamp(picked.length*3.35,10,21):r;pan=p;z=h;fixedCamera=null;invalidate()};
 }
 
 function restore(){
@@ -682,6 +767,14 @@ function restore(){
  const i=Math.round(num('view',0,2,0));
  choose(i,Math.round(num('shot',0,pages[i].shots.length-1,pages[i].home)));
  for(const k in prefs)if(q.has(k))prefs[k]=q.get(k)==='1';
+ if(view===1&&(fragmentGroup()||chapter===10)&&q.has('piece')){
+  picked=d.smallParts.find(r=>r.id===q.get('piece')&&(!sideFilter()||r.side===sideFilter()))||null;
+  if(picked){
+   prefs[picked.ids.length>1?'chips':'inferred']=true;
+   if(!q.has('context'))prefs.context=false;
+   span=clamp(picked.length*3.35,10,21);t=Math.round((picked.start+picked.end)*.5);ticks();
+  }
+ }
  const [a,b]=limits();
  t=Math.round(num('t',a,b,t));az=num('az',-360,360,az);elev=num('el',-87,87,elev);span=num('s',5,2350,span);pan=num('p',-1720,1720,pan);z=num('z',-580,1390,z);
  const r=num('speed',.25,1,.25);if([.25,.5,1].includes(r))rate=r;
@@ -699,6 +792,7 @@ function restore(){
 async function share(){
  const q=new URLSearchParams({view,shot:chapter,t:Math.round(t),az:az.toFixed(1),el:elev.toFixed(1),s:span.toFixed(1),p:pan.toFixed(1),z:z.toFixed(1),speed:rate,loop:+loop});
  for(const [k] of head().layers)q.set(k,+prefs[k]);
+ if(picked)q.set('piece',picked.id);
  if(freeOrbit){
   q.set('orbit','1');
   if(fixedCamera)q.set('focus',[...fixedCamera.target.map(x=>x.toFixed(3)),fixedCamera.size.toFixed(3),...fixedCamera.lens.map(x=>x.toFixed(9))].join(','));
@@ -731,7 +825,7 @@ function bind(){
   if($('about').open){if(e.key==='Escape'){e.preventDefault();$('about').close()}return}
   if(e.target.matches('input[type=search]')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.target.matches('select')&&[' ','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-  if(e.key==='Escape'){hidePanel();return}
+  if(e.key==='Escape'){if(picked)inspectFragment(null);hidePanel();return}
   if(e.key===' '){e.preventDefault();if(!e.repeat)$('play').click()}
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();seek(Math.round(t)+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?30:1))}
   if(e.key==='Home'){e.preventDefault();seek(limits()[0])}

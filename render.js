@@ -850,18 +850,20 @@ function setup(canvas,data,invalidate=()=>{}){
    for(const x of vertices)mesh.push(x);
    draws.push([from,vertices.length/9,a*a*(3.-2.*a)]);
   });
+  if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
   const startBars=mesh.length/9;
   for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
   if(mesh.length/9>startBars)draws.push([startBars,mesh.length/9-startBars,1]);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
-   const pieces=()=>{for(const [first,count,alpha] of draws){
+   const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude] of draws){
+    if(hidden&&occlude)continue;
     gl.uniform1f(u.visibility,alpha);gl.drawArrays(gl.TRIANGLES,first,count)
    }};
    if(flags){
     gl.depthMask(false);gl.depthFunc(gl.GREATER);gl.enable(gl.BLEND);gl.uniform1i(u.hidden,1);
-    pieces();gl.disable(gl.BLEND);gl.depthMask(true);
+    pieces(true);gl.disable(gl.BLEND);gl.depthMask(true);
    }
    gl.depthFunc(gl.LEQUAL);gl.uniform1i(u.hidden,0);pieces();
   }
