@@ -56,7 +56,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=arc11');
+ const r=await fetch('data/'+path+'?v=arc12');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -151,7 +151,19 @@ function inspectFragment(track){
  }
  panel();ticks();cameraUI();hidePanel();invalidate()
 }
+let originalCloud=false;
+function cloudButtons(){
+ $('cloudBox').hidden=view!==0;
+ press($('original'),originalCloud);press($('detailed'),!originalCloud)
+}
+function selectCloud(original){
+ if(original===originalCloud)return;
+ originalCloud=original;
+ cloudButtons();invalidate();
+ if(smallScreen())toast(original?'13:52 cloud model':'Detailed cloud model')
+}
 function panel(){
+ cloudButtons();
  fragmentPanel();
  $('chapter').textContent=head().title;
  $('moments').replaceChildren();$('layers').replaceChildren();
@@ -542,8 +554,8 @@ function labelAt(pos,col,s,dx,dy,marker=true){
  ctx.beginPath();ctx.roundRect(u-w/2,v-11,w,22,5);ctx.fillStyle='#0b171ff0';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle=col;ctx.fillText(s,u,v+.6)
 }
-const jetTime=()=>(t>=88&&t<212)||(t>250&&t<315);
-const studyingJets=()=>view===0&&prefs.jets&&((chapter===1||chapter===14)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
+const jetTime=()=>originalCloud?t>=134&&t<213:(t>=88&&t<212)||(t>250&&t<315);
+const studyingJets=()=>!originalCloud&&view===0&&prefs.jets&&((chapter===1||chapter===14)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
 const jetLabels=[
  ['eastLobe','Front 1',-83,-30],['westLobe','Front 2',-71,33],
  ['short','Hook',63,-45],['high','West',65,23],
@@ -818,7 +830,8 @@ function render(){
   if(!a||!b||!f)return a;
   const v=a.slice();v[0]=a[0].length===3||b[0].length===3?blend(a[0],b[0],f):interpolateLine(a[0],b[0],f);v[5]=a[5]+(b[5]-a[5])*f;return v
  }):[];
- graphics.draw({...opts,t,flags,rows,marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
+ graphics.draw({...opts,t,flags,rows,original:view===0&&originalCloud,
+  marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
  annotations(opts.mast);updateUI(opts.mast);frames++;needs=false;
 }
 function hidePanel(){
@@ -877,6 +890,7 @@ function controls(){
 
 function restore(){
  const q=new URLSearchParams(location.hash.slice(1));
+ originalCloud=q.get('cloud')==='1352';
  const num=(key,lo,hi,def)=>q.has(key)&&Number.isFinite(+q.get(key))?clamp(+q.get(key),lo,hi):def;
  const i=Math.round(num('view',0,2,0));
  choose(i,Math.round(num('shot',0,pages[i].shots.length-1,pages[i].home)));
@@ -907,6 +921,7 @@ function restore(){
 async function share(){
  const q=new URLSearchParams({view,shot:chapter,t:Math.round(t),az:az.toFixed(1),el:elev.toFixed(1),s:span.toFixed(1),p:pan.toFixed(1),z:z.toFixed(1),speed:rate,loop:+loop});
  for(const [k] of head().layers)q.set(k,+prefs[k]);
+ if(view===0&&originalCloud)q.set('cloud','1352');
  if(picked)q.set('piece',picked.id);
  if(freeOrbit){
   q.set('orbit','1');
@@ -918,6 +933,8 @@ async function share(){
  try{await navigator.clipboard.writeText(s);toast('Link copied with time and camera position.')}catch(e){toast('View saved to the address bar. Copy the URL to share it.')}
 }
 function bind(){
+ $('original').onclick=()=>selectCloud(true);
+ $('detailed').onclick=()=>selectCloud(false);
  $('quality').onchange=()=>{quality=$('quality').value;resolution=1;try{localStorage.setItem('wtc.geometry.quality',quality)}catch(e){}invalidate()};
  all('#views button').forEach((b,i)=>b.onclick=()=>{choose(i);hidePanel()});
  all('#speeds button').forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;if(running)start();else transport()});
@@ -947,6 +964,7 @@ function bind(){
   if(e.key==='End'){e.preventDefault();seek(limits()[1])}
   if(e.key.toLowerCase()==='d')choose(view===1?0:1);
   if(e.key.toLowerCase()==='c')$('compare').click();
+  if(e.key.toLowerCase()==='b'&&view===0&&!e.repeat)selectCloud(!originalCloud);
   if(e.key.toLowerCase()==='o'&&!e.repeat)changeCameraMode(!freeOrbit);
   if(e.key.toLowerCase()==='r')$('reset').click();
   if(e.key.toLowerCase()==='f')$('screen').click();

@@ -169,6 +169,9 @@ a{color:var(--teal)}
 .pairButtons button,#retry{border:1px solid #a6cfd332;background:#7da9bd0f;border-radius:6px;padding:5px 8px;font-size:12px}
 .pairButtons button:first-child{flex:1}
 .pairButtons button[aria-pressed=true]{background:#214247}
+#cloudBox .pairButtons button{flex:1;white-space:nowrap;color:#aec3d0;padding:7px 4px}
+#cloudBox .pairButtons button[aria-pressed=true]{color:#a7f4e3;border-color:#61b4ad75}
+#cloudBox button:hover{color:white;background:#2b3b47}
 #retry{width:100%;margin-top:6px;color:var(--teal)}
 #tools #north:disabled{opacity:1;cursor:default}
 #cameraMode{display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid var(--edge);border-radius:10px;background:#0b151df0}

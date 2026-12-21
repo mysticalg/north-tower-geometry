@@ -39,7 +39,9 @@ For a consistency check, each of the 14 contributing recordings was removed from
 
 ### Cloud motion and visibility
 
-The main curtain follows 23 branches. At each sample, 39 positions on each branch describe the arc from the high shoulder to the falling end. The branches move independently of the visibility of individual pieces. The interior fill rounds upwards inside the shoulder so the lowest finger does not set the height of a solid skirt. The early extension of the eastern shoulder emerges from within the cloud.
+Use **B** or the **Cloud model** buttons in Overview to switch models at the current time and angle. [Detailed](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=228&az=23.44&el=-7.15&speed=0.25) is the default. [13:52 build](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=228&az=23.44&el=-7.15&speed=0.25&cloud=1352) restores the dust geometry from commit `2483e0b`, including two estimated puffs and the earlier ground envelope. Both views retain the current tower, debris, remnants, camera controls and comparison recordings. The link button saves the selected model.
+
+The main curtain follows 23 branches. At each sample, 39 positions on each branch describe the arc from the high shoulder to the falling end. Both models use the same motion along these arcs. Detailed sweeps a changing radius between consecutive positions in three dimensions, including the thinner side streaks. It varies the taper, wraps a narrow ridge around the larger rolls and rounds the interior behind them. These small-scale shapes are inferred. The branches move independently of the visibility of individual pieces.
 
 Fitted wakes and the small jets contribute separate shapes in this same volume. They can pass in front of one another and hide the debris in Overview. Use Debris with Cloud and tower switched off to examine a piece throughout its fitted interval. [Compare the overlapping trails at 7.60 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=228&source=146&layout=side).
 

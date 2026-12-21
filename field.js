@@ -307,7 +307,7 @@ function lowerRim(n){
   }
  }
 }
-function puff(x,y,z,r){
+function puff(x,y,z,r,previous=null){
  // Emission is deliberately independent of all visibility tests. In
  // particular, a track or wake crossing the front must never steer or
  // resize another branch of the cloud to keep that object exposed.
@@ -318,9 +318,30 @@ function puff(x,y,z,r){
   x*=expansion;y*=expansion;
   r*=1.-smooth01((t-2.96)/3.05);
  }
- if(r<.72||z+r<3||z-r>422)return
+ if(r<.72||z+r<3||z-r>422){
+  if(previous)previous.length=0;
+  return
+ }
  x/=gridScale;y/=gridScale;
- if(emit){emit(x,y,z,r);return}
+ if(emit){
+  emit(x,y,z,r,previous?.length?previous:null)
+ }else{
+  // The software sampler mirrors the swept radius to sub-voxel accuracy.
+  if(previous?.length){
+   const [u,v,h,w]=previous;
+   const count=Math.ceil(Math.hypot(u-x,v-y,h-z)/pitch*1.5);
+   for(let i=1;i<count;i++){
+    const a=i/count;
+    stamp(x+(u-x)*a,y+(v-y)*a,z+(h-z)*a,r+(w-r)*a)
+   }
+  }
+  stamp(x,y,z,r)
+ }
+ if(previous){
+  previous[0]=x;previous[1]=y;previous[2]=z;previous[3]=r
+ }
+}
+function stamp(x,y,z,r){
  x=x/pitch+NX*.5-.5;y=y/pitch+NX*.5-.5;z=z/pitch+3*refinement-.5
  const R=r/pitch,D=R+3.65*refinement,Q=D*D
  const zl=Math.max(0,Math.ceil(z-D)),zh=Math.min(NZ-1,Math.floor(z+D))
@@ -340,6 +361,12 @@ const wisps=[
  [[4.1,-29,26,336,2],[5.6,-51,31,336,8],[7.9,-73,28,311,12],[10.5,-95,25,282,13],[13,-109,22,250,21]],
  [[4.8,-12,33,333,2],[6,-23,56,331,7],[8.7,-30,74,309,9],[11,-31,88,276,11],[14,-36,104,224,19]],
  shape.wake
+]
+// The earlier two wall puffs were visual estimates. Keep them confined
+// to the 13:52 comparison so they cannot double the fitted jet tips.
+const originalPuffs=[
+ [[4.47,-7,31,269,.45],[4.77,-7,35,268,2.55],[5.16,-7,39,266.5,3.8],[5.57,-7,43,264,5.3],[6.08,-6,46,259,6.4],[6.6,-5,49,250,6]],
+ [[4.48,-31,27,269,.4],[4.77,-36,27,268,2.3],[5.16,-40,27,267,3.7],[5.62,-44,28,264,4.8],[6.1,-47,28,258,5.3],[6.56,-49,29,249,6]]
 ]
 // Keep the measured wake, early drape and small jets as independent
 // surfaces in the same field as the original multi-view branches.
@@ -562,7 +589,7 @@ function jets(n){
  track('low',true,true,[-31.35,-4.1,285.2],4.09,22);
  track('north',false,false,[-.6,31.35,280.3],2.14,25);
 }
-function updateCloud(frame,mode=0,sections=null){
+function updateCloud(frame,mode=0,sections=null,original=false){
  const n=Math.min(frame,420);
  frameIndex=frame;
  setFront(frame);
@@ -581,7 +608,7 @@ function updateCloud(frame,mode=0,sections=null){
 
  const t=n/30
  if(!emit)volume.fill(255)
- if(mode===2){
+ if(mode===2&&!original){
   jets(frame);
   return volume
  }
@@ -592,7 +619,7 @@ function updateCloud(frame,mode=0,sections=null){
    let start=keys[0][0],end=keys[keys.length-1][0],age=t-start
    if(age<0||t>end+.48)return
    let fade=1-smooth01((t-end)/.48)
-   if(ind===5&&wakeA)fade*=smooth01((frame-213)/41.);
+   if(ind===5&&!original)fade*=smooth01((frame-174)/10.);
    if(!jet&&(ind===3||ind===4))fade*=1-.75*smooth01((t-8.8)/3.85)
    let dur=jet?1.1:ind===5?2.65:3.3
    for(let k=0;k<=24;k++){
@@ -623,6 +650,10 @@ function updateCloud(frame,mode=0,sections=null){
     }
    }
   }
+  if(mode===2){
+   originalPuffs.forEach((v,j)=>stream(v,j,true))
+   return volume
+  }
   // A separate, solved bright feature. Taper a wake behind it on the visible interval.
   if(n>=41&&n<220)for(let k=0;k<23&&n-k>=41;k++){
     const q=shape.jet[Math.min(n,174)-k-41];if(!q)continue;
@@ -639,9 +670,8 @@ function updateCloud(frame,mode=0,sections=null){
      }
     }
   }
-  wisps.forEach((v,j)=>{
-   if(j!==2||!wakeA||frame>=213)stream(v,j+3,false)
-  })
+  wisps.forEach((v,j)=>stream(v,j+3,false))
+  if(original&&mode===0)originalPuffs.forEach((v,j)=>stream(v,j,true))
   const age=t-1.25, band=shape.bands[n],mid=band[1],bottom=band[2],top=band[0]
   const main=knot([[1.25,30],[2,37],[3,47],[4.8,63],[6.5,81],[8.5,101],[10,115],[12,128],[14,145]],t)[0]
   const fac=smooth01(age/2.4)
@@ -666,6 +696,9 @@ function updateCloud(frame,mode=0,sections=null){
    let f0=Math.min(reach*.82,u0+fac*6)
    // Trail age is encoded by s. Tops lag, leading ends descend and spread.
    let count=38
+   // Two independent curves for each finger. Never join consecutive
+   // fingers or carry a previous point across a time sample.
+   const body=original?null:[],strand=original?null:[],fold=original?null:[];
    for(let k=0;k<=count;k++){
     let s=k/count
     let wave=1.36*(l+1.65*(1-Math.exp(-ageAfter/1.65)))-5.1*s+j*3.11
@@ -683,18 +716,40 @@ function updateCloud(frame,mode=0,sections=null){
     psi+=side*fac/Math.max(24,rho)
     let h=z0-dz*s*s+r*.14*Math.sin(s*8+2*j)
     let x=rho*Math.sin(psi),y=rho*Math.cos(psi)
-    puff(x,y,h,r)
-    if(k%3===0&&s<.79){
+    const narrow=original?0:smooth01((s-.38)/.62);
+    const taper=1.-narrow*(.13+.095*rnd(j+341)+.13*smooth01((s-.9)/.1));
+    const sizeAt=r*(taper+.063*narrow*Math.sin(j*2.4+17.*s+.91*wave));
+    puff(x,y,h,sizeAt,body)
+    if(original&&k%3===0&&s<.79){
      const b=psi+1.24*Math.sin(s*19+j*1.7)
      puff(x+r*.79*Math.sin(b),y+r*.79*Math.cos(b),h+.33*r*Math.sin(b*6.7),r*(.48+.17*Math.sin(k+j)))
+    }
+    if(!original&&s<.91){
+     // A narrow crest wraps partway around a broad roll. Its height and
+     // radius vary continuously instead of adding a ball every third point.
+     const curl=s*(12.+6.*rnd(j+37))+j*1.7;
+     const b=psi+.88*Math.sin(curl)+.28*Math.sin(curl*.41+j);
+     const out=sizeAt*(.87+.136*Math.sin(1.46*curl+.46*wave));
+     const rr=Math.min(sizeAt*.56,3.42+.19*sizeAt)*(.94+.19*Math.sin(curl+.74*wave)-.125*Math.cos(curl*1.92));
+     puff(x+out*Math.sin(b),y+out*Math.cos(b),h+.19*r*Math.sin(curl*1.15+j),rr*(1.-smooth01((s-.64)/.27)),fold)
     }
     if(s>.37&&j%3!==1){
      let q=(s-.37)*1.59,ang=psi+(j%2?1:-1)*q*.12
      let dist=rho+(.49+1.0*q)*r+q*q*5.3*fac
      let rad0=r*(.355+.09*q)*(1+.16*Math.sin(q*14+j+t*.7))
+     if(!original){
+      // Scale the subsidiary streak separately from its parent. Retain
+      // a wide root, an irregular edge and a slender, diminishing tail.
+      const curl=.82*wave+q*(18.+4.*rnd(j+171))+j;
+      const streak=Math.min(r*.55,2.25+.127*r)*(.9+.25*rnd(111+j));
+      rad0+=(streak*(1.+.18*Math.sin(curl)+.083*Math.cos(2.26*curl))*(1.-.23*q*q)-rad0)*smooth01(q/.42);
+      ang=psi+(ang-psi)*(.45+.34*rnd(j+79))+.014*q*Math.cos(.83*curl);
+      dist=rho+sizeAt*(.55+.53*q+.113*Math.sin(curl))+
+       q*q*(1.+3.6*rnd(j+120))*fac
+     }
      let X=dist*Math.sin(ang),Y=dist*Math.cos(ang),H=h+q*9
-     puff(X,Y,H,rad0)
-     if(k>15&&dz>72){
+     puff(X,Y,H,rad0,strand)
+     if(original&&k>15&&dz>72){
       let heightDiff=dz*(2*s/count-1/count/count)
       let gap=Math.max(1,Math.ceil(heightDiff/Math.max(2.1,rad0*.82)))
       for(let p=1;p<gap;p++){
@@ -705,6 +760,11 @@ function updateCloud(frame,mode=0,sections=null){
     }
    }
   }
+ }
+ if(original){
+  emittingFall=false;
+  if(frame>=60)upperLobes(frame,true);
+  return volume
  }
  westernTrails(frame);
  emittingFall=false;
@@ -735,7 +795,7 @@ function updateCloud(frame,mode=0,sections=null){
 }
 // Interpolate the fitted motion of the small upper features. Never bind
 // these to the height field of the faster, descending lower curtain.
-function upperLobes(frame){
+function upperLobes(frame,original=false){
  const data=shape.crown;
  const n=(frame-60)*.5,i=Math.floor(n),frac=n-i,count=55;
  const a=i*count*4,b=Math.min(i+1,491)*count*4;
@@ -744,7 +804,7 @@ function upperLobes(frame){
  // The early extension of the eastern shoulder starts inside the parent
  // cloud. Let the whole group emerge together so its tiny initial radii
  // cannot appear as a row of detached beads well below the surface.
- const tucked=1.-smooth01((frame-113)/67.);
+ const tucked=original?0.:1.-smooth01((frame-113)/67.);
  for(let j=0;j<count;j++){
   const k=j*4,y=read(k+1)-250;
   let x=read(k)-250,z=read(k+2);

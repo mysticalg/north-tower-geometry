@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=arc11">
+<link rel="stylesheet" href="style.css?v=arc12">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -60,6 +60,13 @@
    <select id="piece" aria-label="Choose a fragment"></select>
    <p id="partNote"></p>
   </section>
+  <section id="cloudBox">
+   <h2 id="cloudTitle">Cloud model</h2>
+   <div class="pairButtons" role="group" aria-labelledby="cloudTitle">
+    <button id="original" title="Earlier cloud geometry from the 13:52 build (B)" aria-pressed="false">13:52 build</button>
+    <button id="detailed" title="Original descent with fitted jets, debris wakes and ground fronts (B)" aria-pressed="true">Detailed</button>
+   </div>
+  </section>
   <section><h2 id="chapter">Study moments</h2><div id="moments"></div></section>
   <section><h2 id="layertitle">Layers</h2><div id="layers"></div></section>
   <section id="details" hidden><h2 id="detailTitle"></h2><div id="readings"></div></section>
@@ -101,6 +108,7 @@
  <article>
   <p>This is a visual study of motion at the North Tower on September 11, 2001. Times are relative to an estimated onset. The model shows interpretations of the images. It cannot establish the cause of the collapse or identify the material of a falling object.</p>
   <h3>How to read the model</h3>
+  <p><b>Cloud model.</b> Press B in Overview to compare the two versions at the same time and angle. The 13:52 build uses the earlier dust geometry, two estimated wall puffs and a simple ground cloud. Detailed keeps the same falling motion with fitted jets, separate debris wakes and later ground fronts. Both use the current tower and debris tracks. 13:52 identifies the saved version.</p>
   <p><b>Cloud and tower.</b> The shaded dust surface combines outlines and changes in the recordings with interpolated lobes and simulated fine texture. The tower provides scale and a reference for direction. Hiding the smoke can reveal surfaces that were obscured in every view. Their shapes and motion carry substantial uncertainty.</p>
   <p><b>Antenna.</b> Two bright bands help track the shaft. Up to 14 recordings contribute across the first 4.90 seconds. The upper band remains visible longer. The orientation of the roof beneath it is an estimate. A short continuation shows the tip disappearing behind smoke. The coordinate file ends with the fitted track.</p>
   <p><b>Full sequence.</b> Play from start follows the collapse into the exposed remnants on a single timeline. The suspended plume follows changing silhouettes. Choose <b>Hanging puffs</b> to follow the upper tuft, <b>Chimney</b> to watch the column, or <b>Downwind plume</b> to see the full arc. These cameras stay on the cloud as you scrub. The height of the descending cloud edge is estimated from seven recordings through about 17 seconds. Choose <b>Descending fork</b> to follow the moving bright tip between two shoulders. <b>Ground front</b> shows eight rolling sections with estimated edges. <b>Nearby roofs</b> toggles eleven reference buildings. Choose <b>Street sightline</b> or <b>River skyline</b> to see the exposed frame from two estimated viewpoints. Spread beneath the recorded skyline and behind obstructions is inferred. A sharp tip can be tracked to 32.60 seconds. The soft region that remains uses fading silhouettes from five camera views. A lost track does not establish when a section fell.</p>
@@ -128,13 +136,13 @@
   <p class="links"><a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/jets.csv" download>Façade jets (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/spire.csv" download>Remnant tips (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a href="data/fragments.csv" download>Small fragments (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="data/streaks.csv" download>Trailing edges (CSV)</a> · <a href="data/wake-sections.csv" download>Wake sections (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
  </article>
 </dialog>
-<script defer src="objects.js?v=arc11"></script>
-<script defer src="fragments.js?v=arc11"></script>
-<script defer src="field.js?v=arc11"></script>
-<script defer src="fronts.js?v=arc11"></script>
-<script defer src="spire.js?v=arc11"></script>
-<script defer src="render.js?v=arc11"></script>
-<script defer src="compare.js?v=arc11"></script>
-<script defer src="app.js?v=arc11"></script>
+<script defer src="objects.js?v=arc12"></script>
+<script defer src="fragments.js?v=arc12"></script>
+<script defer src="field.js?v=arc12"></script>
+<script defer src="fronts.js?v=arc12"></script>
+<script defer src="spire.js?v=arc12"></script>
+<script defer src="render.js?v=arc12"></script>
+<script defer src="compare.js?v=arc12"></script>
+<script defer src="app.js?v=arc12"></script>
 </body>
 </html>

@@ -28,6 +28,7 @@ uniform vec3 roofCenter;
 uniform mat3 localAxis;
 uniform float joinZ;
 uniform int flags,probeCount;
+uniform bool originalCloud;
 uniform sampler2D profile,sections,outflow;
 uniform sampler3D noiseMap;
 uniform sampler2D sliceA,sliceB,lowA,lowB;
@@ -222,34 +223,43 @@ float curtain(vec3 p){
   float f=smoothstep(1.8,6.,t);
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
+  if(!originalCloud){
+   // The interior descends with the lower edge. Round only the outside
+   // of its foot, leaving the deep, rolling layer behind the fingers.
+   float reach=max(0.,length(q)-21.);
+   float interior=smoothstep(4.7,7.25,t)*(1.-smoothstep(15.,20.,t));
+   float rise=interior*(.12+.23*smoothstep(24.,78.,reach))*(band.y-band.z);
+   float toe=band.z+mix(4.,14.,f)+rise+.007*reach*reach;
+   core=both(core,toe-p.z,7.+6.*interior);
+  }
   if(core<18.)core-=detail(vec3(p.xy,(p.z-band.y)*.55)*.61)*(6.+8.*f);
-  // Keep the low-resolution interior inside the shoulder. Its height
-  // follows the broad midline, never the lowest visible finger. Round
-  // the underside upward towards the edge to leave gaps below the roll.
-  float reach=max(0.,length(q)-13.);
-  float base=band.y-1.36*descent+.10*(band.x-band.y)+.008*reach*reach;
-  core=both(core,base-p.z,7.);
   d=unionD(d,max(core,(2.23-t)*55.),3.7);
  }
  if(d<9.35){
   float mid=band.y-1.48*descent;
   float fall=smoothstep(1.8,6.,t)*(1.-smoothstep(mid-28.,mid+51.,p.z));
-  vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.);
+  // Keep the same material coordinates through the shoulder and the toe.
+  // Cross-fading two independently moving patterns loses the travelling roll.
+  vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.+fall*(321.-mid)*.47);
   float f=smoothstep(4.5,9.,t)*smoothstep(band.x-descent-7.,band.x-descent+31.,p.z);
   // Blend the two displacement fields in place so their different velocities
   // cannot stretch a noise coordinate across the top of the falling curtain.
   vec3 loft=p-vec3(5.7,-3.8,-1.6)*t;
-  // Transport the surface above and below the roll separately. Changing
-  // vertical position with a height-dependent velocity stretched the front
-  // into vertical lines, clearest beside the descending panels.
-  vec3 toe=pos+vec3(-p.xy*.057, (321.-mid)*.76);
-  float ridge=fall>.999?0.:detail(pos*1.24);
-  float grain=fall<.001?0.:detail(toe*1.37);
-  float lower=f>.999?0.:mix(ridge,grain,fall)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
+  float lower=f>.999?0.:detail(pos*1.24)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
   float upper=f<.001?0.:roll(loft*.892)*3.7+detail(loft*1.92)*2.15;
-  float under=smoothstep(82.,105.,tick)*(1.-smoothstep(185.,215.,tick))*(1.-smoothstep(band.y-27.,band.y+3.,p.z));
-  float relief=mix(lower,upper,f)*((flags&8)==0?1.-.42*under:.54);
-  if(tick>88.&&tick<211.&&p.z<338.&&p.z>251.){
+  float relief=mix(lower,upper,f);
+  if(!originalCloud&&f<.999){
+   // Shorten the transverse bumps as a roll divides into thin streaks.
+   // Keep the original descent in the material coordinates. A smaller,
+   // oblique fold gives the narrow ends longitudinal surface detail.
+   float u=(band.x-descent-p.z)/max(26.,band.x-band.z);
+   float taper=smoothstep(.23,.87,u)*(1.-smoothstep(15.,19.,t));
+   vec3 v=vec3(pos.xy,pos.z*.65+.27*p.z);
+   vec3 a=vec3(dot(v.xy,vec2(.80,.60)),dot(v.xy,vec2(-.60,.80)),v.z+.083*v.x);
+   float fold=noise1(a*.183)*2.76+noise1(a*.43)*1.42+noise1(a*1.07)*.63;
+   relief+=(1.-f)*((.61+.23*taper)*fold-(.085+.31*taper)*lower);
+  }
+  if(!originalCloud&&tick>88.&&tick<211.&&p.z<338.&&p.z>251.){
    // Resolve the small lobes at a shorter wavelength. Move their folds
    // outwards with the projecting ends instead of with the falling skirt.
    bool front=p.y>31.2&&p.x> -27.;
@@ -268,7 +278,7 @@ float curtain(vec3 p){
   // The slender parts of the two bright streaks can be thinner than the
   // cloud atlas sampling interval. Join the original sections directly
   // in 3D, interpolated in both height and time, including the taper.
-  if((flags&8)==0&&tick>153.&&tick<252.&&p.x>17.&&p.y>5.&&p.x<92.&&p.y<81.){
+  if(!originalCloud&&(flags&8)==0&&tick>153.&&tick<252.&&p.x>17.&&p.y>5.&&p.x<92.&&p.y<81.){
    float h=(p.z-frameRidges[0].z)/3.;
    if(h>0.&&h<14.){
     int k=int(floor(h));
@@ -357,9 +367,33 @@ float northTip(vec3 p,float d){
  // Account for the ray hit threshold, especially at the first few samples.
  return unionD(d,f+.24+max(0.,.39-r)*1.12,.26+.27*r);
 }
+// The 13:52 build used a simple ground envelope. This is retained only
+// for the reference view. The fitted fronts use groundCloud above.
+float originalGround(vec3 p){
+ float age=max(t-11.,0.);
+ float radius=67.+age*(14.2-.16*age);
+ float top=9.+106.*smoothstep(11.,21.,t)+62.*smoothstep(20.,33.,t);
+ vec2 v=p.xy-vec2(1.,-1.85)*age;
+ vec2 q=v*vec2(.91,1.09);
+ float r=length(q);
+ float f=r/max(60.,radius);
+ vec2 foot=p.xy+vec2(17.,0.);
+ float z0=top+smoothstep(13.,17.7,t)*(217.+8.*smoothstep(24.,34.,t)-top)*exp(-.000071*dot(foot,foot));
+ float d=max(r-radius,p.z-z0+95.*f*f);
+ if(d<60.){
+  vec3 s=vec3(v*(150./max(80.,radius)),p.z-z0-age*.8);
+  float nearAxis=smoothstep(16.,126.,length(foot));
+  d+=(detail(s*.19)*36.+detail(s*.56)*18.)*(.23+nearAxis*.77)+detail(vec3(v,p.z+age)*1.37)*5.;
+ }
+ return d*.69;
+}
 float dust(vec3 p){
  if(t<1.25)return 700.;
  float d=curtain(p);
+ if(originalCloud){
+  if(t>11.)d=unionD(d,originalGround(p),9.+smoothstep(14.,19.,t)*11.);
+  return max(d,1.8-p.z);
+ }
  if(northPuff.w>.001)d=northTip(p,d);
  if(t>10.13334)d=unionD(d,groundCloud(p),4.5+smoothstep(11.,17.,t)*6.);
  return max(d,1.8-p.z);
@@ -622,30 +656,46 @@ const sliceVS=`#version 300 es
 precision highp float;
 layout(location=0) in vec4 ball;
 layout(location=1) in float slice;
+layout(location=2) in vec4 toPrevious;
 uniform vec2 dims;
 uniform vec2 tiles;
 out vec3 local;
 flat out float radius;
+flat out vec4 sweep;
 void main(){
  float idx=float(gl_VertexID);
  vec2 vertex=vec2((idx==1.||idx==4.||idx==5.)?1.:-1.,(idx==2.||idx==3.||idx==5.)?1.:-1.);
  float pitch=413.4/dims.x;
  vec2 origin=vec2(mod(slice,tiles.x),floor(slice/tiles.x));
  float height=(slice+.5)*pitch-7.95-ball.z;
- float support=ball.w+9.98;
- float halfSize=sqrt(max(support*support-height*height,0.));
- vec2 xy=clamp(ball.xy+halfSize*vertex,vec2(-206.7),vec2(206.7));
+ float support=ball.w+max(toPrevious.w,0.)+9.98;
+ vec3 mid=toPrevious.xyz*.5;
+ float dz=max(0.,abs(height-mid.z)-abs(mid.z));
+ float halfSize=sqrt(max(support*support-dz*dz,0.));
+ vec2 xy=clamp(ball.xy+mid.xy+(halfSize+abs(mid.xy))*vertex,vec2(-206.7),vec2(206.7));
  vec2 uv=(origin+xy/413.4+.5)/tiles;
- local=vec3(xy-ball.xy,height);radius=ball.w;
+ local=vec3(xy-ball.xy,height);radius=ball.w;sweep=toPrevious;
  gl_Position=vec4(uv*2.-1.,0.,1.);
 }`;
 const sliceFS=`#version 300 es
 precision highp float;
 in vec3 local;
 flat in float radius;
+flat in vec4 sweep;
 out vec4 value;
 void main(){
- float v=(128.+(length(local)-radius)*(34./2.65))/255.;
+ // Minimize distance to a sphere swept along a segment, accounting
+ // for both the change in radius and the true 3D direction of travel.
+ // If one end contains the other, the larger sphere is the whole union.
+ float l2=dot(sweep.xyz,sweep.xyz),dr=sweep.w;
+ float s=dr>0.?1.:0.;
+ if(l2>dr*dr+.000001){
+  float a=dot(local,sweep.xyz)/l2;
+  vec3 across=local-sweep.xyz*a;
+  s=clamp(a+dr*sqrt(dot(across,across)/(l2*(l2-dr*dr))),0.,1.);
+ }
+ float d=length(local-s*sweep.xyz)-radius-s*dr;
+ float v=(128.+d*(34./2.65))/255.;
  value=vec4(clamp(v,0.,1.),0.,0.,1.);
 }`;
 function cloudField(gl,program,setupBuffer,scene,ridge,parts){
@@ -659,9 +709,11 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
  const fine=max>=5928&&!(navigator.deviceMemory<=3);
  const dim=fine?312:156,depth=fine?328:164,cols=fine?19:13,rows=Math.ceil(depth/cols);
  const w=dim*cols,h=dim*rows,pitch=413.4/dim;
- const draw=program(sliceVS,sliceFS),[vao,instance]=setupBuffer([4,1]),fb=gl.createFramebuffer(),slices=[];
+ const draw=program(sliceVS,sliceFS),[vao,instance]=setupBuffer([4,1,4]),fb=gl.createFramebuffer(),slices=[];
  const keys=[-1,-1],ridges=[new Float32Array(120),new Float32Array(120)];
- gl.bindVertexArray(vao);gl.vertexAttribDivisor(0,1);gl.vertexAttribDivisor(1,1);gl.bindVertexArray(null);
+ gl.bindVertexArray(vao);
+ for(let i=0;i<3;i++)gl.vertexAttribDivisor(i,1);
+ gl.bindVertexArray(null);
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
  for(let slot=0;slot<2;slot++){
   const tex=gl.createTexture();slices.push(tex);gl.activeTexture(gl.TEXTURE2+slot);gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -671,20 +723,24 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Insufficient graphics memory for the cloud atlas.');
  }
  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
- let buf=new Float32Array(5*150000),length=0;
- const collect=makeField(scene,ridge,1,(x,y,z,r)=>{
-  const a=Math.max(0,Math.ceil((z+7.95-r-9.98)/pitch-.5));
-  const b=Math.min(depth-1,Math.floor((z+7.95+r+9.98)/pitch-.5));
-  if(length+5*(b-a+1)>buf.length){const tmp=new Float32Array(buf.length*2);tmp.set(buf);buf=tmp}
+ const stride=9;
+ let buf=new Float32Array(stride*150000),length=0;
+ const collect=makeField(scene,ridge,1,(x,y,z,r,previous)=>{
+  const dx=previous?previous[0]-x:0,dy=previous?previous[1]-y:0;
+  const dz=previous?previous[2]-z:0,dr=previous?previous[3]-r:0;
+  const a=Math.max(0,Math.ceil((z+7.95-r-9.98+Math.min(0,dz-dr))/pitch-.5));
+  const b=Math.min(depth-1,Math.floor((z+7.95+r+9.98+Math.max(0,dz+dr))/pitch-.5));
+  if(length+stride*(b-a+1)>buf.length){const tmp=new Float32Array(buf.length*2);tmp.set(buf);buf=tmp}
   for(let k=a;k<=b;k++){
    buf[length++]=x;buf[length++]=y;buf[length++]=z;buf[length++]=r;buf[length++]=k;
+   buf[length++]=dx;buf[length++]=dy;buf[length++]=dz;buf[length++]=dr;
   }
  });
- function upload(n,mode=0){
+ function upload(n,mode=0,original=false){
   const slot=n%2;
-  const key=n+mode*2048;
+  const key=n+(mode+(original?3:0))*2048;
   if(keys[slot]===key)return;
-  length=0;collect(n,mode,ridges[slot]);
+  length=0;collect(n,mode,ridges[slot],original);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slices[slot],0);
   gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
@@ -695,7 +751,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
    gl.bindBuffer(gl.ARRAY_BUFFER,instance);
    gl.bufferData(gl.ARRAY_BUFFER,buf.subarray(0,length),gl.STREAM_DRAW);
    gl.enable(gl.BLEND);gl.blendEquation(gl.MIN);gl.blendFunc(gl.ONE,gl.ONE);
-   gl.drawArraysInstanced(gl.TRIANGLES,0,6,length/5);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,6,length/stride);
    gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
   }
   gl.enable(gl.DITHER);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -948,13 +1004,16 @@ function setup(canvas,data,invalidate=()=>{}){
   const a=Math.floor(t),b=Math.min(a+1,1042),frac=t-a;
   if(flags&2){
    const mode=flags&8?2:opts.hideJets?1:0;
-   lower.upload(t);volume.upload(a,mode);if(frac>.00001&&a!==b)volume.upload(b,mode)
+   if(!opts.original)lower.upload(t);
+   volume.upload(a,mode,opts.original);
+   if(frac>.00001&&a!==b)volume.upload(b,mode,opts.original)
   }
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const u=use(base);samples(a,b,frac);lower.bind(t);
-  northJet(u,t,!(flags&2)||opts.hideJets);
-  if((flags&2)&&!(flags&8)&&t>153&&t<252){
+  gl.uniform1i(u.originalCloud,opts.original?1:0);
+  northJet(u,t,!(flags&2)||opts.hideJets||opts.original);
+  if(!opts.original&&(flags&2)&&!(flags&8)&&t>153&&t<252){
    const x=volume.ridges[a%2],y=volume.ridges[b%2];
    for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;
    gl.uniform4fv(u['frameRidges[0]'],ridgeValues)
@@ -972,7 +1031,7 @@ function setup(canvas,data,invalidate=()=>{}){
   if(t>88&&t<211){
    const q=data.parts.jets;
    function jet(loc,tr,edge=false){
-    if(!tr||opts.hideJets||t<tr.first-4||t>tr.last+12){
+    if(!tr||opts.hideJets||opts.original||t<tr.first-4||t>tr.last+12){
      gl.uniform4f(loc,0,0,0,0);return
     }
     const h=Math.min(tr.last-tr.first,Math.max(0,t-tr.first)),k=Math.floor(h);
