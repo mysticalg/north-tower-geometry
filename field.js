@@ -380,6 +380,20 @@ function lowerRim(n){
  }
 }
 function puff(x,y,z,r){
+ if(frontPhase&&!edgeSample&&z-r<360.){
+  const edge=Math.max(y+r-14.,Math.abs(x)+r-21.);
+  const w=frontPhase*smooth01(edge/18.);
+  if(w>0.001){
+   const room=floorAt(x,y)-z+1.1*r;
+   const relief=2.09*Math.sin(x*.15+z*.062+frameIndex*.058)+1.47*Math.cos(y*.21-x*.091);
+   const diff=room+relief+2.7;
+   const press=.5*(diff+Math.sqrt(diff*diff+54.))*w;
+   z+=press;
+   y-=.20*press*smooth01(y/37.);
+   x-=Math.sign(x)*.12*press*smooth01((Math.abs(x)-19.)/33.);
+   r*=1.-.19*smooth01((diff+4.)/18.)*w
+  }
+ }
  if(lipWeight>0&&westReach(x,y)+r>11.&&z<lipPoint[2]+lipPoint[3]+44.&&emittingFall){
   [x,y,z,r]=billowEdge(x,y,z,r)
  }
@@ -457,6 +471,37 @@ function puff(x,y,z,r){
    r*=1.-.31*smooth01((delta+7.)/26.)*force
   }
  }
+ if(!placingJet&&liftHook>0&&y+r>16.&&x-r< -26.&&x+r> -63.&&z-r<338.){
+  // Keep the short, turning projection distinct from the longer streak
+  // behind it. The hollow above the west wall closes as the edge drops.
+  const a=clamp((-x-31.)/Math.max(6.,-31.-hook[0]),0.,1.);
+  const w=liftHook*smooth01((y+r-16.)/14.)*smooth01((-x+.44*r-25.)/12.)*
+     smooth01((x-hook[0]+12.+.31*r)/11.);
+  const d=329.2+a*(hook[2]-325.)+r-z;
+  if(d>-8.&&w>.005){
+   const lift=.5*w*(d+Math.sqrt(d*d+28.));
+   y-=.55*lift;
+   z+=.93*lift;
+   r*=1.-.17*w*smooth01((d+2.)/12.)
+  }
+ }
+ if(!placingJet&&liftTwin>0&&y+r>31.&&x-r<4.&&x+r>-24.&&z-r<336.){
+  // Between the converging front rolls the two bright lobes remain
+  // visible in the shadow. Tuck the edge above and behind their path.
+  const lateral=1.-smooth01((Math.abs(x+10.7)-3.-.38*r)/8.7);
+  const front=smooth01((y+r-29.)/11.);
+  const w=liftTwin*lateral*front;
+  const level=.5*(nearLeft[2]+nearRight[2])+3.5+clamp((x+10.)*.37,-1.7,2.4);
+  const d=level+r-z;
+  if(d>-8.&&w>.005){
+   const push=.5*(d+Math.sqrt(d*d+37.))*w;
+   const upper=smooth01((z-level+8.)/14.);
+   y-=push*(.97-.74*upper);
+   z+=push*(.18+.85*upper);
+   x+=.27*push*clamp((x+10.)/5.,-1.,1.);
+   r*=1.-.22*w*smooth01((d+3.)/13.);
+  }
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -480,13 +525,168 @@ const wisps=[
  [[4.8,-12,33,333,2],[6,-23,56,331,7],[8.7,-30,74,309,9],[11,-31,88,276,11],[14,-36,104,224,19]],
  shape.wake
 ]
-const isolated=[
- [[4.47,-7,31,269,.45],[4.77,-7,35,268,2.55],[5.16,-7,39,266.5,3.8],[5.57,-7,43,264,5.3],[6.08,-6,46,259,6.4],[6.6,-5,49,250,6]],
- [[4.48,-31,27,269,.4],[4.77,-36,27,268,2.3],[5.16,-40,27,267,3.7],[5.62,-44,28,264,4.8],[6.1,-47,28,258,5.3],[6.56,-49,29,249,6]]
-]
-function updateCloud(frame){
+// Lower envelope of the early curtain. The grid encodes the clear space
+// under the dust in the registered wall and skyline views. It steers the
+// centres and widths of the moving lobes before they enter the volume.
+const front=shape.parts?.early,flow=shape.parts?.jets;
+let frontPhase=0,frontPrev,frontNext,frontMix,edgeSample=false;
+let nearLeft,nearRight,hook,liftTwin=0,liftHook=0,placingJet=false;
+function setFront(n){
+ frontPhase=front?smooth01((n-76)/20)*(1.-smooth01((n-173)/43)):0;
+ liftTwin=flow?smooth01((n-106)/15)*(1.-smooth01((n-141)/27)):0;
+ liftHook=flow?smooth01((n-101)/16)*(1.-smooth01((n-130)/24)):0;
+ if(liftHook>0)hook=flow.short.points[clamp(n-flow.short.first,0,flow.short.last-flow.short.first)];
+ if(liftTwin>0){
+  const at=track=>track.points[clamp(n-track.first,0,track.last-track.first)];
+  nearLeft=at(flow.eastLobe);
+  nearRight=at(flow.westLobe);
+ }
+ if(!frontPhase)return;
+ const t=clamp((n-front.first)/front.every,0,front.floor.length-1);
+ const i=Math.floor(t);
+ frontMix=t-i;
+ frontPrev=front.floor[i];frontNext=front.floor[Math.min(i+1,front.floor.length-1)]
+}
+function floorAt(x,y){
+ const u=clamp((-x-front.left)/front.step,0,front.nu-1.00001);
+ const v=clamp((y-front.back)/front.step,0,front.ny-1.00001);
+ const i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;
+ const k=front.nu*j+i,l=k+front.nu;
+ function height(a){
+  return (a[k]+(a[k+1]-a[k])*f)*(1.-g)+(a[l]+(a[l+1]-a[l])*f)*g
+ }
+ const a=height(frontPrev);
+ return 240.+.5*(a+(height(frontNext)-a)*frontMix)-.81*Math.max(0,frameIndex-193)
+}
+// Close the narrow space above the exposed façade with a ridge whose
+// position follows the moving measured edge. Its folds advect outwards.
+function drape(n){
+ if(!frontPhase)return;
+ const t=(n-127)/30;
+ const y0=37.4+.241*(n-96)+2.*Math.sin(t*.82);
+ const reach=37.5+.307*(n-91);
+ for(let j=0;j<=54;j++){
+  const s=j/54,x=33.-s*(31.+reach);
+  const x0=x+1.31*Math.sin(s*25.+t*1.26);
+  const west=smooth01((-x-23.)/24.),angle=s*43.+.8*t;
+  const r0=(6.6+.05*(n-112))*(1.+.175*Math.sin(angle)+.078*Math.sin(2.7*angle));
+  const k=(1.-.83*smooth01((s-.87)/.15))*(.64+.36*smooth01(s/.14));
+  const radius=r0*frontPhase*k,depth=y0+3.17*Math.cos(s*27.+t)-west*(14.+.16*(n-96));
+  const h=floorAt(x0,depth);
+  const rise=1.8*Math.cos(angle+.25)+.9*Math.sin(angle*1.83+t);
+  for(let i=0;i<=6;i++){
+   const v=i/6,knee=Math.sin(v*Math.PI),convect=angle+v*4.37-1.6*t;
+   const x1=x0+2.2*Math.cos(convect)*knee;
+   const y=depth-5.8*v+4.3*knee+1.7*Math.sin(angle*2.-t+v*4.);
+   const r=radius*(.68+.35*knee+.105*Math.sin(convect*1.8));
+   const z=h+.67*radius+rise+v*(21.+3.6*knee)-2.4*Math.sin(angle+v*1.8)*knee;
+   puff(x1,y,z,r);
+   if(i%2===0)puff(x1+.22*r*Math.cos(angle+.8*t),y+.69*r,z+.22*r*Math.sin(convect),r*(.54+.099*Math.sin(convect*.68)))
+  }
+ }
+}
+// Some tracks describe the centre of a lobe, others its outermost tip.
+// For each, advect the earlier sections into a thinner, curling wake.
+// The three-dimensional trail behind an opaque tip is inferred.
+function jets(n){
+ if(!flow||n<88||n>212)return;
+ placingJet=true;
+ function track(key,wall,outer,base,seed,linger){
+  const {points,first,last,rays,half}=flow[key],dt=n-last;
+  if(n<=first-5||dt>=linger)return;
+  const at=clamp(n,first,last),end=points[at-first],prev=points[Math.max(0,at-first-7)];
+  const onset=smooth01((n-first+5)/7),decay=1.-smooth01(dt/linger);
+  const past=Math.max(0,dt),fade=onset*decay;
+  const dir=wall?0:1,perp=wall?1:0,sign=wall?-1.:1.;
+  // Follow the measured end into the obscured interval, then merge it
+  // smoothly into the curtain. Stop displaying markers at the last fit.
+  const center=end.slice(0,3);
+  for(let i=0;i<3;i++)center[i]+=past*(end[i]-prev[i])/7;
+  center[2]-=.0062*past*past;
+  const rad=end[3]*(1.+.016*past);
+  if(n<first)for(let i=0;i<3;i++)center[i]=base[i]+onset*(center[i]-base[i]);
+  if(outer)center[dir]-=sign*rad*.78;
+  const gap=Math.abs(base[dir]-center[dir]);
+  const travel=Math.min(38.,Math.max(1,n-first+3));
+  const age=(n-first)/30.;
+  const bend=half?smooth01((n-116)/24):0.;
+  const reach=key==='short'?1.-smooth01((n-123)/27):1.;
+  if(rays){
+   const row=rays[at-first],sz=rad*fade;
+   // Directions cover the whole moving tip. The sequence of lengths
+   // comes from the registered outlines, with weaker support in depth.
+   puff(...center,.48*sz);
+   for(let a=0;a<row.length;a++){
+    const z=1.-(a+.5)*2./row.length,phi=2.39996323*a;
+    const rho=Math.sqrt(1.-z*z),r=sz*row[a]*.01;
+    const width=Math.min(.67*r,.45*sz+.16*r);
+    const d=r-width;
+    puff(center[0]+rho*Math.cos(phi)*d,center[1]+rho*Math.sin(phi)*d,center[2]+z*d,width);
+   }
+  }
+  if(half){
+   // The orientation of the bright patch changes through the turn.
+   // Fit a tapered end along its estimated moving major axis.
+   const axis=half[at-first];
+   for(let i=-5;i<=5;i++){
+    const a=i*.2;
+    const q=center.map((v,k)=>v+.87*a*axis[k]);
+    q[2]+=.43*rad*a*a*Math.cos(seed+age*2.4);
+    puff(...q,rad*fade*(.94-.39*a*a+.09*Math.cos(a*8.-age*3.1)))
+   }
+  }
+  const count=Math.min(35,Math.max(12,Math.ceil(1.06*gap+7)));
+  for(let i=0;i<=count;i++){
+   const s=i/count,k=Math.sin(s*Math.PI),tip=1.-smooth01(s/.38);
+   const h=clamp(at-first-s*travel,0,points.length-1),index=Math.floor(h);
+   const history=points[index],next=points[Math.min(index+1,points.length-1)];
+   const here=k=>history[k]+(next[k]-history[k])*(h-index);
+   const wave=seed+age*2.4+s*7.7;
+   const q=center.map((p,h)=>p+(base[h]-p)*s);
+   q[2]+=.26*k*(here(2)-q[2])+k*.35*rad*Math.sin(wave*.66);
+   q[perp]+=.64*k*(here(perp)-q[perp])+k*.28*rad*Math.cos(wave-.8);
+   if(bend){
+    q[2]+=bend*3.1*Math.sin(2.63*Math.min(s/.39,1.19));
+    q[dir]+=sign*bend*gap*(s-Math.pow(s,1.86))
+   }
+   const roll=1.+.084*Math.sin(wave*1.89)+.067*Math.cos(wave*3.2);
+   const interrupted=1.-(1.-reach)*smooth01((s-.22)/.25);
+   const width=rad*fade*roll*(.32+.28*(1.-s)+.41*tip)*interrupted;
+   const taper=rays?(key==='north'?.91:1.-.24*smooth01((n-121)/25))*(1.-.6*tip):1.;
+   const r=width*taper+.12*fade;
+   puff(...q,r);
+   if(!rays&&!half&&i===0&&r>.85){
+    // The tips tear into a small fan at the leading edge.
+    for(let h=0;h<7;h++){
+     const phi=2.4*h+.83*age+seed,turn=Math.sin(phi);
+     const offset=.63+.18*Math.cos(h*5.+seed);
+     const lobe=q.slice();
+     lobe[perp]+=r*offset*Math.cos(phi);
+     lobe[2]+=r*turn*(.39+.18*Math.cos(phi));
+     lobe[dir]+=sign*r*(.27+.12*Math.sin(phi*2.+age));
+     puff(...lobe,r*(.48+.155*Math.sin(phi*2.7+h)));
+    }
+   }
+   if(i%2===0){
+    const b=wave*2.37+.76*Math.sin(wave);
+    q[perp]+=Math.cos(b)*r*.84;
+    q[2]+=Math.sin(b)*r*.68;
+    puff(...q,r*(.56+.08*Math.sin(b*1.13)))
+   }
+  }
+ }
+ track('eastLobe',false,false,[-9.3,31.35,319.2],1.73,25);
+ track('westLobe',false,false,[-11.9,31.35,319.1],4.51,24);
+ track('short',true,false,[-31.35,27.8,325.2],3.4,22);
+ track('high',true,true,[-31.35,9.8,324.6],1.17,27);
+ track('low',true,true,[-31.35,-4.1,285.2],4.09,22);
+ track('north',false,false,[-.6,31.35,280.3],2.14,25);
+ placingJet=false
+}
+function updateCloud(frame,mode=0){
  const n=Math.min(frame,420);
  frameIndex=frame;
+ setFront(frame);
  prepareLip(frame);
  prepareOpening(frame);
  gridWeight=shape.parts?.nearWakes?.[2]?smooth01((frame-207)/34)*(1.-smooth01((frame-316)/57)):0;
@@ -504,6 +704,11 @@ function updateCloud(frame){
 
  const t=n/30
  if(!emit)volume.fill(255)
+ if(mode===2){
+  emittingFall=false;edgeSample=true;edgeStrength=0;
+  jets(frame);
+  edgeSample=false;return volume
+ }
  if(t>=1.22&&frame<=604){
   let rnd=i=>{let r=Math.sin(i*716.3+43.1)*11152.451;return r-Math.floor(r)}
   // A lofted cluster leaves a progressively wider, slowly settling trail.
@@ -557,7 +762,7 @@ function updateCloud(frame){
      }
     }
   }
-  wisps.forEach((v,j)=>stream(v,j+3,false));isolated.forEach((v,j)=>stream(v,j,true))
+  wisps.forEach((v,j)=>stream(v,j+3,false))
   const age=t-1.25, band=shape.bands[n],mid=band[1],bottom=band[2],top=band[0]
   const main=knot([[1.25,30],[2,37],[3,47],[4.8,63],[6.5,81],[8.5,101],[10,115],[12,128],[14,145]],t)[0]
   const fac=smooth01(age/2.4)
@@ -647,6 +852,10 @@ function updateCloud(frame){
  railTrails(frame);
  nearTrails(frame);
  if(slot)gridWake(frame,slot);
+ edgeSample=true;
+ drape(frame);
+ if(mode!==1)jets(frame);
+ edgeSample=false;
  return volume
 }
 // Interpolate the fitted motion of the small upper features. Never bind

@@ -21,6 +21,7 @@ uniform float tick,t,blendN,stepSize,crest;
 uniform vec2 res;
 uniform vec3 band;
 uniform vec4 westRim;
+uniform vec4 frontA,frontB,westHook,westTip,westUnder,frontUnder;
 uniform vec4 revealN,revealW;
 uniform vec3 revealP;
 uniform vec3 plumeTip,shadowTip;
@@ -186,7 +187,7 @@ float curtain(vec3 p){
  float d=max((s*255.-128.)*(2.65/34.),outside);
  float descent=max(246.94-crest,0.);
  float zcut=max(p.z-band.x+descent,band.z-p.z);
- if(t>1.77&&t<21.&&zcut<17.){
+ if(t>1.77&&t<21.&&zcut<17.&&(flags&8)==0){
   vec4 width=textureLod(profile,vec2((clamp(p.z+descent,0.,450.)*.5+.5)/226.,(tick+.5)/421.),0.)*255.;
   vec2 q=p.xy+vec2(1.,1.4)*min(5.,max(0.,t-2.));
   vec4 planes=abs(vec4(dot(q,vec2(-.956,-.292)),dot(q,vec2(-.588,.809)),dot(q,vec2(.253,.967)),dot(q,vec2(.682,.731))))-width;
@@ -195,6 +196,14 @@ float curtain(vec3 p){
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
   if(core<18.)core-=detail(vec3(p.xy,(p.z-band.y)*.55)*.61)*(6.+8.*f);
+  if(tick>76.&&tick<216.){
+   // The broad interpolating volume must leave the wall and gaps under
+   // the individual jets open at the same time as the moving surface.
+   float a=smoothstep(76.,96.,tick)*(1.-smoothstep(173.,216.,tick));
+   float edge=max(abs(p.x)-16.,p.y-15.);
+   float z0=band.z+18.+6.*smoothstep(23.,51.,-p.x);
+   core+=a*smoothstep(-5.,12.,edge)*(1.-smoothstep(z0-4.,z0+19.,p.z))*69.;
+  }
   // The low-frequency fill can otherwise close the observed opening
   // between the protruding tip and the tower. Back it into the interior.
   if(tick>138.&&tick<350.){
@@ -235,7 +244,24 @@ float curtain(vec3 p){
   float grain=fall<.001?0.:detail(toe*1.37);
   float lower=f>.999?0.:mix(ridge,grain,fall)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
   float upper=f<.001?0.:roll(loft*.892)*3.7+detail(loft*1.92)*2.15;
-  d-=mix(lower,upper,f);
+  float under=smoothstep(82.,105.,tick)*(1.-smoothstep(185.,215.,tick))*(1.-smoothstep(band.y-27.,band.y+3.,p.z));
+  float relief=mix(lower,upper,f)*((flags&8)==0?1.-.42*under:.54);
+  if(tick>88.&&tick<211.&&p.z<338.&&p.z>251.){
+   // Resolve the small lobes at a shorter wavelength. Move their folds
+   // outwards with the projecting ends instead of with the falling skirt.
+   bool front=p.y>31.2&&p.x> -27.;
+   vec4 a=front?frontA:westTip,b=front?frontB:westHook,c=front?frontUnder:westUnder;
+   float d1=length(p-a.xyz)-1.64*a.w,d2=length(p-b.xyz)-1.75*b.w;
+   float d3=length(p-c.xyz)-1.55*c.w;
+   float support=max(max((1.-smoothstep(.0,4.,d1))*min(a.w,1.),
+      (1.-smoothstep(.0,4.,d2))*min(b.w,1.)),(1.-smoothstep(.0,3.,d3))*min(c.w,1.));
+   if(support>.002){
+    vec3 v=p-(front?vec3(.44,16.,-8.1):vec3(-15.7,1.22,-6.5))*(t-4.4);
+    float small=roll(v*.86)*1.47+noise1(v.yzx*2.31)*.44;
+    relief=mix(relief,.33*relief+small,support);
+   }
+  }
+  d-=relief;
  }
  return d;
 }
@@ -306,6 +332,10 @@ vec3 scene(vec3 p){
  return d;
 }
 float nearest(vec3 p){vec3 s=scene(p);return min(s.x,min(s.y,s.z));}
+float puffLight(vec3 p,vec4 tip){
+ float r=max(.01,tip.w);
+ return (1.-smoothstep(.99*r,1.84*r+.69,length(tip.xyz-p)))*smoothstep(0.,.91,r);
+}
 void main(){
  vec2 screen=gl_FragCoord.xy/res*2.-1.;
  vec2 xy=(screen-offset)/scale;
@@ -355,6 +385,8 @@ void main(){
   if(d<.29){
    bool clad=ds.x==d,gray=ds.z==d;
    float h=clad?.17:gray?clamp(1.1+stepSize,.93,4.4):clamp(.48+stepSize*.90,.53,2.38);
+   if(!clad&&!gray&&tick>88.&&tick<211.&&p.z<338.&&p.z>251.)
+    h*=1.-.42*(1.-smoothstep(.065,.42,stepSize));
    // Share one field evaluation between normal, ambient and shadow probes.
    // A bounded dynamic loop keeps compile times down on translating drivers.
    vec3 n=vec3(0.),search=vec3(0.);
@@ -401,6 +433,17 @@ void main(){
     shade*=1.-.51*valley*(1.-fold)*forkTip.w;
     tint=mix(tint,vec3(1.,.935,.802),fold*forkTip.w);
     shade+=vec3(.22,.213,.194)*fold*forkTip.w;
+    if(tick>88.&&tick<202.){
+     // Keep light on the small projecting tips even in the shadow of the
+     // larger mass. All probes are in scene metres and follow the volume.
+     float pair=max(puffLight(p,frontA),puffLight(p,frontB));
+     float west=max(puffLight(p,westHook),puffLight(p,westTip));
+     float low=max(puffLight(p,westUnder),puffLight(p,frontUnder));
+     float face=max(pair,max(.86*west,low));
+     tint=mix(tint,vec3(.978,.914,.801),.72*face);
+     ao=mix(ao,1.,.74*face);
+     shade+=face*vec3(.26,.246,.22)*(.87+.24*n.z-.41*light);
+    }
    }
    if(clad){
     vec3 q=p;
@@ -578,10 +621,11 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
    buf[length++]=x;buf[length++]=y;buf[length++]=z;buf[length++]=r;buf[length++]=k;
   }
  });
- function upload(n){
+ function upload(n,mode=0){
   const slot=n%2;
-  if(keys[slot]===n)return;
-  length=0;collect(n);
+  const key=n+mode*2048;
+  if(keys[slot]===key)return;
+  length=0;collect(n,mode);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slices[slot],0);
   gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
@@ -596,7 +640,7 @@ function cloudField(gl,program,setupBuffer,scene,ridge,parts){
    gl.disable(gl.BLEND);gl.blendEquation(gl.FUNC_ADD);
   }
   gl.enable(gl.DITHER);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  keys[slot]=n;
+  keys[slot]=key;
  }
  return {upload,dim,depth,cols,rows,keys,fb,slices};
 }
@@ -823,7 +867,10 @@ function setup(canvas,data,invalidate=()=>{}){
   };
   const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
   const a=Math.floor(t),b=Math.min(a+1,1042),frac=t-a;
-  if(flags&2){lower.upload(t);volume.upload(a);if(frac>.00001&&a!==b)volume.upload(b)}
+  if(flags&2){
+   const mode=flags&8?2:opts.hideJets?1:0;
+   lower.upload(t);volume.upload(a,mode);if(frac>.00001&&a!==b)volume.upload(b,mode)
+  }
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const u=use(base);samples(a,b,frac);lower.bind(t);
@@ -837,6 +884,22 @@ function setup(canvas,data,invalidate=()=>{}){
   const weight=Math.min(1,Math.max(0,(t-308)/25),Math.max(0,(479-t)/65));
   gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
   gl.uniform3fv(u.band,band);
+  if(t>88&&t<211){
+   const q=data.parts.jets;
+   function jet(loc,tr,edge=false){
+    if(!tr||opts.hideJets||t<tr.first-4||t>tr.last+12){
+     gl.uniform4f(loc,0,0,0,0);return
+    }
+    const h=Math.min(tr.last-tr.first,Math.max(0,t-tr.first)),k=Math.floor(h);
+    const x=tr.points[k],y=tr.points[Math.min(k+1,tr.points.length-1)];
+    const at=i=>x[i]+(y[i]-x[i])*(h-k);
+    const w=Math.min((t-tr.first+4)/7,(tr.last+12-t)/12,1.);
+    gl.uniform4f(loc,at(0)+(edge?.78*at(3):0),at(1),at(2),w*at(3))
+   }
+   jet(u.frontA,q.eastLobe);jet(u.frontB,q.westLobe);
+   jet(u.westHook,q.short);jet(u.westTip,q.high,true);
+   jet(u.westUnder,q.low,true);jet(u.frontUnder,q.north)
+  }
   const rim=data.parts.rim,ri=Math.max(0,Math.min(rim.centers.length-1,(t-rim.first)*.5));
   const i0=Math.floor(ri),i1=Math.min(i0+1,rim.centers.length-1),rw=ri-i0;
   const center=FieldParts.blend(rim.centers[i0],rim.centers[i1],rw),edge=rim.planes[1].rows;

@@ -9,7 +9,7 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,16,109,18,55],[156,18,179,2,35,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55],[156,18,179,2,35,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
@@ -19,6 +19,8 @@ const Comparison=(()=>{
  const fallback=()=>view===2&&valid(129,Math.round(t))?129:
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1?(chapter<3?156:chapter===4?146:2):
+  view===0&&chapter===14&&valid(105,Math.round(t))?105:
+  view===0&&(chapter===14||chapter===1)&&valid(35,Math.round(t))?35:
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
   view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
  const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
@@ -107,8 +109,9 @@ const Comparison=(()=>{
   if(!enabled)return;
   const n=Math.round(t);
   if(mode!==view){populate();chosen=fallback()}
-  if(!valid(chosen,n))chosen=fallback();
-  const active=chosen;
+  // Keep the selection while passing a cut. Reverse scrubbing should
+  // return to the same close-up that the user selected.
+  const active=valid(chosen,n)?chosen:fallback();
   if(key!==active)load(active);
   let pose=frameAt(active,n);
   // Handheld registration follows the decoded image, even if the browser
@@ -126,6 +129,10 @@ const Comparison=(()=>{
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
   if(view===0&&id===18){choose(1,1);populate()}
+  else if(view===0&&id===105&&chapter!==14){
+   const at=Math.round(t);preset(14);
+   if(valid(id,at))seek(at);
+  }
   else if(view===0&&(id===27||id===123)&&chapter!==9&&chapter!==10){
    const at=Math.round(t);preset(9);
    if(valid(id,at))seek(at);
@@ -298,6 +305,7 @@ const Comparison=(()=>{
   followMoment(i,prior){
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
+   if(i===14||i===1||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
