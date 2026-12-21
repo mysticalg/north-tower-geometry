@@ -5,7 +5,7 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77]];
  function read(data,t,i){
   let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
@@ -14,9 +14,9 @@ const FieldParts=(()=>{
  function center(r,i){
   if(!r)return;
   let p=r[0];if(i===1)return p.slice(0,3);
-  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47][i]),p.slice(6),[.53,0,.035,.51][i])
+  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0][i]),p.slice(6),[.53,0,.035,.51,.47,.34][i])
  }
- // C and D have a fitted moving basis. Construct their cross sections
+ // C through F have a fitted moving basis. Construct their cross sections
  // once in metres, keeping the gaps open even when seen from the side.
  const forms=[];
  function form(i){
@@ -48,7 +48,7 @@ const FieldParts=(()=>{
    }
    member(9.44,-3.08,10.57,-2.88,.28,.32,-.06,.88,.08);
    member(9.23,1.25,10.08,1.47,.37,.25,.1,.92,.07)
-  }else{
+  }else if(i===3){
    // Two ends straddle the open notch. Shorter outer runs and five
    // cross bands give the upper outline its uneven, stepped shoulder.
    const uprights=[[-.65,.16,19.38],[.38,-.38,23.27],[1.4,.12,22.77],
@@ -67,6 +67,33 @@ const FieldParts=(()=>{
    }
    member(2.6,22.13,-.13,22.75,.58,.39,0,.88,.15,.77);
    member(7.13,8.46,8.65,7.67,.41,.4,-.23,.95,.11,.69)
+  }else if(i===4){
+   // A narrow free end with a slight bend. Its upper attachment and
+   // cross-section are unresolved. Keep the profile open on one face.
+   member(.02,0,-.081,3.73,.53,.36,0,.94,.12,.93);
+   member(-.08,3.63,.14,6.31,.48,.39,0,.94,.035);
+   member(.14,6.21,-.17,8.56,.49,.38,0,1.0,.12,.8);
+   for(const sign of [-1,1]){
+    const z=sign*.212;
+    member(.02,.07,-.08,3.72,.756,.095,z,1.06,.065,.9);
+    member(-.08,3.65,.14,6.32,.70,.097,z,1.04,.022);
+    member(.14,6.24,-.17,8.45,.70,.096,z,.98,.071,.84)
+   }
+   member(.15,5.78,.77,7.06,.24,.29,.02,.86,.08,.82);
+   member(-.32,7.84,-1.02,8.17,.27,.18,-.03,.89,.06,.75)
+  }else if(i===5){
+   // Only the moving lower edge stays clear. A shallow folded return
+   // represents the unresolved material disappearing into the dust.
+   member(-3.13,.24,-.38,.33,.59,.47,.06,.85,.12);
+   member(-.47,.32,3.09,.18,.66,.51,.06,.95,.09,.85);
+   member(-3.01,.11,2.87,.055,.21,.75,.05,1.07,.065);
+   member(-2.71,.56,.87,.75,.55,.23,-.22,.82,.11);
+   member(.7,.69,2.96,.59,.59,.19,-.15,.91,.1);
+   for(const [x0,x1,h,z] of [[-2.74,-3.18,3.1,.17],[-1.22,-1.46,2.7,-.04],[.41,.25,4.6,.06],[2.45,2.29,4.05,-.08]]){
+    member(x0,.35,x1,h,.52,.47,z,.92,.19,.81);
+    member(x0,.52,x1,h-.13,.62,.10,z+.24,1.08,.09,.83)
+   }
+   member(-3.18,2.09,2.64,2.64,.68,.45,-.01,.92,.19,.89)
   }
   return forms[i]=new Float32Array(out)
  }

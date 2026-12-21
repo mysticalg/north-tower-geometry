@@ -20,6 +20,7 @@ precision highp sampler3D;
 uniform float tick,t,blendN,stepSize,crest;
 uniform vec2 res;
 uniform vec3 band;
+uniform vec4 westRim;
 uniform vec3 plumeTip,shadowTip;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
@@ -192,6 +193,16 @@ float curtain(vec3 p){
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
   if(core<18.)core-=detail(vec3(p.xy,(p.z-band.y)*.55)*.61)*(6.+8.*f);
+  // The low-frequency fill can otherwise close the observed opening
+  // between the protruding tip and the tower. Back it into the interior.
+  if(tick>138.&&tick<350.){
+   float weight=smoothstep(138.,176.,tick)*(1.-smoothstep(303.,350.,tick));
+   float reach=max(-p.x,-.9*p.x-.435*p.y-5.);
+   float shoulder=smoothstep(-6.,39.,reach);
+   float bottom=westRim.z+westRim.w+15.-.066*abs(p.y-westRim.y);
+   float inset=46.*(1.-smoothstep(bottom-25.,bottom+29.,p.z));
+   core+=weight*shoulder*inset;
+  }
   d=unionD(d,max(core,(2.23-t)*55.),3.7);
  }
  if(d<9.35){
@@ -812,6 +823,10 @@ function setup(canvas,data,invalidate=()=>{}){
   const weight=Math.min(1,Math.max(0,(t-308)/25),Math.max(0,(479-t)/65));
   gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
   gl.uniform3fv(u.band,band);
+  const rim=data.parts.rim,ri=Math.max(0,Math.min(rim.centers.length-1,(t-rim.first)*.5));
+  const i0=Math.floor(ri),i1=Math.min(i0+1,rim.centers.length-1),rw=ri-i0;
+  const center=FieldParts.blend(rim.centers[i0],rim.centers[i1],rw),edge=rim.planes[1].rows;
+  gl.uniform4f(u.westRim,center[0],center[1],center[2],edge[i0][47]*(1-rw)+edge[i1][47]*rw);
   const pi=Math.max(0,Math.min(491,(t-60)*.5)),at=Math.min(490,Math.floor(pi)),f0=pi-at;
   const crown=data.scene.crown;
   const tip=k=>[0,1,2].map(j=>{const ix=220*at+4*k+j;return (crown[ix]+f0*(crown[ix+220]-crown[ix]))*.01-(j<2?250:0)});
@@ -829,7 +844,8 @@ function setup(canvas,data,invalidate=()=>{}){
    if(!row)return;
    const from=mesh.length/9,vertices=build(row,k),[start,end]=data.parts.spans[k];
    // Lose sight of the pieces over a few samples in the combined view.
-   // No mesh is extrapolated past its fit. Inspection shows every sample.
+   // The strip and toe end with short, explicitly marked continuations.
+   // Inspection shows every sample.
    let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/6);
    for(const x of vertices)mesh.push(x);
    draws.push([from,vertices.length/9,a*a*(3.-2.*a)]);

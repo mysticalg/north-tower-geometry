@@ -5,7 +5,8 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),smooth=t=>{let a=clamp(t,0,1);ret
 const colors=['#88e8d7','#d3afff','#ffbb76','#6ad9ee','#b4e7a7','#d7baff','#fbe39c','#efb7df'],label=['A','B','Tall upright','Short upright','Frame edge','Outward arm','Inner upright','Side prong'];
 const fragments=[
  ['frame','Open frame',colors[0]],['small','Turning piece',colors[1]],
- ['rails','Low rails','#ff9b7d'],['panelD','Split panel','#81caff']
+ ['rails','Low rails','#ff9b7d'],['panelD','Split panel','#81caff'],
+ ['stripE','Thin strip','#f9d76b'],['edgeF','Turning edge','#ffa6d5']
 ];
 const partID=i=>String.fromCharCode(65+i);
 const pages=[
@@ -16,13 +17,15 @@ const pages=[
  {title:'Debris study',interval:[175,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
-   ['C and D',288,-12,-4,127,0,0,-2],['All four',263,-9,-3,221,0,0,-3]],
+   ['C and D',288,-12,-4,127,0,0,-2],['A through D',263,-9,-3,221,0,0,-3],
+   ['Thin strip',212,-19,-8,17,0,0,4],['Turning edge',260,-30,-11,16,0,0,5],
+   ['E and F',232,-24,-11,34,0,0,-4],['Both sides',233,-17,-4,273,0,0,-5]],
   layers:[...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
 ];
-const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
@@ -32,13 +35,13 @@ const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('s
 const smallScreen=()=>matchMedia('(max-width:800px),(max-height:645px)').matches;
 const head=()=>pages[view],shot=()=>head().shots[chapter];
 const limits=()=>view!==1?head().interval:shot()[7]>=0?d.parts.spans[shot()[7]]:
- shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:head().interval;
+ shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=rails3');
+ const r=await fetch('data/'+path+'?v=lip4');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -126,7 +129,10 @@ function resetCamera(){
  [,,az,elev,span,pan,z]=shot();
  if(view===1){
   const group=shot()[7];
-  fragments.forEach(([key],k)=>{prefs[key]=group===k||group===-3||group===-1&&k<2||group===-2&&k>=2});
+  fragments.forEach(([key],k)=>{
+   prefs[key]=group===k||group===-5||group===-3&&k<4||group===-1&&k<2||
+    group===-2&&k>=2&&k<4||group===-4&&(k===4||k===5)
+  });
  }
  invalidate();
 }
@@ -140,7 +146,7 @@ function preset(i){
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
- if(view===1)prefs.context=false;
+ if(view===1)prefs.context=i===9||i===10;
  if(view===2&&i===4)prefs.veil=true;
  if(view===2&&(i===5||i===6))prefs.structure=true;
  panel();ticks();invalidate();
@@ -285,6 +291,7 @@ function fitCamera(){
  const anchor=view===1?follow(t):view===2?[-13,9,0]:[0,0,0];
  const mast=Graphics.mastPose(d.scene,t);
  let h=z,visibleSpan=span,shift=pan;
+ if(view===1&&chapter===10&&(mobile||layout?.half))visibleSpan*=1.17;
  if(view===0){
   const [alt,size,cx,cy]=framingAt(t),[base,homeSize]=framingAt(shot()[1]);
   const weight=1-smooth((Math.abs(t-shot()[1])-16)/80);
@@ -352,6 +359,14 @@ function follow(n){
  const cd=()=>blend(get(2),get(3),.48*smooth((n-242)/18)+.52*smooth((n-304)/18));
  if(group===-1)return ab();
  if(group===-2)return cd();
+ const ef=()=>blend(get(4),get(5),smooth((n-222)/22));
+ if(group===-4)return ef();
+ if(group===-5){
+  const mix=blend(ef(),cd(),.5);
+  const mid=blend(ab(),mix,.49);
+  mid[2]+=.12*(get(2)[2]-mid[2]);
+  return blend(mid,cd(),smooth((n-279)/46))
+ }
  const focus=blend(ab(),cd(),.5*smooth((n-179)/20)+.5*smooth((n-273)/24));
  // Keep the tall end of D clear of the header during the overlap.
  focus[2]+=13.*smooth((n-237)/22)*(1.-smooth((n-271)/18));
@@ -491,8 +506,8 @@ function annotations(mast){
    pts.push(p);path(pts,fragments[i][2])
   }
   if(view===0||prefs.paths){
-   const r=(i===0||i===2?-1:1)*clamp(scalePx*[13,5,10,12][i],27,Math.min(W,H)*.235);
-   labelAt(p,fragments[i][2],partID(i),r,(i===2?.52:-.56)*Math.abs(r),false)
+   const r=(i===0||i===2||i===4&&view===1&&chapter!==10?-1:1)*clamp(scalePx*[13,5,10,12,5.8,6.6][i],27,Math.min(W,H)*.235);
+   labelAt(p,fragments[i][2],partID(i),r,(i===2||i===4?.65:-.64)*Math.abs(r),false)
   }
  }
  if(view===0&&remnants[0]&&chapter!==9&&(chapter<12||prefs.features)){
@@ -588,7 +603,12 @@ function updateUI(mast){
   s=mobile?'Debris · Estimated shapes':(prefs.context?'Hatching shows occluded debris':'Isolated debris')+'  /  Fitted motion, approximate shape';
   const seen=rows.filter(Boolean),pose=seen.length===1?seen[0]:null;
   let desc=pose?pose[1].length+' recordings · '+Math.round(pose[2][0])+'° span. ':'';
-  desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
+  const carried=rows.flatMap((r,i)=>r&&t>d.parts.depthUntil[i]?[partID(i)]:[]);
+  if(carried.length){
+   const why=carried.join(' and ')+' · Estimated continuation';
+   desc+=why+'. The visible edge guides the fall. Depth is less certain.';
+   s=mobile?why:s.split('  /  ')[0]+'  /  '+why
+  }else desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
  }else{
   s=t>978?'Fading outline · May include dust':mobile?'Remnants · Estimated sections':prefs.structure?'Reconstructed frame  /  Hidden sections inferred':'Visible ridges  /  Fitted sections only';

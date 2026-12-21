@@ -9,13 +9,15 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,18,55],[156,18,179,2,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,16,109,18,55],[156,18,179,2,35,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
+ const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
  const fallback=()=>view===2&&valid(129,Math.round(t))?129:
+  view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1?(chapter<3?156:chapter===4?146:2):
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
   view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
@@ -133,9 +135,13 @@ const Comparison=(()=>{
   }
   chosen=id;
   const [a,b]=limits(),[lo,hi]=range(id);
+  if(hi<a||lo>b){
+   if(view===1){preset(9);chosen=id}
+   else chosen=fallback();
+   clock=null;invalidate();return
+  }
   if(!valid(id,Math.round(t))){
    seek(clamp(Math.round(t),Math.max(lo,a),Math.min(hi,b)));
-   if(t===hi&&hi<b)seek(Math.max(a,lo));
   }
   clock=null;invalidate();
  }
