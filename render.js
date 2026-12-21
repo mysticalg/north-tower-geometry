@@ -21,6 +21,8 @@ uniform float tick,t,blendN,stepSize,crest;
 uniform vec2 res;
 uniform vec3 band;
 uniform vec4 westRim;
+uniform vec4 revealN,revealW;
+uniform vec3 revealP;
 uniform vec3 plumeTip,shadowTip;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
@@ -202,6 +204,18 @@ float curtain(vec3 p){
    float bottom=westRim.z+westRim.w+15.-.066*abs(p.y-westRim.y);
    float inset=46.*(1.-smoothstep(bottom-25.,bottom+29.,p.z));
    core+=weight*shoulder*inset;
+  }
+  if(revealW.w>.001&&p.z<band.y+44.){
+   // Keep the low-frequency interior behind the measured opening, too.
+   float y=p.y-31.75,D=1.+y*revealP.z;
+   float u=(-p.x+revealP.x*y)/D;
+   float s=clamp((u+32.)/16.,0.,5.9999);
+   vec4 h=s<3.?revealN:vec4(revealN.w,revealW.xyz);
+   int k=int(mod(s,3.));
+   float floorZ=(band.y+mix(h[k],h[k+1],fract(s))+21.)*D-revealP.y*y;
+   float side=max(y,-p.x-31.75);
+   float focus=smoothstep(-56.,-31.,u)*(1.-smoothstep(47.,77.,u))*smoothstep(-24.,-6.,side);
+   core+=revealW.w*focus*97.*(1.-smoothstep(floorZ-6.,floorZ+21.,p.z));
   }
   d=unionD(d,max(core,(2.23-t)*55.),3.7);
  }
@@ -834,7 +848,23 @@ function setup(canvas,data,invalidate=()=>{}){
   gl.uniform3fv(u.plumeTip,tip(23));
   gl.uniform3fv(u.roofCenter,mast.roof);
   gl.uniformMatrix3fv(u.localAxis,false,mast.axes);
-  gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f));
+  const opening=data.parts.opening;
+  let stripeHeight=0;
+  if(opening&&t>opening.first-24&&t<opening.last+38){
+   const {first,last,rows,P}=opening;
+   const phase=Math.min(last-first,Math.max(0,t-first)),lo=Math.floor(phase);
+   const a=rows[lo],b=rows[Math.min(rows.length-1,lo+1)];
+   const y=k=>a[k]+(phase-lo)*(b[k]-a[k]);
+   let w=Math.max(0,Math.min(1,(t-first+24)/29,(last+38-t)/43));
+   w=w*w*(3-2*w);
+   gl.uniform4f(u.revealN,y(0),y(8),y(16),y(24));
+   gl.uniform4f(u.revealW,y(32),y(40),y(46),w);
+   gl.uniform3f(u.revealP,P[1],P[5],P[9]);
+   // Only extend the façade proxy where the stationary vertical pattern
+   // remains visible above the old average height of the curtain.
+   stripeHeight=w*Math.max(0,5.+Math.max(y(21),y(24),y(27),y(29),y(31)));
+  }else gl.uniform4f(u.revealW,0,0,0,0);
+  gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f)+stripeHeight);
   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,v);
   gl.uniform1f(u.crest,crestAt(t));
   gl.uniform1f(u.blendN,frac);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);

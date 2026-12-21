@@ -5,18 +5,18 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46]];
  function read(data,t,i){
   let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
-  return [b?a[0].map((x,k)=>x+s*(b[0][k]-x)):a[0],a[1],a[2]]
+  return [b?a[0].map((x,k)=>x+s*(b[0][k]-x)):a[0],a[1],a[2],a[3]]
  }
  function center(r,i){
   if(!r)return;
   let p=r[0];if(i===1)return p.slice(0,3);
-  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0][i]),p.slice(6),[.53,0,.035,.51,.47,.34][i])
+  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0,-.22,-.18][i]),p.slice(6),[.53,0,.035,.51,.47,.34,.41,.27][i])
  }
- // C through F have a fitted moving basis. Construct their cross sections
+ // C onward have a fitted moving basis. Construct their cross sections
  // once in metres, keeping the gaps open even when seen from the side.
  const forms=[];
  function form(i){
@@ -33,6 +33,25 @@ const FieldParts=(()=>{
    const a=loop(x0,y0,1,cut),b=loop(x1,y1,taper,-cut*.37);
    for(let l=0;l<4;l++){const j=(l+1)%4;quad(a[l],a[j],b[j],b[l],k*(l%2?.82:1))}
    quad(a[3],a[2],a[1],a[0],k*.80);quad(...b,k*.86)
+  }
+  // Carry each cross section through the bends. Shared rings avoid cracks
+  // between adjacent sections when the piece is seen edge-on.
+  function sweep(points,w,h,k,cut=0){
+   const rings=points.map((p,j)=>{
+    const dir=unit(diff(points[Math.min(j+1,points.length-1)],points[Math.max(j-1,0)]));
+    const v=unit(cross([0,0,1],dir)),z=cross(dir,v);
+    const end=j===0?cut:j===points.length-1?-.67*cut:0;
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
+     plus(plus(plus(p,v,a*w*.5),z,b*h*.5),dir,a*end))
+   });
+   const a=rings[0];quad(a[3],a[2],a[1],a[0],k*.77);
+   for(let m=1;m<rings.length;m++){
+    const p=rings[m-1],q=rings[m];
+    for(let j=0;j<4;j++){
+     const l=(j+1)%4;quad(p[j],p[l],q[l],q[j],k*(j%2?.76:1))
+    }
+   }
+   quad(...rings[rings.length-1],k*.85)
   }
   if(i===2){
    // The NY1 view separates three long rails. The short return edges
@@ -94,6 +113,51 @@ const FieldParts=(()=>{
     member(x0,.52,x1,h-.13,.62,.10,z+.24,1.08,.09,.83)
    }
    member(-3.18,2.09,2.64,2.64,.68,.45,-.01,.92,.19,.89)
+  }else if(i===6){
+   // G is anchored at the compact dark corner. Two transverse bands
+   // are visible below it as the frame swings out of foreshortening.
+   const heights=[[-.06,8.67],[.7,11.14],[1.02,12.34],[-1.25,10.8],[-1.15,9.52],[-.87,8.9]];
+   heights.forEach(([top,end],j)=>{
+    const x=-3.94+j*1.055,drift=[-.57,-.21,.12,.075,.21,.58][j];
+    const q=[[x+.08,top,.08],[x,4.18,0],[x+.025,8.36,-.07],[x+drift,end,.23-.13*j]];
+    sweep(q,.39,.46,.9,.106);
+    sweep(q.map(([x,y,z])=>[x,y,z-.25]),.48,.07,1.08,.049);
+   });
+   member(-.98,-.04,1.42,.13,1.36,.69,-.05,.78,.26);
+   member(-1.08,-.62,1.06,-.57,.18,.79,-.045,1.14,.07);
+   for(const [a,y,b,z] of [[-4.34,4.18,1.61,.02],[-4.52,8.33,1.32,.11]]){
+    member(a,y,b,y+z,1.01,.43,.065,.81,.135);
+    member(a-.07,y-.41,b+.09,y+z-.4,.17,.66,-.07,.98,.065)
+   }
+   member(-4.26,3.79,-5.03,2.64,.35,.31,-.04,1.04,.17,.67);
+   member(-3.14,10.65,-.75,11.9,.52,.35,.05,.89,.14,.73)
+  }else if(i===7){
+   // H follows the measured bright edge. A bent return links the open
+   // lower ribs to the upright wake. Its hidden ends are approximate.
+   const rib=(y,reach,tip,z)=>{
+    const a=y/9.46,d=2.10*a;
+    return [[-5.14+d-reach*.82,y-reach*.53,z+1.76*a+.94],
+     [-5.14+d-reach*.61,y-reach*.32,z+1.13*a+.52],
+     [-5.14+d-reach*.32,y-reach*.11,z+.38*a+.21],
+     [-5.13+d,y,z],[.08+d,y+.09*a,z-.07],[tip+d,y+.16*a,z+.04]];
+   };
+   for(const [y,end,tip,dz] of [[-1.04,7.91,5.16,0],[.17,8.54,5.37,.09],[1.25,10.33,5.34,.12]]){
+    const p=rib(y,end,tip,dz);
+    sweep(p,.88,.54,1.12,.15);sweep(p.map(([x,y,z])=>[x,y,z-.31]),1.03,.11,1.12,.06)
+   }
+   const lengths=[11.66,12.5,13.94,13.47,14.6,15.2,15.76,13.18];
+   lengths.forEach((reach,j)=>{
+    const p=rib(2.29+j*1.023,reach,[5.75,5.3,5.15,5.1,5.53,5.29,5.37,5.71][j],.06+.083*Math.sin(2*j));
+    sweep(p,.39,.49,.73+.024*(j%3),.13);
+    sweep(p.map(([x,y,z])=>[x,y,z-.27]),.53,.08,.83,.05)
+   });
+   for(const x of [-4.99,-.12,4.17]){
+    member(x,-1.35,x+2.38,9.87,.68,.44,.23,.65,.11);
+    member(x-.26,-1.41,x+2.1,10.14,.15,.72,.18,.80,.05)
+   }
+   sweep([[-11.08,-4.64,.9],[-10.11,-2.58,.89],[-9.87,1.85,1.11],[-8.37,7.48,1.12]],.57,.39,.75,.19);
+   member(-5.62,-1.16,-6.04,-2.85,.32,.43,.06,.89,.13,.75);
+   member(6.52,8.62,8.79,8.8,.29,.33,.09,.94,.07,.76);
   }
   return forms[i]=new Float32Array(out)
  }

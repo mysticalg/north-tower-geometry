@@ -1,5 +1,5 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
-// The wakes of A and C–F follow distinct fitted paths. Hidden folds are illustrative.
+// The wakes of A and C–H follow distinct fitted paths. Hidden folds are illustrative.
 // Visible descending rim from seven views, every four ticks from 310 through
 // 518. The final samples lie at 520 and an inferred position behind roofs.
 const descendingEdge=[293.47,292.68,291.05,288.96,286.8,284.79,282.97,281.25,279.66,278.32,277.31,276.57,275.76,274.61,273.14,271.62,270.22,268.8,267.15,265.2,263.1,260.98,258.85,256.7,254.52,252.35,250.22,248.07,245.74,243.14,240.4,237.98,236.22,235.07,234.15,233.08,231.71,230.19,228.63,226.92,224.81,222.27,219.52,216.79,214.22,211.95,210.03,208.31,206.61,204.9,203.19,201.52,200.02,198.78,197.54];
@@ -233,12 +233,101 @@ function westernTrails(n){
  }
  formingLip=false;
 }
+// Two narrow trails across the north face. Fit the first 42 m from ten
+// cross sections per sample, then carry the older falling material behind
+// the head. The two streaks at the curved panel keep their separate folds.
+function nearTrails(n){
+ const bulk=shape.parts?.nearWakes;
+ if(!bulk||n<195||n>405)return;
+ for(const i of [0,1]){
+  const k=6+i,[a,b]=shape.parts.spans[k],j=clamp(n,a,b);
+  const time=smooth01((n-a+29)/32)*(1.-smooth01((n-b-4)/57));
+  if(time<.01)continue;
+  const tip=dustEdge(k,n),row=bulk[i][j-a];
+  const age=smooth01((n-b)/54),step=i?3.5:1.15;
+  const weight=smooth01((n-a+15)/16)*(1.-age);
+  const v=shape.parts.frames[j-shape.parts.lo][k][0];
+  for(let h=step;h<100;h+=1.57){
+   const u=clamp((h-6.)*.25,0,9),q=Math.min(8,Math.floor(u)),s=u-q;
+   const val=l=>row[4*q+l]*(1.-s)+row[4*q+l+4]*s;
+   const old=Math.max(0,Math.round(h/(i?1.57:1.68)));
+   const p=dustEdge(k,n-old);
+   const growth=smooth01((h-30.)/51.);
+   const fit=weight*(1.-smooth01((h-39.)/39.))*(.72+.28*val(3));
+   const angle=.136*(n-old)+.29*old+i*2.6;
+   const rim=smooth01((h-step)/11.);
+   const r0=val(2)*(.69+.23*rim)*(1.+.09*Math.sin(angle));
+   const r=time*(r0+(i?6.1:5.25)*growth)*(.68+.32*smooth01((h-step)/4.3))*
+    (1.-smooth01((h-72.)/28.))*(1.+.45*age);
+   if(r<.73)continue;
+   let x=p[0]+(i?3.75:1.68)+.027*old,y=p[1]+(i?1.59:-.37)+.043*old;
+   x+=(tip[0]+val(0)-x)*fit;
+   y+=(tip[1]+val(1)-y)*fit;
+   const z=tip[2]+h-1.48*growth;
+   x+=.08*r*Math.sin(angle*1.42);y+=.094*r*Math.cos(angle);
+   // Leave the bright edge exposed near the tip, where the ribs turn.
+   puff(x,y,z,r);
+   const f=angle+1.94,offset=.74*r;
+   puff(x+offset*Math.cos(f),y+offset*Math.sin(f),z+.6*Math.sin(f),r*(.42+.069*Math.sin(f*.58)));
+   if(i){
+    const split=clamp((h+5.)/16.,.15,1.)*(1.-.36*growth);
+    const mag=(.50+.23*rim)*split;
+    const z1=z+v[8]*mag-1.1;
+    puff(x+v[6]*mag+.65*Math.sin(f),y+v[7]*mag,z1,r*(.48+.23*rim));
+   }else{
+    puff(x+.68*r,y-.4*r,z+.44,r*(.5+.11*Math.sin(f*.69)));
+   }
+  }
+ }
+}
 function knot(row,t){
  let i=0;while(i+2<row.length&&row[i+1][0]<t)i++
  let a=row[i],b=row[i+1],l=row[Math.max(0,i-1)],r=row[Math.min(row.length-1,i+2)]
  let dt=b[0]-a[0],f=clamp((t-a[0])/dt,0,1),f2=f*f,f3=f2*f,ret=[]
  for(let k=1;k<a.length;k++)ret.push(a[k]*(2*f3-3*f2+1)+b[k]*(3*f2-2*f3)+(b[k]-l[k])*dt/(b[0]-l[0])*(f3-2*f2+f)+(r[k]-a[k])*dt/(r[0]-a[0])*(f3-f2))
  return ret
+}
+// The north façade remains visible between the faster falling curtains.
+// Use its stationary ribs as an occlusion bound, in world space. Apply
+// this to the broad shoulders before adding the measured narrow wakes.
+let clearance=null;
+function prepareOpening(n){
+ const a=shape.parts?.opening;
+ clearance=null;
+ if(!a||n<a.first-24||n>a.last+38)return;
+ const row=a.rows[clamp(n,a.first,a.last)-a.first];
+ clearance={row,p:a.P,z:shape.bands[n][1],
+  fade:smooth01((n-a.first+24)/29)*(1.-smooth01((n-a.last+5)/43))};
+}
+// Rejoin the lifted, much coarser shoulder volumes along the irregular
+// lip. The unseen depth between the façade and the two trails is estimated.
+function lowerRim(n){
+ const fit=clearance;
+ clearance=null;
+ if(!fit)return;
+ const {row,p,z,fade}=fit;
+ for(let m=0;m<row.length;m++){
+  const u=2*m-32,phase=.32*u+.092*n;
+  const gain=fade*smooth01((u+32)/9)*(1.-smooth01((u-43)/14));
+  if(gain<.065)continue;
+  const lng=Math.sin(phase*.37);
+  const low=z+row[m]-.9+1.56*Math.sin(phase)+1.2*Math.cos(.671*phase);
+  const away=clamp((u-25)/22,0,1);
+  for(let j=0;j<3;j++){
+   const age=j*.56;
+   const depth=11.5+6.*lng-17.*away+j*(5.+4.*Math.sin(.43*phase));
+   const D=1.+p[9]*depth;
+   const x=p[1]*depth-u*D+age*1.45*Math.sin(phase+age);
+   const y=31.75+depth;
+   const r=(5.28+2.82*j+.87*lng+.61*Math.cos(phase*1.14))*gain;
+   const h=(low+r+6.4*j)*D-p[5]*depth;
+   puff(x,y,h,r);
+   if(!j){
+    const spin=.61*phase;
+    puff(x+r*.5*Math.cos(spin),y+.53*r,h+r*.63*Math.sin(spin),r*.66)
+   }
+  }
+ }
 }
 function puff(x,y,z,r){
  if(lipWeight>0&&westReach(x,y)+r>11.&&z<lipPoint[2]+lipPoint[3]+44.&&emittingFall){
@@ -283,6 +372,26 @@ function puff(x,y,z,r){
   z-=a*(5.+.21*press);
   r*=1.-.22*a;
  }
+ if(clearance&&z-r<clearance.z+40&&(y+r>20||x-r< -21&&y+r> -36)){
+  const {row,p,z:h,fade}=clearance;
+  const D=p[9]*y+p[11],u=(p[0]*x+p[1]*y+p[3])/D;
+  if(u+r>-55&&u-r<78){
+   const q=clamp((u+32)*.5,0,46),k=Math.min(45,Math.floor(q));
+   const boundary=h+row[k]+(row[k+1]-row[k])*(q-k);
+   const cover=Math.max(smooth01((y+r-20)/16),smooth01((-x+r-21)/15)*smooth01((y+r+36)/31));
+   const strength=fade*cover*smooth01((u+55)/29)*(1.-smooth01((u-49)/29));
+   const phase=.131*x+.093*y+.118*frameIndex+.078*z;
+   const level=boundary*D-p[5]*y-p[7]+r*1.08+2.7*Math.cos(phase)+1.6*Math.sin(.213*x+.14*z);
+   const diff=level-z;
+   const press=.5*(diff+Math.sqrt(diff*diff+78.))*strength;
+   const near=smooth01((diff+6.)/30)*strength;
+   z+=press;
+   r*=1.-.26*near;
+   // Fold the displaced material back into the descending curtain.
+   y-=.13*press+.13*r*near*Math.sin(phase);
+   x+=.09*press*Math.sin(.67*phase)
+  }
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -314,6 +423,7 @@ function updateCloud(frame){
  const n=Math.min(frame,420);
  frameIndex=frame;
  prepareLip(frame);
+ prepareOpening(frame);
  edgeStrength=shape.parts?smooth01((frame-139)/58)*(1.-smooth01((frame-321)/62)):0;
  if(shape.parts&&frame>=140&&frame<=475){
   edgeC=dustEdge(2,frame);edgeD=dustEdge(3,frame)
@@ -462,9 +572,11 @@ function updateCloud(frame){
   }
  }
  lowShoulders(frame);
+ lowerRim(frame);
  if(frame>=60)upperLobes(frame)
  edgeStrength=0;
  railTrails(frame);
+ nearTrails(frame);
  return volume
 }
 // Interpolate the fitted motion of the small upper features. Never bind
