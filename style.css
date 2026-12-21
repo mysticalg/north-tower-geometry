@@ -137,3 +137,11 @@ a{color:var(--teal)}
 @media(max-width:800px){#qualityBadge{margin-left:0}}
 @media(max-width:675px){#qualityBadge{position:absolute;right:14px;top:-25px;gap:6px;flex-direction:row-reverse}#quality{font-size:10px;padding:4px}#pixels{display:block;font-size:10px}#fps{top:6px}.transport{gap:2px}}
 @media(max-height:530px){#qualityBadge{display:flex;position:static;margin-left:0}#pixels{display:none}#quality{padding:4px;font-size:10px}#time span{display:none}}
+
+#line{gap:12px;margin-bottom:4px}
+#begin{padding:6px 11px;gap:6px;color:var(--teal);background:#162b33e6;border:1px solid #81d7cf4f;flex:none;font-size:12px}
+#begin:hover{background:#21424d}
+#begin svg{width:15px;height:15px}
+#display{margin-right:auto}
+@media(max-width:675px){#line{gap:8px;margin-bottom:0}#begin{font-size:11px;padding:5px 7px;gap:4px}#line #display{margin-right:46px;line-height:1.2}#fps{top:31px}}
+@media(max-height:530px){#begin{padding:2px 6px;font-size:11px}#line{margin-bottom:0}}

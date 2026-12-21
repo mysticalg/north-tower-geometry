@@ -17,11 +17,11 @@ vec4 project(vec3 q){
 const surfaceFS=`#version 300 es
 `+common+`
 precision highp sampler3D;
-uniform float tick,t,blendN,stepSize;
+uniform float tick,t,blendN,stepSize,crest;
 uniform vec2 res;
 uniform vec3 band;
-uniform int flags;
-uniform sampler2D profile;
+uniform int flags,probeCount;
+uniform sampler2D profile,sections;
 uniform sampler3D noiseMap;
 uniform sampler2D sliceA,sliceB;
 uniform vec4 grid;
@@ -59,12 +59,34 @@ vec3 upper(vec3 p){
 }
 float tower(vec3 p){
  float z=t<2.?363.8-2.67*t*t:min(363.8-2.67*min(25.,t*t),band.y);
+ z-=max(0.,t-14.)*44.;
  float spine=max(block(p.xy),max(-p.z,p.z-z));
  if(t>5.1)return spine;
  vec3 q=upper(p);
  float roof=max(block(q.xy),abs(q.z-26.6)-26.6);
  float antenna=max(length(q.xy)-mix(1.55,.61,smoothstep(71.,158.,q.z)),abs(q.z-108.)-55.);
  return min(spine,max(min(roof,antenna),(t-5.)*138.));
+}
+// Fitted drift of the suspended column. Each height row contains the centre,
+// mean support radius and two coefficients of directional variation.
+float suspended(vec3 p){
+ float h=clamp((p.z-134.)*.25,0.,82.);
+ vec2 uv=(vec2(h,clamp(t*15.-155.,0.,366.))+.5)/vec2(166.,367.);
+ vec4 sec=textureLod(sections,uv,0.)*255.;
+ vec2 corr=(textureLod(sections,uv+vec2(.5,0.),0.).rg*255.-128.)*.25;
+ vec2 center=(sec.xy-vec2(20.,154.))/vec2(1.5,1.25);
+ vec2 q=p.xy-center;
+ vec2 dir=q/max(length(q),.05);
+ float dr=dot(vec2(dir.x*dir.x-dir.y*dir.y,2.*dir.x*dir.y),corr);
+ float tangent=dot(vec2(-dir.x*dir.y*2.,dir.x*dir.x-dir.y*dir.y),corr)*2.;
+ float side=length(q)-sec.z*.5-dr+.46*tangent*tangent/max(22.,sec.z*.5);
+ float bottom=105.+26.*smoothstep(15.,20.,t);
+ float dist=max(side,max(bottom-p.z,p.z-490.)*.8);
+ if(dist<30.){
+  vec3 travel=vec3(p.xy-vec2(1.82,-.94)*t,p.z+1.15*t);
+  dist-=detail(travel*.54)*16.+detail(travel*1.64)*3.2;
+ }
+ return dist*.62;
 }
 float plume(vec3 p){
  vec2 drift=vec2(.71,-.94);
@@ -78,13 +100,22 @@ float plume(vec3 p){
  float zmin=mix(376.,band.y+32.,smoothstep(2.,7.,t));
  vec2 mid=p.xy-drift*(9.+clamp(p.z-300.,0.,140.)*.23);
  float tail=max(length(mid)-mix(32.,54.,spread),max(p.z-423.,zmin-p.z));
+ if(t>7.8){
+  float f=smoothstep(7.8,11.9,t);
+  float later=suspended(p);
+  float stem=mix(tail,later,f);
+  main=max(main,((353.+f*78.)-p.z)*.71);
+  float cap=unionD(main,back,43.);
+  if(cap<36.)cap-=detail((p-vec3(drift*4.,2.)*t)*.48)*33.;
+  if(f<1.&&stem<36.)stem-=detail((p-vec3(drift*4.,2.)*t)*.48)*33.*(1.-f);
+  return unionD(cap,stem,11.+19.*f);
+ }
  float d=unionD(unionD(main,back,43.),tail,11.);
  if(d<36.)d-=detail((p-vec3(drift*4.,2.)*t)*.48)*33.;
  return d;
 }
-float dust(vec3 p){
- if(t<1.25)return 700.;
- float outside=max(length(p.xy)-max(68.,t*11.+46.),max(p.z-400.,band.z-61.-p.z));
+float curtain(vec3 p){
+ float outside=max(length(p.xy)-max(68.,min(t,14.)*11.+46.),max(p.z-400.,band.z-61.-p.z));
  if(outside>14.)return outside;
  vec3 uvw=clamp((p/2.65+vec3(78.,78.,3.))/vec3(156.,156.,164.),vec3(.0035),vec3(.9965));
  float s=field(uvw);
@@ -106,6 +137,42 @@ float dust(vec3 p){
   vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.+fall*(321.-band.y)*.47);
   d-=detail(pos*1.24)*clamp(t*.85+1.,2.,7.3)+noise1(pos*1.67)*.58;
  }
+ return d;
+}
+// The advancing ground-level mass is largely hidden by nearer roofs. Its
+// spread and folds below the last measured crest are illustrative.
+float groundCloud(vec3 p){
+ float age=max(t-11.,0.);
+ float radius=67.+age*(14.2-.16*age);
+ float top=9.+106.*smoothstep(11.,21.,t)+62.*smoothstep(20.,33.,t);
+ vec2 v=p.xy-vec2(1.,-1.85)*age;
+ vec2 q=v*vec2(.91,1.09);
+ float r=length(q);
+ float f=r/max(60.,radius);
+ vec2 foot=p.xy+vec2(17.,0.);
+ float z0=top+smoothstep(13.,17.7,t)*(217.+8.*smoothstep(24.,34.,t)-top)*exp(-.000071*dot(foot,foot));
+ float d=max(r-radius,p.z-z0+95.*f*f);
+ if(d<60.){
+  vec3 s=vec3(v*(150./max(80.,radius)),p.z-z0-age*.8);
+  float nearAxis=smoothstep(16.,126.,length(foot));
+  d+=(detail(s*.19)*36.+detail(s*.56)*18.)*(.23+nearAxis*.77)+detail(vec3(v,p.z+age)*1.37)*5.;
+ }
+ return d*.69;
+}
+float dust(vec3 p){
+ if(t<1.25)return 700.;
+ float age=max(0.,t-14.);
+ float dx=1.+age*.041;
+ float high=max(crest+68.,255.);
+ if(t>9.7&&p.z>high)return (p.z-high)*.78+15.;
+ vec3 q=vec3(p.xy/dx,p.z+(246.9-crest)*step(14.,t));
+ float d=curtain(q);
+ if(t<=9.7)return max(d,1.8-p.z);
+ float cap=crest-p.z;
+ float trim=-cap+max(0.,length(q.xy)-72.)*.22;
+ if(abs(trim)<35.)trim+=detail(q*.54)*20.;
+ d=max(d,trim-110.*(1.-smoothstep(9.7,13.1,t)));
+ if(t>11.)d=unionD(d,groundCloud(p),9.+smoothstep(14.,19.,t)*11.);
  return max(d,1.8-p.z);
 }
 vec3 scene(vec3 p){
@@ -116,10 +183,6 @@ vec3 scene(vec3 p){
  return d;
 }
 float nearest(vec3 p){vec3 s=scene(p);return min(s.x,min(s.y,s.z));}
-vec3 normal(vec3 p,float h){
- const vec2 e=vec2(1.,-1.);
- return normalize(e.xyy*nearest(p+h*e.xyy)+e.yyx*nearest(p+h*e.yyx)+e.yxy*nearest(p+h*e.yxy)+e.xxx*nearest(p+h*e.xxx)+.00001);
-}
 void main(){
  vec2 screen=gl_FragCoord.xy/res*2.-1.;
  vec2 xy=(screen-offset)/scale;
@@ -139,16 +202,24 @@ void main(){
   if(d<.29){
    bool clad=ds.x==d,gray=ds.z==d;
    float h=clad?.17:clamp(.49+stepSize*.67,.53,1.52);
-   vec3 n=normal(p,h);
-   float light=max(0.,dot(n,sun)),rim=1.-max(0.,dot(n,front));
-   float ao=1.;
-   vec3 search=normalize(n*.58+sun*.75);
-   for(int j=1;j<=4;j++){
-    float u=float(j*j)*1.22;
-    float oc=nearest(p+search*u);
-    ao-=.145*clamp(1.-oc/min(u,8.1),0.,1.);
+   // Share one field evaluation between normal, ambient and shadow probes.
+   // A bounded dynamic loop keeps compile times down on translating drivers.
+   vec3 n=vec3(0.),search=vec3(0.);
+   float ao=1.,shadow=.33;
+   const vec2 e=vec2(1.,-1.);
+   for(int j=0;j<probeCount;j++){
+    vec3 dir=j==0?e.xyy:j==1?e.yyx:j==2?e.yxy:e.xxx;
+    float u=float((j-3)*(j-3))*1.22;
+    vec3 stepVec=j<4?dir*h:j<8?search*u:sun*(j==8?20.:45.);
+    float oc=nearest(p+stepVec);
+    if(j<4){
+     n+=dir*oc;
+     if(j==3){n=normalize(n+.00001);search=normalize(n*.58+sun*.75);}
+    }else if(j<8)ao-=.145*clamp(1.-oc/min(u,8.1),0.,1.);
+    else shadow+=(j==8?.035:.023)*oc;
    }
-   float shadow=clamp(.33+.035*nearest(p+sun*20.)+.023*nearest(p+sun*45.),.22,1.);
+   shadow=clamp(shadow,.22,1.);
+   float light=max(0.,dot(n,sun)),rim=1.-max(0.,dot(n,front));
    vec3 shade=mix(vec3(.245,.287,.337),vec3(1.018,.963,.846),light*(.48+.52*shadow));
    shade+=vec3(.075+.06*n.z+.112*rim*rim);
    vec3 tint=gray?vec3(.47,.63,.77):mix(vec3(.95,.73,.52),vec3(1.,.9,.76),.5+.5*n.z);
@@ -205,7 +276,7 @@ const cloudFS=`#version 300 es
 precision highp float;
 in float a;
 out vec4 color;
-void main(){float d=length(gl_PointCoord-vec2(.5));if(d>.5)discard;color=vec4(mix(vec3(.26,.38,.46),vec3(.75,.83,.86),a),.39*a*(1.-smoothstep(.06,.5,d)));}`;
+void main(){float d=length(gl_PointCoord-vec2(.5));if(d>.5)discard;color=vec4(mix(vec3(.26,.38,.46),vec3(.75,.83,.86),a),.115*a*(1.-smoothstep(.06,.5,d)));}`;
 
 const {plus,unit,diff,cross,center,read,build}=FieldParts;
 const paints=[[.98,.72,.46],[.4,.88,.95],[.69,.91,.68],[.82,.72,1.]];
@@ -347,6 +418,8 @@ function setup(canvas,data,invalidate=()=>{}){
  let state=27461;
  const noise=new Uint8Array(64**3);for(let k=0;k<noise.length;k++){state=(Math.imul(state,1664525)+1013904223)>>>0;noise[k]=state>>>24}
  texture(0,'profile',226,421,0,data.profiles);texture(1,'noiseMap',64,64,64,noise);
+ texture(4,'sections',166,367,0,data.hanging);
+ gl.uniform1i(base.loc.probeCount,10);
  gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
  function samples(n,m,s){
   // Bind nearby frames in chronological order. The pixel shader only samples
@@ -369,7 +442,12 @@ function setup(canvas,data,invalidate=()=>{}){
   const u=use(base);samples(n,m,s);
   const bands=data.scene.bands;
   gl.uniform3fv(u.band,bands[n].map((x,k)=>x+(bands[m][k]-x)*s));
-  gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,v/30);gl.uniform1f(u.tick,v);
+  gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,v);
+  // Median edge estimates from seven views up to frame 520, then an
+  // inferred continuation into the foreground obstruction.
+  const edge=[293.5,290,284.8,280.4,277.3,275.2,271.6,268,263.1,257.8,252.3,246.9,240.4,235.6,233.1,229.4,224.8,218.1,212,207.5,203.2,199.4];
+  const u0=Math.max(0,(t-310)*.1),k0=Math.min(Math.floor(u0),edge.length-2),frac=u0-k0;
+  gl.uniform1f(u.crest,t<=520?edge[k0]+(edge[k0+1]-edge[k0])*frac:199.4-Math.min(95,(t-520)*.416));
   gl.uniform1f(u.blendN,s);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
   gl.drawArrays(gl.TRIANGLES,0,3);
   let mesh=rows.flatMap((row,k)=>build(row,k));

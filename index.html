@@ -49,17 +49,17 @@
  </div>
  <div id="toast" role="status" hidden></div>
  <footer>
-  <div id="line"><span id="display">Estimated geometry</span><span class="help">Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Shift + drag to pan</span></div>
-  <div id="timeline"><input id="scrub" type="range" min="0" max="420" step="0.001" value="237" aria-label="Time after estimated onset"><div id="ticks"></div></div>
+  <div id="line"><button id="begin" title="Play the complete sequence from the beginning"><svg><use href="#i-play"/></svg>Play from start</button><span id="display">Estimated geometry</span><span class="help">Drag to orbit &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Shift + drag to pan</span></div>
+  <div id="timeline"><input id="scrub" type="range" min="0" max="1042" step="0.001" value="240" aria-label="Time after estimated onset"><div id="ticks"></div></div>
   <div class="transport">
     <div class="playback">
      <button id="back" aria-label="Previous frame" title="Previous sample (←)"><svg class="flip"><use href="#i-next"/></svg></button>
      <button id="play" aria-label="Play" title="Play or pause (Space)"><svg><use href="#i-play"/></svg></button>
      <button id="forward" aria-label="Next frame" title="Next sample (→)"><svg><use href="#i-next"/></svg></button>
     </div>
-    <div id="time"><strong id="seconds">07.90</strong> <span>/ <span id="endtime">14.00</span> s</span></div>
+    <div id="time"><strong id="seconds">07.90</strong> <span>/ <span id="endtime">34.73</span> s</span></div>
     <div id="speeds" role="group" aria-label="Playback speed"><button data-rate=".25" aria-pressed="true">0.25×</button><button data-rate=".5">0.5×</button><button data-rate="1">1×</button></div>
-    <button id="repeat" aria-label="Loop playback" title="Loop this interval" aria-pressed="true"><svg><use href="#i-repeat"/></svg></button>
+    <button id="repeat" aria-label="Loop playback" title="Loop this interval" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button>
     <span id="fps" class="mono"></span>
     <label id="qualityBadge" title="Auto sharpens still frames and adapts during playback. Native holds the display resolution. 2× supersamples for inspection.">
      <select id="quality" aria-label="Render resolution"><option value="auto">Auto</option><option value="native">Native</option><option value="fine">2× detail</option></select>
@@ -76,10 +76,11 @@
   <p>This is a visual study of motion at the North Tower on September 11, 2001. Times are relative to an estimated onset. The model shows interpretations of the images. It cannot establish the cause of the collapse or identify the material of a falling object.</p>
   <h3>How to read the model</h3>
   <p><b>Cloud and tower.</b> The shaded dust surface combines outlines and changes in the recordings with interpolated lobes and simulated fine texture. The tower provides scale and a reference for direction. Hiding the smoke can reveal surfaces that were obscured in every view. Their shapes and motion carry substantial uncertainty.</p>
+  <p><b>Full sequence.</b> Play from start follows the collapse into the exposed remnants on a single timeline. The upper plume uses changing silhouettes from eight viewpoints. The height of the descending cloud edge is estimated from seven recordings through about 17 seconds. Ground-level motion behind roofs and dust is illustrative. A sharp tip can be tracked to 32.60 seconds. The soft region that remains uses fading silhouettes from five camera views. A lost track does not establish when a section fell.</p>
   <p><b>Tracked features.</b> The dots and short paths are estimates from points of contrast seen in several views. A visible patch can change shape or disappear. A track can be a shadow, edge or part of a cloud. Several tracks may describe the same feature.</p>
   <p id="coverage"></p>
   <p><b>Debris.</b> Colors separate a broad, open frame and a smaller turning fragment. The lower edge, principal direction and motion are fitted to visible features. Some openings can be seen in the closer view by Bob and Bri. Cross sections, thickness and hidden faces are less certain. Hatching marks fragments behind an estimated surface. In the debris view you can isolate the two objects.</p>
-  <p><b>Remnants.</b> These ridges project above the dust after the main descent. Widths show the visible ridges. They do not establish the number or identity of individual columns. Fainter points show the region supported by silhouettes. A gap means the estimate was unavailable.</p>
+  <p><b>Remnants.</b> These ridges project above the dust after the main descent. Widths show the visible ridges. They do not establish the number or identity of individual columns. Fainter points show the region supported by silhouettes and can include dust. A gap means the estimate was unavailable.</p>
   <p><b>Playback.</b> The common timeline uses 30 samples per second. At 0.25× the viewer targets 60 display frames per second by interpolating geometry. Pause or use the arrow keys to return to a whole sample. The original cameras have different frame rates and some repeat frames.</p>
   <p><b>Resolution.</b> Auto supersamples still frames and adapts during playback. Native keeps the screen's pixel density. 2× detail draws a larger image for inspection and may lower the frame rate. The readout shows the actual drawing buffer. The device and browser limit its size. A sharper render cannot recover hidden details.</p>
   <h3>Reference geometry</h3>

@@ -6,7 +6,8 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 ## Exploring the scene
 
-- **Overview** shows the estimated cloud, tower and debris in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
+- **Play from start** follows the full 34.73 seconds in **Overview** from the first motion through the cloud descent and the exposed remnants. It uses the selected speed. Press Home or End to jump to either end of the current study.
+- **Overview** shows the estimated cloud, tower, debris and remnants in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
 - **Debris** follows a broad open frame and a smaller turning object. **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
 - **Remnants** follows exposed edges after the main descent. Widths are illustrative and missing observations can leave gaps.
 - Drag to orbit, scroll to zoom, and hold Shift while dragging to pan. On a touchscreen, pinch to zoom and use two fingers to pan.
@@ -22,6 +23,8 @@ The coordinate system uses the tower faces as axes. Positive X is tower east, po
 
 Multiple releases can show one camera. A track can follow contrast on a moving cloud, a shadow or a solid object. A single physical feature can generate multiple tracks. Projection error measures agreement between sampled images, with no guarantee of equivalent 3D accuracy.
 
+The suspended plume uses edge measurements in eight recordings (36, 51, 55, 129, 146, 151, 156 and 179). Each fit uses the available angles at a given time and height. Regularization fills gaps. The crest of the descending cloud is estimated from seven views through about 17 seconds. The near-ground spread behind obstructions is illustrative. The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. This broader region may include dust and cannot be identified as a solid object.
+
 The public edition contains viewer code, numerical geometry, source labels and reference links. Source recordings, stills, audio and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
 
 ## Files
@@ -33,6 +36,7 @@ The public edition contains viewer code, numerical geometry, source labels and r
 | data/scene.json | Estimated cloud height bands, early puff track, file labels and coverage |
 | data/motion.deflate | Short feature tracks, zlib-compressed little-endian unsigned 16-bit rows of eight fields. Each row stores segment, tick, XYZ scaled by 60 and offset by 28500, file count, residual × 100 and ray angle × 10. |
 | data/profiles.bin and data/ridges.bin | Quantized cross sections and displacement samples |
+| data/hanging.bin | Suspended plume sections at 367 times from sample 310 to 1042 in steps of two. Each time row holds two sets of 83 RGBA8 samples, from 134 to 462 m in steps of 4 m. The first stores center, mean radius and fit weight. The second stores second-harmonic support coefficients. |
 | data/remnants.json and data/profiles.deflate | Estimated vertical sections and sparse silhouette support |
 | field.js and render.js | Estimated cloud surface, WebGL 2 renderer, depth test and geometry interpolation |
 | objects.js and app.js | Debris meshes, study controls and playback |
