@@ -93,8 +93,7 @@ const Comparison=(()=>{
   enabled=!!id;sbs=layout;chosen=+id||0;mode=-1;
   press($('compare'),enabled);press($('side'),sbs);press($('swap'),swapped);
   $('sourceBox').hidden=stage.hidden=divider.hidden=!enabled;
-  $('north').disabled=enabled;$('north').title=enabled?'Camera follows the recording':'Tower north';
-  document.querySelector('.help').textContent=enabled?'Drag to pan  ·  Scroll to zoom  ·  C for free orbit':'Drag to orbit  ·  Scroll to zoom  ·  Shift + drag to pan';
+  cameraUI();
   if(!enabled){release();if(running)start()}
   else{populate();$('panel').scrollTop=0}
   invalidate()

@@ -13,7 +13,8 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 - **Remnants** follows exposed edges after the main descent. Widths are illustrative and missing observations can leave gaps.
 - [Hanging puffs](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=7&t=252&features=1) follows the bright tuft. **Tracked features** reveals the nearest supported positions of the bright rim and the shorter dark finger.
 - [Chimney](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=8&t=420) stays on the upright column past the original 14-second boundary. [Downwind plume](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=9&t=900) holds the wider arc. Play, scrub or step through the full 34.73 seconds from any of these cameras.
-- **Compare** (C) lines the model up with a selected recording. Move the divider or choose **Side by side**. Drag to pan both views, use the wheel to zoom and press C again to return to orbit. On small screens the source menu is in **Controls**.
+- **Free orbit** (O) under the compass keeps the current center, zoom and angle through playback, scrubbing and Play from start in the overview. Drag to rotate, Shift-drag or right-drag to move the pivot, and pinch or scroll to zoom. The model can rotate independently while Compare remains visible. **Follow** realigns with the recording or resumes subject tracking. A new study moment sets a new center. Copy link includes the free camera position.
+- **Compare** (C) lines the model up with a selected recording. Move the divider or choose **Side by side**. Drag to pan both views, use the wheel to zoom and press C again to hide the recording. On small screens the source menu is in **Controls**.
 - Drag to orbit, scroll to zoom, and hold Shift while dragging to pan. On a touchscreen, pinch to zoom and use two fingers to pan.
 - Space plays or pauses. Left and right step by one sample. Add Shift for a one-second step. D opens the debris view. R resets the camera. The link button preserves the time, camera and visible layers.
 
@@ -49,7 +50,7 @@ The public edition contains viewer code, numerical geometry, source labels and r
 
 The [comparison view](https://mysticalg.github.io/north-tower-geometry/#view=0&source=146&layout=side) streams one muted recording directly from the [Internet Archive collection](https://archive.org/details/WTC_1_200_Collapse). It contacts the archive when you choose Compare or follow a comparison link. The files remain on the archive's servers. Availability, streaming speed and reuse rights depend on the source.
 
-The two sides share a perspective projection, a time mapping and a pan/zoom center. The recording is shown at the estimated pose for the current sample. Black margins mark the limits of its image. A short close-up can only be compared over its fitted range. The viewer switches to a longer recording outside that range. Camera motion, cuts, changing exposure, occlusion and source-frame duplication can all affect the alignment. Source frames are numbered from zero.
+In Follow mode the two sides share a perspective projection, a time mapping and a pan/zoom center. The recording is shown at the estimated pose for the current sample. Black margins mark the limits of its image. A short close-up can only be compared over its fitted range. The viewer switches to a longer recording outside that range. Camera motion, cuts, changing exposure, occlusion and source-frame duplication can all affect the alignment. Source frames are numbered from zero.
 
 ## Files
 

@@ -169,6 +169,12 @@ a{color:var(--teal)}
 .pairButtons button[aria-pressed=true]{background:#214247}
 #retry{width:100%;margin-top:6px;color:var(--teal)}
 #tools #north:disabled{opacity:1;cursor:default}
+#cameraMode{display:flex;flex-direction:column;gap:2px;padding:3px;border:1px solid var(--edge);border-radius:10px;background:#0b151df0}
+#cameraMode button{font-size:12px;line-height:1.2;font-weight:550;letter-spacing:.01em;padding:8px 9px;white-space:nowrap;color:#c6d5df}
+#cameraMode button[aria-pressed=true]{background:#21484b;color:#a7f4e3}
+#cameraMode button:not([aria-pressed=true]):hover{background:#2b3b47;color:white}
+@media(max-width:800px),(max-height:645px){#cameraMode button{font-size:11px;padding:7px 5px}#cameraMode{padding:2px}}
+@media(max-height:450px){#tools{top:53px;right:8px;gap:3px}#tools #north,#bearing{display:none}}
 @media(max-width:1240px){#method span{display:none}}
 @media(max-width:860px){.actions button{font-size:12px;padding:6px}.actions{gap:0}nav button{padding:7px 9px}}
 @media(max-width:750px){.actions button{padding:5px}#compare{gap:3px}}
