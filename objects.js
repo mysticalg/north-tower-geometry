@@ -5,7 +5,7 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46],[.55,.80,1.]];
  function read(data,t,i){
   let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
@@ -14,7 +14,7 @@ const FieldParts=(()=>{
  function center(r,i){
   if(!r)return;
   let p=r[0];if(i===1)return p.slice(0,3);
-  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0,-.22,-.18][i]),p.slice(6),[.53,0,.035,.51,.47,.34,.41,.27][i])
+  return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0,-.22,-.18,-.022][i]),p.slice(6,9),[.53,0,.035,.51,.47,.34,.41,.27,-.24][i])
  }
  // C onward have a fitted moving basis. Construct their cross sections
  // once in metres, keeping the gaps open even when seen from the side.
@@ -158,17 +158,94 @@ const FieldParts=(()=>{
    sweep([[-11.08,-4.64,.9],[-10.11,-2.58,.89],[-9.87,1.85,1.11],[-8.37,7.48,1.12]],.57,.39,.75,.19);
    member(-5.62,-1.16,-6.04,-2.85,.32,.43,.06,.89,.13,.75);
    member(6.52,8.62,8.79,8.8,.29,.33,.09,.94,.07,.76);
+  }else if(i===8){
+   // I. Rest surface through the slot, projecting corners and broken
+   // return. Coordinates in metres at sample 267. The photo resolves
+   // bands of rails but not every rib or their hidden ends.
+   const heights=[
+    [.01,-.15,-.35,-.60,-.82,-.89,-.57,.51,2.18,3.49],
+    [.18,.03,-.21,-.53,-.90,-1.2,-1.19,-.35,1.17,2.46],
+    [.45,.35,.16,-.18,-.62,-.98,-1.15,-.71,.34,1.37],
+    [.78,.77,.69,.41,-.10,-.33,-.34,-.17,.10,.66],
+    [.94,.98,.98,.77,.13,0,.11,.24,.17,.52],
+    [1.09,1.18,1.24,1.12,.35,.19,.42,.52,.34,.52],
+    [1.33,1.45,1.51,1.35,.71,.37,.60,.67,.59,.66]
+   ];
+   const onSheet=(u,v,off)=>{
+    const a=Math.max(0,Math.min(9,(u+20)/4)),b=Math.max(0,Math.min(6,v< -2?3.5+v*.25:v<2?4+v*.5:5+(v-2)*.25));
+    const i=Math.min(8,Math.floor(a)),j=Math.min(5,Math.floor(b));
+    const row=k=>heights[k][i]*(1-a+i)+heights[k][i+1]*(a-i);
+    return [u,v,off+row(j)*(1-b+j)+row(j+1)*(b-j)]
+   };
+   // Long cut ends and a short return at the near corner. Two rails
+   // terminate before the bright, open slot at the centre.
+   const runs=[
+    [-13.30,-2.53,14.15],[-12.22,-7.39,14.47],[-11.19,-8.9,13.98],
+    [-10.16,-14.18,16.27],[-9.13,-15.26,15.42],[-8.08,-16.69,15.91],
+    [-7.05,-10.51,13.08],[-6.02,-11.61,16.52],[-4.97,-14.61,16.02],
+    [-3.94,-16.28,16.67],[-2.92,-15.53,15.73],[-1.87,-19.25,16.1],
+    [-.82,-18.71,-3.18],[-.82,4.14,16.48],[.21,-18.33,-3.54],[.21,4.35,12.32],
+    [1.33,-14.91,8.15],[2.33,-14.58,4.46],[3.42,-4.38,2.07],[4.54,-2.51,.05]
+   ];
+   runs.forEach(([y,start,end],j)=>{
+    const q=[],count=Math.ceil((end-start)/2.2);
+    for(let k=0;k<=count;k++){
+     const a=k/count,x=start+(end-start)*a;
+     const d=.037*Math.sin(x*.41+y)+(.18*Math.sin(j*4.9)+.11)*Math.pow(a,8);
+     q.push(onSheet(x,y+d,.045*Math.cos(j*2.57)+(.17*Math.sin(j*4.51))*Math.pow(a,8)))
+    }
+    sweep(q,j===17?.49:.36,.43,.91+.08*Math.sin(j*2.39),.135);
+    sweep(q.map(([x,y,z])=>[x,y,z-.24]),.44,.09,1.02,.055)
+   });
+   for(const [x,a,b,slant] of [[-18,-2.09,.49,.24],[-14.71,-10.45,2.76,.37],[-10.98,-11,2.79,.13],
+    [-7.1,-12.26,2.74,-.27],[-3.42,-13.56,3.88,-.66],[.43,-13.56,-1.52,-.32],[.35,1.24,4.75,-.24],
+    [4.16,-13.59,2.53,.28],[8.01,-13.68,1.4,.09],[12.02,-13.51,.41,.14],[16,-10.3,-.59,-.19]]){
+    const q=[],count=Math.ceil((b-a)/2.);
+    for(let k=0;k<=count;k++)q.push(onSheet(x+slant*k/count,a+(b-a)*k/count,.085));
+    sweep(q,.89,.41,.73,.14);
+    sweep(q.map(([x,y,z])=>[x-.34,y,z-.09]),.17,.55,.9,.06)
+   }
+   sweep([[-2.27,4.47,.42],[-1.54,4.96,.3],[.16,4.63,.54]],.63,.41,.74,.16);
+   sweep([[12.17,-13.28,2.2],[14.1,-13.05,2.92],[14.34,-10.28,2.34],[15.91,-10.1,2.49]],.56,.54,.79,.15);
   }
   return forms[i]=new Float32Array(out)
  }
  function movingFrame(q,i,rgb,out){
   const mesh=form(i),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
+  if(i===8)return flexGrid(mesh,q,x,y,z,rgb);
   for(let j=0;j<mesh.length;j+=7){
    for(let k=0;k<3;k++)out.push(q[k]+mesh[j]*x[k]+mesh[j+1]*y[k]+mesh[j+2]*z[k]);
    for(let k=0;k<3;k++)out.push(mesh[j+3]*x[k]+mesh[j+4]*y[k]+mesh[j+5]*z[k]);
    for(let k=0;k<3;k++)out.push(rgb[k]*mesh[j+6]);
   }
   return out;
+ }
+ // Three changes in curvature in inverse kilometres are interpolated
+ // alongside the measured pose. Bend on circular arcs so the midlines
+ // keep their lengths. Turn the surface normals with each section.
+ function flexGrid(mesh,q,x,y,z,rgb){
+  const out=new Float32Array(mesh.length/7*9);
+  for(let j=0,l=0;j<mesh.length;j+=7,l+=9){
+   let u=mesh[j],v=mesh[j+1],w=mesh[j+2],a=mesh[j+3],b=mesh[j+4],c=mesh[j+5];
+   const du=Math.max(u-2,0)+Math.min(u+3,0),dv=Math.min(v+2.8,0);
+   const ku=(du>0?q[9]:q[10])*.001,kv=q[11]*.001;
+   if(du&&Math.abs(ku)>1e-8){
+    const C=Math.cos(du*ku),S=Math.sin(du*ku);
+    u+=S/ku-du-w*S;w=w*C+(1-C)/ku;
+    const tmp=a*C-c*S;c=c*C+a*S;a=tmp
+   }
+   if(dv&&Math.abs(kv)>1e-8){
+    const C=Math.cos(dv*kv),S=Math.sin(dv*kv);
+    v+=S/kv-dv-w*S;w=w*C+(1-C)/kv;
+    const tmp=b*C-c*S;c=c*C+b*S;b=tmp
+   }
+   for(let k=0;k<3;k++){
+    out[l+k]=q[k]+u*x[k]+v*y[k]+w*z[k];
+    out[l+3+k]=a*x[k]+b*y[k]+c*z[k];
+    out[l+6+k]=rgb[k]*mesh[j+6]
+   }
+  }
+  return out
  }
  function build(r,i,tinted=true){
   let vertices=[];

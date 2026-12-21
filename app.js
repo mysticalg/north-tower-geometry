@@ -7,7 +7,8 @@ const fragments=[
  ['frame','Open frame',colors[0]],['small','Turning piece',colors[1]],
  ['rails','Low rails','#ff9b7d'],['panelD','Split panel','#81caff'],
  ['stripE','Thin strip','#f9d76b'],['edgeF','Turning edge','#ffa6d5'],
- ['frameG','Crossbars','#adf382'],['curveH','Curved panel','#ffc090']
+ ['frameG','Crossbars','#adf382'],['curveH','Curved panel','#ffc090'],
+ ['gridI','Broad grid','#94d9ff']
 ];
 const partID=i=>String.fromCharCode(65+i);
 const pages=[
@@ -23,13 +24,14 @@ const pages=[
    ['E and F',232,-24,-11,34,0,0,-4],['Both sides',233,-17,-4,273,0,0,-5],
    ['West fragments',252,-23.5,-10,133,0,0,-6],['East fragments',227,-23.5,-10,156,0,0,-7],
    ['Crossbars',265,-23.5,-10,23,0,0,6],['Curved panel',280,-23.5,-10,39,0,0,7],
-   ['G and H',269,-23.5,-10,104,0,0,-8]],
+   ['G and H',269,-23.5,-10,104,0,0,-8],
+   ['Broad grid',286,-23.5,-10,51,0,0,8],['North face',269,-23.5,-10,122,0,0,-9]],
   layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
 ];
-const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
@@ -42,13 +44,13 @@ const head=()=>pages[view],shot=()=>head().shots[chapter];
 const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7);
 const sideFilter=()=>chapter===11?1:chapter===12?-1:0;
 const limits=()=>picked?[picked.start,picked.end]:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]>=0?d.parts.spans[shot()[7]]:
- shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:head().interval;
+ shot()[7]===-1?[175,277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=curve6');
+ const r=await fetch('data/'+path+'?v=arc7');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -167,7 +169,15 @@ function panel(){
   };
   $('layers').append(b);
  }
+ focusMoment();
  $('nextView').textContent=['Inspect debris','Examine remnants','Back to overview'][view];
+}
+function focusMoment(){
+ const box=$('panel'),active=box.querySelector('#moments .active');
+ if(!active||!box.clientHeight||Comparison.enabled)return;
+ const r=active.getBoundingClientRect(),view=box.getBoundingClientRect();
+ if(r.bottom>view.bottom-9)box.scrollTop+=r.bottom-view.bottom+24;
+ else if(r.top<view.top+9)box.scrollTop-=view.top-r.top+50
 }
 function choose(i,k=pages[i].home){
  view=i;all('#views button').forEach((b,n)=>press(b,n===i));preset(k);
@@ -179,7 +189,7 @@ function resetCamera(){
   const group=shot()[7];
   fragments.forEach(([key],k)=>{
    prefs[key]=group===k||group===-5||group===-3&&k<4||group===-1&&k<2||
-    group===-2&&k>=2&&k<4||group===-4&&(k===4||k===5)||group===-8&&(k===6||k===7)
+    group===-2&&k>=2&&k<4||group===-4&&(k===4||k===5)||group===-8&&(k===6||k===7)||group===-9&&k>=6
   });
  }
  invalidate();
@@ -196,7 +206,7 @@ function preset(i){
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
  if(view===1){
-  prefs.context=i===9||i===10||i===15||fragmentGroup();
+  prefs.context=i===9||i===10||i===15||i===17||fragmentGroup();
   prefs.chips=i===10||fragmentGroup();
   if(fragmentGroup()||i===10)prefs.inferred=true;
  }
@@ -344,6 +354,7 @@ function fitCamera(){
  const anchor=view===1?follow(t):view===2?[-13,9,0]:[0,0,0];
  const mast=Graphics.mastPose(d.scene,t);
  let h=z,visibleSpan=span,shift=pan;
+ if(!picked&&view===1&&chapter===17&&(mobile||layout?.half))visibleSpan*=mobile?1.15:1.04;
  if(!picked&&view===1&&chapter===10&&(mobile||layout?.half))visibleSpan*=mobile?1.39:1.17;
  if(view===0){
   const [alt,size,cx,cy]=framingAt(t),[base,homeSize]=framingAt(shot()[1]);
@@ -420,6 +431,11 @@ function follow(n){
  const ef=()=>blend(get(4),get(5),smooth((n-222)/22));
  if(group===-4)return ef();
  if(group===-8)return blend(get(6),get(7),.5*smooth((n-236)/18)+.5*smooth((n-280)/21));
+ if(group===-9){
+  const left=blend(get(6),get(8),smooth((n-226)/19));
+  const right=blend(get(6),get(7),smooth((n-237)/17));
+  return blend(left,right,.47*(1-smooth((n-307)/29)))
+ }
  if(group===-5){
   const mix=blend(ef(),cd(),.5);
   const mid=blend(ab(),mix,.49);
@@ -565,7 +581,7 @@ function annotations(mast){
    pts.push(p);path(pts,fragments[i][2])
   }
   if(view===0||prefs.paths){
-   const r=(i===0||i===2||i===6||i===4&&view===1&&chapter!==10?-1:1)*clamp(scalePx*[13,5,10,12,5.8,6.6,8.8,13][i],27,Math.min(W,H)*.235);
+   const r=(i===0||i===2||i===6||i===8||i===4&&view===1&&chapter!==10?-1:1)*clamp(scalePx*[13,5,10,12,5.8,6.6,8.8,13,20][i],27,Math.min(W,H)*.235);
    labelAt(p,fragments[i][2],partID(i),r,(i===2||i===4||i===6?.65:-.64)*Math.abs(r),false)
   }
  }
@@ -679,6 +695,7 @@ function updateUI(mast){
    desc+=why+'. Nearby frames help estimate the depth.';
    s=mobile?why:s.split('  /  ')[0]+'  /  '+why
   }else desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
+  if(pose===rows[8]&&pose)desc+=' The opening and corner positions guide the bend. Individual ribs are estimates.';
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
   if(picked&&smallRows.length){
    const r=smallRows[0],src=picked.ids.filter((j,i)=>r.mask&(1<<i));
@@ -815,7 +832,7 @@ function bind(){
  $('quality').onchange=()=>{quality=$('quality').value;resolution=1;try{localStorage.setItem('wtc.geometry.quality',quality)}catch(e){}invalidate()};
  all('#views button').forEach((b,i)=>b.onclick=()=>{choose(i);hidePanel()});
  all('#speeds button').forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;if(running)start();else transport()});
- $('menu').onclick=()=>{$('menu').setAttribute('aria-expanded',String($('panel').classList.toggle('show')))};
+ $('menu').onclick=()=>{$('menu').setAttribute('aria-expanded',String($('panel').classList.toggle('show')));focusMoment()};
  $('back').onclick=()=>seek(Math.round(t)-1);$('forward').onclick=()=>seek(Math.round(t)+1);
  $('play').onclick=()=>running?pause():start();
  $('begin').onclick=fullSequence;

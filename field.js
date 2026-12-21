@@ -1,5 +1,5 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
-// The wakes of A and C–H follow distinct fitted paths. Hidden folds are illustrative.
+// The wakes of A and C–I follow distinct fitted paths. Hidden folds are illustrative.
 // Visible descending rim from seven views, every four ticks from 310 through
 // 518. The final samples lie at 520 and an inferred position behind roofs.
 const descendingEdge=[293.47,292.68,291.05,288.96,286.8,284.79,282.97,281.25,279.66,278.32,277.31,276.57,275.76,274.61,273.14,271.62,270.22,268.8,267.15,265.2,263.1,260.98,258.85,256.7,254.52,252.35,250.22,248.07,245.74,243.14,240.4,237.98,236.22,235.07,234.15,233.08,231.71,230.19,228.63,226.92,224.81,222.27,219.52,216.79,214.22,211.95,210.03,208.31,206.61,204.9,203.19,201.52,200.02,198.78,197.54];
@@ -280,6 +280,56 @@ function nearTrails(n){
   }
  }
 }
+// The left rim of the broad grid's wake is visible from several angles.
+// Fit its turn in space from 12 transverse sections. Set the coarser
+// falling volumes back behind the resolved, much thinner leading edge.
+let gridTip=null,gridWeight=0;
+function gridWake(n,slot){
+ const bulk=shape.parts?.nearWakes?.[2];
+ if(!bulk||!gridWeight)return;
+ const [a,b]=shape.parts.spans[8],m=clamp(n,a,b);
+ const row=bulk[m-a],q=shape.parts.frames[m-shape.parts.lo][8][0];
+ const [X,Y,Z]=slot;
+ const late=smooth01((n-297)/58),rise=smooth01((n-215)/32);
+ const shapeWeight=gridWeight*(1.-.55*late);
+ for(let h=2;h<109;h+=1.53){
+  const v=clamp((h-9.)*.25,0,11),i=Math.min(10,Math.floor(v)),f=v-i;
+  const section=k=>row[4*i+k]*(1-f)+row[4*i+k+4]*f;
+  const crest=smooth01((h-35.)/57.),release=smooth01((h-49.)/38.);
+  const blend=smooth01((h-3)/12.),toe=smooth01((h-4.)/8.);
+  const wave=.111*n+.104*h;
+  const live=shapeWeight*(1-smooth01((h-78.)/31.));
+  // The glint curves into the torn end. Keep the long lower slot open.
+  const x0=X+section(0)-2.5*(1.-blend)+release*(1.73*Math.sin(wave)-7.);
+  const y0=Y+section(1)-2.65*(1.-blend)-release*(h-49.)*.32;
+  const r0=section(2)*(.69+.35*toe)*(.82+.18*section(3))+.3;
+  const z=Z+h-.82*crest;
+  if(h>5.){
+   const radius=(r0+6.5*crest)*live*(.96+.11*Math.cos(1.7*wave));
+   puff(x0,y0,z,radius);
+   puff(x0+.6*radius,y0+.17*radius,z+.87*Math.sin(wave),.57*radius)
+  }
+  // Behind the bright boundary, the shaded sheet divides into streaks.
+  // Their lower ends follow the rotating edge and rise into a common fold.
+  for(let k=0;k<4;k++){
+   const phi=wave+2.32*k,bend=.76*Math.sin(phi+.53*wave);
+   const fraction=[.21,.47,.73,.93][k];
+   const u=[-10.7,-4.71,1.65,6.31][k],w=[-4.28,-6.86,-10.25,-12.1][k];
+   const x1=X+(q[3]*u/32+q[6]*w/18),y1=Y+(q[4]*u/32+q[7]*w/18);
+   const start=[3.87,1.85,-.16,-.45][k]+.81*Math.sin(.085*n+k)+late*2.3;
+   const step=smooth01((h-start+1.4)/5.6);
+   if(step<.055)continue;
+   const reach=(30.5+4.1*blend+7.7*crest)*fraction;
+   const weight=smooth01((h-start)/28.);
+   let x=x1+weight*(x0-reach-x1)+bend;
+   let y=y1+weight*(y0-5.21-.39*reach-y1)-.64+1.3*Math.cos(phi*.73);
+   let r=(3.7+1.37*blend+6.83*crest)*step*live*(1.+.117*bend);
+   if(k===3)r*=.78+.17*rise;
+   puff(x,y,z,r);
+   puff(x+.52*r*Math.cos(phi),y+.71*r,z+1.28*Math.sin(phi),r*(.54+.093*Math.cos(1.75*phi)))
+  }
+ }
+}
 function knot(row,t){
  let i=0;while(i+2<row.length&&row[i+1][0]<t)i++
  let a=row[i],b=row[i+1],l=row[Math.max(0,i-1)],r=row[Math.min(row.length-1,i+2)]
@@ -392,6 +442,21 @@ function puff(x,y,z,r){
    x+=.09*press*Math.sin(.67*phase)
   }
  }
+ if(gridTip&&gridWeight>0&&y+r>19&&z-r<gridTip[2]+61){
+  const dx=x-gridTip[0],dy=y-gridTip[1];
+  const side=-.913*dx-.408*dy,depth=.913*dy-.408*dx;
+  const left=smooth01((side+39.+.41*r)/21.),right=1.-smooth01((side-13.)/17.);
+  const width=smooth01((y+r-20.)/32.)*left*right*(.11+.89*smooth01((x+r+2.)/22.));
+  if(width>.005){
+   const bias=.11*depth+3.8*Math.sin(.082*frameIndex+.11*side+.084*depth);
+   const level=gridTip[2]+19.+.29*Math.abs(side)+bias+1.13*r;
+   const force=width*gridWeight,delta=level-z;
+   const lift=.5*(delta+Math.sqrt(delta*delta+78.))*force;
+   z+=lift;
+   y-=.31*lift;
+   r*=1.-.31*smooth01((delta+7.)/26.)*force
+  }
+ }
  if(r<.72||z+r<3||z-r>422)return
  x/=gridScale;y/=gridScale;
  if(emit){emit(x,y,z,r);return}
@@ -424,6 +489,8 @@ function updateCloud(frame){
  frameIndex=frame;
  prepareLip(frame);
  prepareOpening(frame);
+ gridWeight=shape.parts?.nearWakes?.[2]?smooth01((frame-207)/34)*(1.-smooth01((frame-316)/57)):0;
+ gridTip=gridWeight?dustEdge(8,frame):null;
  edgeStrength=shape.parts?smooth01((frame-139)/58)*(1.-smooth01((frame-321)/62)):0;
  if(shape.parts&&frame>=140&&frame<=475){
   edgeC=dustEdge(2,frame);edgeD=dustEdge(3,frame)
@@ -572,11 +639,14 @@ function updateCloud(frame){
   }
  }
  lowShoulders(frame);
+ const slot=gridTip;
+ gridTip=null;
  lowerRim(frame);
  if(frame>=60)upperLobes(frame)
  edgeStrength=0;
  railTrails(frame);
  nearTrails(frame);
+ if(slot)gridWake(frame,slot);
  return volume
 }
 // Interpolate the fitted motion of the small upper features. Never bind
