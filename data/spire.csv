@@ -1,0 +1,468 @@
+feature,tick,seconds,x_m,y_m,z_m,camera_ids,method
+Inner upright,554,18.46667,-15.301,5.857,231.725,129 55,point fit
+Inner upright,555,18.50000,-15.563,5.690,231.736,129 55,point fit
+Inner upright,556,18.53333,-15.665,5.594,231.742,129 55,point fit
+Inner upright,557,18.56667,-15.569,5.615,231.572,129 55,point fit
+Inner upright,558,18.60000,-15.563,5.618,231.571,129 55,point fit
+Inner upright,559,18.63333,-15.549,5.514,231.343,129 55,point fit
+Inner upright,560,18.66667,-14.976,5.920,231.186,129 55 36,point fit
+Inner upright,561,18.70000,-15.007,5.904,231.188,129 55 36,point fit
+Inner upright,562,18.73333,-14.926,6.057,231.180,129 55 36,point fit
+Inner upright,563,18.76667,-15.067,5.909,231.189,129 55 36,point fit
+Inner upright,564,18.80000,-14.913,6.000,231.029,129 55 36,point fit
+Inner upright,565,18.83333,-14.859,6.029,230.816,129 55 36,point fit
+Inner upright,566,18.86667,-14.518,6.256,231.164,129 55 36,point fit
+Inner upright,567,18.90000,-14.586,6.193,231.134,129 55 36,point fit
+Inner upright,568,18.93333,-14.883,5.992,231.216,129 55 36,point fit
+Inner upright,569,18.96667,-15.213,5.755,231.164,129 55 36,point fit
+Inner upright,570,19.00000,-15.492,5.545,231.024,129 55 36,point fit
+Inner upright,571,19.03333,-15.532,5.516,231.026,129 55 36,point fit
+Inner upright,572,19.06667,-15.393,5.614,231.053,129 55 36,point fit
+Inner upright,573,19.10000,-15.384,5.592,231.054,129 55 36,point fit
+Inner upright,574,19.13333,-15.417,5.565,231.056,129 55 36,point fit
+Inner upright,575,19.16667,-15.405,5.573,231.055,129 55 36,point fit
+Inner upright,576,19.20000,-15.509,5.443,231.096,129 55 36,point fit
+Inner upright,577,19.23333,-15.589,5.384,230.913,129 55 36,point fit
+Inner upright,578,19.26667,-15.530,5.435,231.097,129 55 36,point fit
+Inner upright,579,19.30000,-15.740,5.129,230.959,129 55 36,point fit
+Inner upright,580,19.33333,-15.716,5.142,230.857,129 55,point fit
+Inner upright,581,19.36667,-15.655,5.164,231.022,129 55,point fit
+Inner upright,582,19.40000,-15.876,4.995,231.120,129 55 36,point fit
+Inner upright,583,19.43333,-15.702,5.043,231.027,129 55,point fit
+Inner upright,584,19.46667,-15.825,4.968,231.001,129 55 36,point fit
+Inner upright,585,19.50000,-15.839,4.907,230.867,129 55,point fit
+Inner upright,586,19.53333,-15.570,5.051,231.024,129 55,point fit
+Inner upright,587,19.56667,-15.644,5.009,231.080,129 55 36,point fit
+Inner upright,588,19.60000,-15.494,5.095,231.021,129 55,point fit
+Inner upright,589,19.63333,-15.495,5.052,231.023,129 55,point fit
+Inner upright,590,19.66667,-15.472,5.079,231.021,129 55,point fit
+Inner upright,591,19.70000,-15.494,5.050,231.023,129 55,point fit
+Inner upright,592,19.73333,-15.752,4.843,230.868,129 55,point fit
+Inner upright,593,19.76667,-15.778,4.815,230.869,129 55,point fit
+Inner upright,594,19.80000,-15.478,5.003,231.024,129 55,point fit
+Inner upright,595,19.83333,-15.746,4.803,231.036,129 55,point fit
+Inner upright,596,19.86667,-15.715,4.830,231.034,129 55,point fit
+Inner upright,597,19.90000,-15.707,4.835,231.034,129 55,point fit
+Inner upright,598,19.93333,-15.746,4.819,231.035,129 55,point fit
+Inner upright,599,19.96667,-15.554,4.947,231.027,129 55,point fit
+Inner upright,600,20.00000,-15.829,4.738,230.873,129 55,point fit
+Inner upright,601,20.03333,-15.706,4.826,230.867,129 55,point fit
+Inner upright,602,20.06667,-15.869,4.729,230.874,129 55,point fit
+Inner upright,603,20.10000,-15.853,4.758,230.872,129 55,point fit
+Inner upright,604,20.13333,-15.742,4.841,230.867,129 55,point fit
+Inner upright,605,20.16667,-16.077,4.589,230.867,129 55 36,point fit
+Inner upright,606,20.20000,-15.860,4.776,231.042,129 55 36,point fit
+Inner upright,607,20.23333,-15.819,4.629,230.876,129 55,point fit
+Inner upright,608,20.26667,-15.950,4.446,230.884,129 55,point fit
+Inner upright,609,20.30000,-15.983,4.419,231.058,129 55 36,point fit
+Inner upright,716,23.86667,-17.034,2.473,230.489,1 55,lateral fit with height from 55
+Inner upright,717,23.90000,-16.996,2.588,230.482,1 55,lateral fit with height from 55
+Inner upright,718,23.93333,-17.047,2.436,230.491,1 55,lateral fit with height from 55
+Inner upright,719,23.96667,-17.020,2.497,230.487,1 55,lateral fit with height from 55
+Inner upright,720,24.00000,-17.072,2.358,230.495,1 55,lateral fit with height from 55
+Inner upright,721,24.03333,-17.125,2.241,230.899,1 55,lateral fit with height from 55
+Inner upright,722,24.06667,-17.094,2.313,230.895,1 55,lateral fit with height from 55
+Inner upright,723,24.10000,-17.097,2.284,230.897,1 55,lateral fit with height from 55
+Inner upright,724,24.13333,-17.138,2.091,230.907,1 55,lateral fit with height from 55
+Inner upright,725,24.16667,-17.119,2.165,230.903,1 55,lateral fit with height from 55
+Inner upright,726,24.20000,-17.149,2.088,230.908,1 55,lateral fit with height from 55
+Inner upright,727,24.23333,-17.143,2.085,230.908,1 55,lateral fit with height from 55
+Inner upright,728,24.26667,-17.275,2.174,230.905,1 55,lateral fit with height from 55
+Inner upright,729,24.30000,-17.267,2.213,230.903,1 55,lateral fit with height from 55
+Inner upright,730,24.33333,-17.148,2.091,230.907,1 55,lateral fit with height from 55
+Inner upright,731,24.36667,-17.109,2.083,230.510,1 55,lateral fit with height from 55
+Inner upright,732,24.40000,-17.149,1.969,230.517,1 55,lateral fit with height from 55
+Inner upright,733,24.43333,-17.199,1.791,230.527,1 55,lateral fit with height from 55
+Inner upright,734,24.46667,-17.233,1.858,230.524,1 55,lateral fit with height from 55
+Inner upright,735,24.50000,-17.210,1.940,230.519,1 55,lateral fit with height from 55
+Inner upright,736,24.53333,-17.219,1.937,230.519,1 55,lateral fit with height from 55
+Inner upright,737,24.56667,-17.302,1.883,230.524,1 55,lateral fit with height from 55
+Inner upright,738,24.60000,-17.286,1.911,230.522,1 55,lateral fit with height from 55
+Inner upright,739,24.63333,-17.270,2.019,230.516,1 55,lateral fit with height from 55
+Inner upright,740,24.66667,-17.261,2.052,230.514,1 55,lateral fit with height from 55
+Inner upright,741,24.70000,-17.290,1.959,230.519,1 55,lateral fit with height from 55
+Inner upright,742,24.73333,-17.334,1.814,230.528,1 55,lateral fit with height from 55
+Inner upright,743,24.76667,-17.315,1.867,230.525,1 55,lateral fit with height from 55
+Inner upright,744,24.80000,-17.332,1.797,230.529,1 55,lateral fit with height from 55
+Inner upright,745,24.83333,-17.363,1.708,230.534,1 55,lateral fit with height from 55
+Inner upright,746,24.86667,-17.344,1.743,230.532,1 55,lateral fit with height from 55
+Inner upright,747,24.90000,-17.350,1.726,230.533,1 55,lateral fit with height from 55
+Inner upright,748,24.93333,-17.360,1.697,230.534,1 55,lateral fit with height from 55
+Inner upright,749,24.96667,-17.361,1.469,230.546,1 55,lateral fit with height from 55
+Inner upright,750,25.00000,-17.353,1.433,230.548,1 55,lateral fit with height from 55
+Inner upright,751,25.03333,-17.286,1.622,230.537,1 55,lateral fit with height from 55
+Inner upright,752,25.06667,-17.331,1.447,230.547,1 55,lateral fit with height from 55
+Inner upright,753,25.10000,-17.356,1.410,230.549,1 55,lateral fit with height from 55
+Inner upright,754,25.13333,-17.346,1.398,230.549,1 55,lateral fit with height from 55
+Inner upright,755,25.16667,-17.397,1.260,230.557,1 55,lateral fit with height from 55
+Inner upright,756,25.20000,-17.396,1.265,230.557,1 55,lateral fit with height from 55
+Inner upright,757,25.23333,-17.363,1.360,230.552,1 55,lateral fit with height from 55
+Inner upright,758,25.26667,-17.412,1.236,230.559,1 55,lateral fit with height from 55
+Inner upright,759,25.30000,-17.392,1.271,230.557,1 55,lateral fit with height from 55
+Inner upright,760,25.33333,-17.421,1.150,230.563,1 55,lateral fit with height from 55
+Inner upright,761,25.36667,-17.438,1.122,230.565,1 55,lateral fit with height from 55
+Inner upright,762,25.40000,-17.474,1.049,230.570,1 55,lateral fit with height from 55
+Inner upright,763,25.43333,-17.507,0.980,230.574,1 55,lateral fit with height from 55
+Inner upright,764,25.46667,-17.505,0.962,230.177,1 55,lateral fit with height from 55
+Inner upright,765,25.50000,-17.498,1.018,230.572,1 55,lateral fit with height from 55
+Inner upright,766,25.53333,-17.537,0.902,230.578,1 55,lateral fit with height from 55
+Inner upright,767,25.56667,-17.617,0.675,230.591,1 55,lateral fit with height from 55
+Inner upright,768,25.60000,-17.608,0.667,230.592,1 55,lateral fit with height from 55
+Inner upright,769,25.63333,-17.638,0.585,230.596,1 55,lateral fit with height from 55
+Inner upright,770,25.66667,-17.675,0.456,231.001,1 55,lateral fit with height from 55
+Inner upright,771,25.70000,-17.717,0.339,230.610,1 55,lateral fit with height from 55
+Inner upright,772,25.73333,-17.776,0.217,230.618,1 55,lateral fit with height from 55
+Inner upright,773,25.76667,-17.912,0.536,230.604,1 55,lateral fit with height from 55
+Inner upright,774,25.80000,-17.772,0.147,230.621,1 55,lateral fit with height from 55
+Inner upright,775,25.83333,-17.800,0.145,230.622,1 55,lateral fit with height from 55
+Inner upright,776,25.86667,-17.830,0.063,230.627,1 55,lateral fit with height from 55
+Inner upright,777,25.90000,-17.860,-0.026,231.029,1 55,lateral fit with height from 55
+Inner upright,778,25.93333,-17.845,-0.004,230.630,1 55,lateral fit with height from 55
+Inner upright,779,25.96667,-17.870,-0.075,231.032,1 55,lateral fit with height from 55
+Inner upright,780,26.00000,-17.867,-0.109,231.033,1 55,lateral fit with height from 55
+Inner upright,781,26.03333,-17.913,-0.225,231.040,1 55,lateral fit with height from 55
+Inner upright,782,26.06667,-17.896,-0.160,231.037,1 55,lateral fit with height from 55
+Inner upright,783,26.10000,-17.934,-0.298,231.044,1 55,lateral fit with height from 55
+Inner upright,784,26.13333,-17.939,-0.303,231.045,1 55,lateral fit with height from 55
+Inner upright,785,26.16667,-17.974,-0.374,231.049,1 55,lateral fit with height from 55
+Inner upright,786,26.20000,-18.093,-0.302,231.047,1 55,lateral fit with height from 55
+Inner upright,787,26.23333,-18.136,-0.412,231.054,1 55,lateral fit with height from 55
+Inner upright,788,26.26667,-18.154,-0.486,231.058,1 55,lateral fit with height from 55
+Inner upright,789,26.30000,-18.149,-0.425,230.657,1 55,lateral fit with height from 55
+Inner upright,790,26.33333,-18.307,-0.425,230.660,1 55,lateral fit with height from 55
+Inner upright,791,26.36667,-18.253,-0.283,230.652,1 55,lateral fit with height from 55
+Inner upright,792,26.40000,-18.318,-0.491,230.664,1 55,lateral fit with height from 55
+Inner upright,793,26.43333,-18.548,-0.657,230.598,129 55 36,point fit
+Inner upright,794,26.46667,-18.459,-0.574,230.628,129 55 36,point fit
+Inner upright,795,26.50000,-18.555,-0.633,230.632,129 55 36,point fit
+Inner upright,796,26.53333,-18.655,-0.750,230.604,129 55 36,point fit
+Inner upright,797,26.56667,-18.946,-0.901,230.616,129 55 36,point fit
+Inner upright,798,26.60000,-18.924,-0.939,230.651,129 55 36,point fit
+Inner upright,799,26.63333,-18.800,-0.848,230.542,129 55 36,point fit
+Inner upright,800,26.66667,-19.143,-1.104,230.627,129 55 36,point fit
+Inner upright,801,26.70000,-19.193,-1.297,230.669,129 55 36,point fit
+Inner upright,802,26.73333,-19.149,-1.103,230.543,129 55 36,point fit
+Inner upright,803,26.76667,-19.213,-1.195,230.445,129 55 36,point fit
+Inner upright,804,26.80000,-19.080,-1.073,230.472,129 55 36,point fit
+Inner upright,805,26.83333,-19.214,-1.391,230.452,129 55 36,point fit
+Inner upright,806,26.86667,-19.278,-1.431,230.454,129 55 36,point fit
+Inner upright,807,26.90000,-19.286,-1.456,230.701,129 55 36,point fit
+Inner upright,808,26.93333,-19.277,-1.446,230.489,129 55 36,point fit
+Inner upright,809,26.96667,-19.404,-1.609,230.532,129 55 36,point fit
+Inner upright,810,27.00000,-19.399,-1.529,230.495,129 55 36,point fit
+Inner upright,811,27.03333,-19.473,-1.706,230.468,129 55 36,point fit
+Inner upright,812,27.06667,-19.423,-1.627,230.465,129 55 36,point fit
+Inner upright,813,27.10000,-19.518,-1.660,230.468,129 55 36,point fit
+Inner upright,814,27.13333,-19.423,-1.620,230.464,129 55 36,point fit
+Inner upright,815,27.16667,-19.458,-1.630,230.465,129 55 36,point fit
+Inner upright,816,27.20000,-19.430,-1.640,230.499,129 55 36,point fit
+Inner upright,817,27.23333,-19.396,-1.591,230.497,129 55 36,point fit
+Inner upright,818,27.26667,-19.428,-1.637,230.499,129 55 36,point fit
+Inner upright,819,27.30000,-19.530,-1.725,230.505,129 55 36,point fit
+Inner upright,820,27.33333,-19.646,-1.908,230.479,129 55 36,point fit
+Inner upright,821,27.36667,-19.531,-1.750,230.505,129 55 36,point fit
+Inner upright,822,27.40000,-19.511,-1.733,230.470,129 55 36,point fit
+Inner upright,823,27.43333,-19.596,-1.888,230.324,129 55 36,point fit
+Inner upright,824,27.46667,-19.582,-1.760,230.473,129 55 36,point fit
+Inner upright,825,27.50000,-19.489,-1.777,230.471,129 55 36,point fit
+Inner upright,826,27.53333,-19.922,-2.152,230.317,129 55 36,point fit
+Inner upright,827,27.56667,-19.780,-2.028,230.521,129 55 36,point fit
+Inner upright,828,27.60000,-19.786,-2.022,230.309,129 55 36,point fit
+Inner upright,829,27.63333,-19.910,-2.221,230.353,129 55 36,point fit
+Inner upright,830,27.66667,-19.767,-2.163,230.313,129 55 36,point fit
+Inner upright,831,27.70000,-19.874,-2.250,230.319,129 55 36,point fit
+Inner upright,832,27.73333,-19.716,-2.185,230.546,129 55,point fit
+Inner upright,833,27.76667,-19.726,-2.203,230.547,129 55,point fit
+Inner upright,834,27.80000,-19.733,-2.208,230.148,129 55,point fit
+Inner upright,835,27.83333,-19.777,-2.291,230.551,129 55,point fit
+Inner upright,836,27.86667,-19.763,-2.273,230.319,129 55,point fit
+Inner upright,837,27.90000,-19.767,-2.290,230.319,129 55,point fit
+Inner upright,838,27.93333,-19.896,-2.482,230.392,129 55,point fit
+Inner upright,839,27.96667,-19.892,-2.473,230.160,129 55,point fit
+Inner upright,840,28.00000,-19.920,-2.560,230.164,129 55,point fit
+Inner upright,841,28.03333,-20.002,-2.617,230.167,129 55,point fit
+Inner upright,842,28.06667,-20.089,-2.733,230.173,129 55,point fit
+Inner upright,843,28.10000,-20.089,-2.759,230.173,129 55,point fit
+Inner upright,844,28.13333,-20.174,-2.963,230.182,129 55,point fit
+Inner upright,845,28.16667,-20.477,-3.178,230.195,129 55,point fit
+Inner upright,846,28.20000,-20.256,-3.026,230.186,129 55,point fit
+Inner upright,847,28.23333,-20.911,-3.535,230.216,129 55,point fit
+Inner upright,848,28.26667,-20.205,-3.049,230.185,129 55,point fit
+Inner upright,849,28.30000,-20.478,-3.252,230.197,129 55,point fit
+Inner upright,850,28.33333,-20.725,-3.450,230.209,129 55,point fit
+Inner upright,851,28.36667,-20.744,-3.447,230.209,129 55,point fit
+Inner upright,852,28.40000,-20.986,-3.632,230.220,129 55,point fit
+Inner upright,853,28.43333,-21.023,-3.739,230.224,129 55,point fit
+Inner upright,854,28.46667,-21.047,-3.813,230.227,129 55,point fit
+Inner upright,855,28.50000,-21.148,-3.843,230.230,129 55,point fit
+Inner upright,856,28.53333,-21.442,-4.112,230.245,129 55,point fit
+Inner upright,857,28.56667,-21.435,-4.065,230.012,129 55,point fit
+Inner upright,858,28.60000,-21.466,-4.144,230.015,129 55,point fit
+Inner upright,859,28.63333,-21.663,-4.277,229.856,129 55,point fit
+Inner upright,860,28.66667,-21.713,-4.350,229.859,129 55,point fit
+Inner upright,861,28.70000,-21.738,-4.377,229.861,129 55,point fit
+Inner upright,862,28.73333,-21.737,-4.375,230.092,129 55,point fit
+Inner upright,863,28.76667,-21.696,-4.313,229.858,129 55,point fit
+Inner upright,864,28.80000,-21.696,-4.315,229.858,129 55,point fit
+Inner upright,865,28.83333,-21.675,-4.267,229.856,129 55,point fit
+Inner upright,866,28.86667,-21.679,-4.269,229.856,129 55,point fit
+Inner upright,867,28.90000,-21.690,-4.264,229.856,129 55,point fit
+Inner upright,868,28.93333,-21.708,-4.331,229.858,129 55,point fit
+Inner upright,869,28.96667,-21.765,-4.414,229.862,129 55,point fit
+Inner upright,870,29.00000,-21.756,-4.401,229.862,129 55,point fit
+Inner upright,871,29.03333,-21.803,-4.496,229.698,129 55,point fit
+Inner upright,872,29.06667,-21.970,-4.593,229.872,129 55,point fit
+Inner upright,873,29.10000,-21.977,-4.641,229.874,129 55,point fit
+Inner upright,874,29.13333,-21.976,-4.629,229.874,129 55,point fit
+Inner upright,875,29.16667,-21.968,-4.627,229.642,129 55,point fit
+Inner upright,876,29.20000,-21.989,-4.664,229.643,129 55,point fit
+Inner upright,877,29.23333,-21.974,-4.678,229.643,129 55,point fit
+Inner upright,878,29.26667,-21.961,-4.691,229.476,129 55,point fit
+Inner upright,879,29.30000,-22.030,-4.859,229.482,129 55,point fit
+Inner upright,880,29.33333,-22.017,-4.872,229.483,129 55,point fit
+Inner upright,881,29.36667,-22.121,-4.961,229.488,129 55,point fit
+Inner upright,882,29.40000,-22.139,-5.006,229.489,129 55,point fit
+Inner upright,883,29.43333,-22.236,-5.098,229.494,129 55,point fit
+Inner upright,884,29.46667,-22.208,-5.104,229.494,129 55,point fit
+Inner upright,885,29.50000,-22.296,-5.159,229.330,129 55,point fit
+Inner upright,886,29.53333,-22.319,-5.227,229.333,129 55,point fit
+Inner upright,887,29.56667,-22.330,-5.263,229.334,129 55,point fit
+Inner upright,888,29.60000,-22.469,-5.397,229.341,129 55,point fit
+Inner upright,889,29.63333,-22.468,-5.406,228.942,129 55,point fit
+Inner upright,890,29.66667,-22.475,-5.407,228.942,129 55,point fit
+Inner upright,891,29.70000,-22.560,-5.623,228.951,129 55,point fit
+Inner upright,892,29.73333,-22.558,-5.616,228.950,129 55,point fit
+Inner upright,893,29.76667,-22.554,-5.611,228.718,129 55,point fit
+Inner upright,894,29.80000,-22.554,-5.640,228.719,129 55,point fit
+Inner upright,895,29.83333,-22.613,-5.712,228.723,129 55,point fit
+Inner upright,896,29.86667,-22.775,-5.846,228.730,129 55,point fit
+Inner upright,897,29.90000,-22.798,-5.910,228.501,129 55,point fit
+Inner upright,898,29.93333,-22.821,-5.973,228.503,129 55,point fit
+Inner upright,899,29.96667,-22.832,-6.009,228.505,129 55,point fit
+Inner upright,900,30.00000,-22.866,-6.080,228.507,129 55,point fit
+Inner upright,901,30.03333,-22.767,-6.057,228.105,129 55,point fit
+Inner upright,902,30.06667,-22.970,-6.276,228.116,129 55,point fit
+Inner upright,903,30.10000,-23.085,-6.420,227.723,129 55,point fit
+Inner upright,904,30.13333,-23.154,-6.642,227.732,129 55,point fit
+Inner upright,905,30.16667,-23.164,-6.750,227.735,129 55,point fit
+Inner upright,906,30.20000,-23.234,-6.914,227.574,129 55,point fit
+Inner upright,907,30.23333,-23.205,-7.003,227.512,129 55,point fit
+Inner upright,908,30.26667,-23.336,-7.199,227.521,129 55,point fit
+Inner upright,909,30.30000,-23.263,-7.306,227.523,129 55,point fit
+Inner upright,910,30.33333,-23.295,-7.397,227.294,129 55,point fit
+Inner upright,911,30.36667,-23.376,-7.567,227.133,129 55,point fit
+Inner upright,912,30.40000,-23.439,-7.685,226.739,129 55,point fit
+Inner upright,913,30.43333,-23.507,-7.903,226.747,129 55,point fit
+Inner upright,914,30.46667,-23.566,-8.029,226.352,129 55,point fit
+Side prong,542,18.06667,3.206,9.600,219.993,129 55 36,point fit with temporal smoothing
+Side prong,543,18.10000,3.217,9.600,219.996,129 55 36,point fit with temporal smoothing
+Side prong,544,18.13333,3.236,9.598,220.003,129 55 36,point fit with temporal smoothing
+Side prong,545,18.16667,3.260,9.596,220.011,129 55 36,point fit with temporal smoothing
+Side prong,546,18.20000,3.284,9.591,220.020,129 55 36,point fit with temporal smoothing
+Side prong,547,18.23333,3.305,9.584,220.029,129 55 36,point fit with temporal smoothing
+Side prong,548,18.26667,3.320,9.577,220.035,129 55 36,point fit with temporal smoothing
+Side prong,549,18.30000,3.330,9.572,220.038,129 55 36,point fit with temporal smoothing
+Side prong,550,18.33333,3.336,9.572,220.038,129 55 36,point fit with temporal smoothing
+Side prong,551,18.36667,3.342,9.578,220.036,129 55 36,point fit with temporal smoothing
+Side prong,552,18.40000,3.350,9.591,220.033,129 55 36,point fit with temporal smoothing
+Side prong,553,18.43333,3.361,9.607,220.033,129 55 36,point fit with temporal smoothing
+Side prong,554,18.46667,3.376,9.624,220.037,129 55 36,point fit with temporal smoothing
+Side prong,555,18.50000,3.396,9.637,220.046,129 55 36,point fit with temporal smoothing
+Side prong,556,18.53333,3.422,9.643,220.060,129 55 36,point fit with temporal smoothing
+Side prong,557,18.56667,3.454,9.641,220.077,129 55 36,point fit with temporal smoothing
+Side prong,558,18.60000,3.494,9.629,220.096,129 55 36,point fit with temporal smoothing
+Side prong,559,18.63333,3.542,9.610,220.114,129 55 36,point fit with temporal smoothing
+Side prong,560,18.66667,3.598,9.585,220.129,129 55 36,point fit with temporal smoothing
+Side prong,561,18.70000,3.659,9.555,220.139,129 55 36,point fit with temporal smoothing
+Side prong,562,18.73333,3.723,9.525,220.145,129 55 36,point fit with temporal smoothing
+Side prong,563,18.76667,3.787,9.497,220.145,129 55 36,point fit with temporal smoothing
+Side prong,564,18.80000,3.850,9.472,220.141,129 55 36,point fit with temporal smoothing
+Side prong,565,18.83333,3.908,9.453,220.132,129 55 36,point fit with temporal smoothing
+Side prong,566,18.86667,3.961,9.438,220.119,129 55 36,point fit with temporal smoothing
+Side prong,567,18.90000,4.008,9.428,220.106,129 55 36,point fit with temporal smoothing
+Side prong,568,18.93333,4.047,9.421,220.093,129 55 36,point fit with temporal smoothing
+Side prong,569,18.96667,4.080,9.417,220.084,129 55 36,point fit with temporal smoothing
+Side prong,570,19.00000,4.107,9.415,220.078,129 55 36,point fit with temporal smoothing
+Side prong,571,19.03333,4.130,9.414,220.078,129 55 36,point fit with temporal smoothing
+Side prong,572,19.06667,4.149,9.415,220.083,129 55 36,point fit with temporal smoothing
+Side prong,573,19.10000,4.166,9.418,220.092,129 55 36,point fit with temporal smoothing
+Side prong,574,19.13333,4.182,9.420,220.102,129 55 36,point fit with temporal smoothing
+Side prong,575,19.16667,4.197,9.420,220.110,129 55 36,point fit with temporal smoothing
+Side prong,576,19.20000,4.213,9.418,220.113,129 55 36,point fit with temporal smoothing
+Side prong,577,19.23333,4.227,9.410,220.107,129 55 36,point fit with temporal smoothing
+Side prong,578,19.26667,4.240,9.397,220.089,129 55 36,point fit with temporal smoothing
+Side prong,579,19.30000,4.251,9.377,220.056,129 55 36,point fit with temporal smoothing
+Side prong,580,19.33333,4.261,9.352,220.011,129 55 36,point fit with temporal smoothing
+Side prong,581,19.36667,4.269,9.321,219.957,129 55 36,point fit with temporal smoothing
+Side prong,582,19.40000,4.277,9.287,219.899,129 55 36,point fit with temporal smoothing
+Side prong,583,19.43333,4.284,9.250,219.843,129 55 36,point fit with temporal smoothing
+Side prong,584,19.46667,4.290,9.211,219.795,129 55 36,point fit with temporal smoothing
+Side prong,585,19.50000,4.295,9.171,219.760,129 55 36,point fit with temporal smoothing
+Side prong,586,19.53333,4.298,9.130,219.740,129 55 36,point fit with temporal smoothing
+Side prong,587,19.56667,4.298,9.088,219.732,129 55 36,point fit with temporal smoothing
+Side prong,588,19.60000,4.294,9.043,219.735,129 55 36,point fit with temporal smoothing
+Side prong,589,19.63333,4.284,8.995,219.745,129 55 36,point fit with temporal smoothing
+Side prong,590,19.66667,4.268,8.944,219.757,129 55 36,point fit with temporal smoothing
+Side prong,591,19.70000,4.248,8.890,219.770,129 55 36,point fit with temporal smoothing
+Side prong,592,19.73333,4.222,8.834,219.781,129 55 36,point fit with temporal smoothing
+Side prong,593,19.76667,4.192,8.775,219.790,129 55 36,point fit with temporal smoothing
+Side prong,594,19.80000,4.159,8.713,219.795,129 55 36,point fit with temporal smoothing
+Side prong,595,19.83333,4.122,8.647,219.798,129 55 36,point fit with temporal smoothing
+Side prong,596,19.86667,4.081,8.576,219.797,129 55 36,point fit with temporal smoothing
+Side prong,597,19.90000,4.034,8.499,219.795,129 55 36,point fit with temporal smoothing
+Side prong,598,19.93333,3.981,8.415,219.790,129 55 36,point fit with temporal smoothing
+Side prong,599,19.96667,3.925,8.326,219.783,129 55 36,point fit with temporal smoothing
+Side prong,600,20.00000,3.867,8.235,219.776,129 55 36,point fit with temporal smoothing
+Side prong,601,20.03333,3.816,8.146,219.767,129 55 36,point fit with temporal smoothing
+Side prong,602,20.06667,3.778,8.067,219.757,129 55 36,point fit with temporal smoothing
+Side prong,603,20.10000,3.762,8.004,219.745,129 55 36,point fit with temporal smoothing
+Side prong,604,20.13333,3.772,7.960,219.732,129 55 36,point fit with temporal smoothing
+Side prong,605,20.16667,3.811,7.936,219.716,129 55 36,point fit with temporal smoothing
+Side prong,606,20.20000,3.876,7.930,219.700,129 55 36,point fit with temporal smoothing
+Side prong,607,20.23333,3.960,7.937,219.684,129 55 36,point fit with temporal smoothing
+Side prong,608,20.26667,4.057,7.950,219.670,129 55 36,point fit with temporal smoothing
+Side prong,609,20.30000,4.160,7.964,219.660,129 55 36,point fit with temporal smoothing
+Side prong,610,20.33333,4.266,7.977,219.655,129 55 36,point fit with temporal smoothing
+Side prong,611,20.36667,4.373,7.987,219.657,129 55 36,point fit with temporal smoothing
+Side prong,612,20.40000,4.480,7.994,219.665,129 55 36,point fit with temporal smoothing
+Side prong,613,20.43333,4.588,7.997,219.681,129 55 36,point fit with temporal smoothing
+Side prong,614,20.46667,4.694,7.996,219.702,129 55 36,point fit with temporal smoothing
+Side prong,615,20.50000,4.796,7.989,219.727,129 55 36,point fit with temporal smoothing
+Side prong,616,20.53333,4.890,7.972,219.755,129 55 36,point fit with temporal smoothing
+Side prong,617,20.56667,4.970,7.942,219.782,129 55 36,point fit with temporal smoothing
+Side prong,618,20.60000,5.034,7.895,219.804,129 55 36,point fit with temporal smoothing
+Side prong,619,20.63333,5.080,7.831,219.816,129 55 36,point fit with temporal smoothing
+Side prong,620,20.66667,5.106,7.750,219.816,129 55 36,point fit with temporal smoothing
+Side prong,621,20.70000,5.113,7.656,219.802,129 55 36,point fit with temporal smoothing
+Side prong,622,20.73333,5.103,7.553,219.775,129 55 36,point fit with temporal smoothing
+Side prong,623,20.76667,5.078,7.446,219.738,129 55 36,point fit with temporal smoothing
+Side prong,624,20.80000,5.041,7.341,219.696,129 55 36,point fit with temporal smoothing
+Side prong,625,20.83333,4.992,7.243,219.655,129 55 36,point fit with temporal smoothing
+Side prong,626,20.86667,4.935,7.155,219.621,129 55 36,point fit with temporal smoothing
+Side prong,627,20.90000,4.872,7.078,219.600,129 55,point fit with temporal smoothing
+Side prong,628,20.93333,4.806,7.013,219.596,129 55,point fit with temporal smoothing
+Side prong,629,20.96667,4.742,6.959,219.608,129 55,point fit with temporal smoothing
+Side prong,630,21.00000,4.683,6.916,219.635,129 55,point fit with temporal smoothing
+Side prong,631,21.03333,4.636,6.885,219.672,129 55,point fit with temporal smoothing
+Side prong,632,21.06667,4.603,6.864,219.713,129 55 36,point fit with temporal smoothing
+Side prong,633,21.10000,4.586,6.853,219.749,129 55 36,point fit with temporal smoothing
+Side prong,634,21.13333,4.583,6.848,219.777,129 55 36,point fit with temporal smoothing
+Side prong,635,21.16667,4.591,6.847,219.792,129 55 36,point fit with temporal smoothing
+Side prong,636,21.20000,4.606,6.845,219.794,129 55 36,point fit with temporal smoothing
+Side prong,637,21.23333,4.624,6.841,219.785,129 36,point fit with temporal smoothing
+Side prong,638,21.26667,4.640,6.831,219.769,129 55 36,point fit with temporal smoothing
+Side prong,639,21.30000,4.653,6.815,219.751,129 55 36,point fit with temporal smoothing
+Side prong,640,21.33333,4.663,6.793,219.732,129 55,point fit with temporal smoothing
+Side prong,641,21.36667,4.668,6.765,219.717,129 55 36,point fit with temporal smoothing
+Side prong,642,21.40000,4.670,6.732,219.707,129 55 36,point fit with temporal smoothing
+Side prong,643,21.43333,4.667,6.692,219.702,129 55 36,point fit with temporal smoothing
+Side prong,644,21.46667,4.658,6.645,219.703,129 55 36,point fit with temporal smoothing
+Side prong,645,21.50000,4.640,6.589,219.707,129 55 36,point fit with temporal smoothing
+Side prong,646,21.53333,4.612,6.524,219.713,129 55 36,point fit with temporal smoothing
+Side prong,647,21.56667,4.575,6.450,219.718,129 55 36,point fit with temporal smoothing
+Side prong,648,21.60000,4.530,6.369,219.720,129 55,point fit with temporal smoothing
+Side prong,649,21.63333,4.480,6.283,219.718,129 55 36,point fit with temporal smoothing
+Side prong,650,21.66667,4.429,6.196,219.711,129 55 36,point fit with temporal smoothing
+Side prong,651,21.70000,4.382,6.109,219.700,129 55,point fit with temporal smoothing
+Side prong,652,21.73333,4.343,6.026,219.689,129 55 36,point fit with temporal smoothing
+Side prong,653,21.76667,4.315,5.947,219.677,129 55 36,point fit with temporal smoothing
+Side prong,654,21.80000,4.297,5.872,219.667,129 55 36,point fit with temporal smoothing
+Side prong,655,21.83333,4.290,5.802,219.658,129 55 36,point fit with temporal smoothing
+Side prong,656,21.86667,4.294,5.735,219.649,129 55 36,point fit with temporal smoothing
+Side prong,657,21.90000,4.304,5.672,219.639,129 55 36,point fit with temporal smoothing
+Side prong,658,21.93333,4.320,5.611,219.627,129 55 36,point fit with temporal smoothing
+Side prong,659,21.96667,4.337,5.552,219.613,129 55 36,point fit with temporal smoothing
+Side prong,660,22.00000,4.352,5.492,219.598,129 55 36,point fit with temporal smoothing
+Side prong,661,22.03333,4.362,5.430,219.584,129 55 36,point fit with temporal smoothing
+Side prong,662,22.06667,4.365,5.364,219.573,129 55 36,point fit with temporal smoothing
+Side prong,663,22.10000,4.359,5.293,219.566,129 55 36,point fit with temporal smoothing
+Side prong,664,22.13333,4.348,5.219,219.564,129 55 36,point fit with temporal smoothing
+Side prong,665,22.16667,4.331,5.142,219.566,129 55 36,point fit with temporal smoothing
+Side prong,666,22.20000,4.314,5.066,219.573,129 55 36,point fit with temporal smoothing
+Side prong,667,22.23333,4.299,4.994,219.582,129 55 36,point fit with temporal smoothing
+Side prong,668,22.26667,4.288,4.929,219.595,129 55 36,point fit with temporal smoothing
+Side prong,669,22.30000,4.283,4.872,219.608,129 55 36,point fit with temporal smoothing
+Side prong,670,22.33333,4.283,4.823,219.622,129 55 36,point fit with temporal smoothing
+Side prong,671,22.36667,4.285,4.780,219.635,129 55 36,point fit with temporal smoothing
+Side prong,672,22.40000,4.286,4.740,219.646,129 55 36,point fit with temporal smoothing
+Side prong,673,22.43333,4.283,4.702,219.655,129 55 36,point fit with temporal smoothing
+Side prong,674,22.46667,4.275,4.663,219.661,129 55 36,point fit with temporal smoothing
+Side prong,675,22.50000,4.261,4.624,219.666,129 55 36,point fit with temporal smoothing
+Side prong,676,22.53333,4.244,4.585,219.670,129 55 36,point fit with temporal smoothing
+Side prong,677,22.56667,4.227,4.550,219.674,129 55 36,point fit with temporal smoothing
+Side prong,678,22.60000,4.214,4.521,219.682,129 55 36,point fit with temporal smoothing
+Side prong,679,22.63333,4.207,4.502,219.694,129 55 36,point fit with temporal smoothing
+Side prong,680,22.66667,4.211,4.495,219.712,129 55 36,point fit with temporal smoothing
+Side prong,681,22.70000,4.225,4.498,219.733,129 55 36,point fit with temporal smoothing
+Side prong,682,22.73333,4.245,4.511,219.757,129 55 36,point fit with temporal smoothing
+Side prong,683,22.76667,4.269,4.529,219.779,129 55 36,point fit with temporal smoothing
+Side prong,684,22.80000,4.290,4.544,219.795,129 55 36,point fit with temporal smoothing
+Side prong,685,22.83333,4.301,4.553,219.801,129 55 36,point fit with temporal smoothing
+Side prong,686,22.86667,4.299,4.549,219.795,129 55 36,point fit with temporal smoothing
+Side prong,687,22.90000,4.282,4.531,219.774,129 55 36,point fit with temporal smoothing
+Side prong,688,22.93333,4.250,4.499,219.742,129 55 36,point fit with temporal smoothing
+Side prong,689,22.96667,4.208,4.458,219.701,129 55 36,point fit with temporal smoothing
+Side prong,690,23.00000,4.162,4.414,219.654,129 55 36,point fit with temporal smoothing
+Side prong,691,23.03333,4.119,4.371,219.605,129 55 36,point fit with temporal smoothing
+Side prong,692,23.06667,4.082,4.334,219.557,129 55 36,point fit with temporal smoothing
+Side prong,693,23.10000,4.056,4.305,219.513,129 55 36,point fit with temporal smoothing
+Side prong,694,23.13333,4.039,4.285,219.472,129 55 36,point fit with temporal smoothing
+Side prong,695,23.16667,4.030,4.272,219.438,129 55 36,point fit with temporal smoothing
+Side prong,696,23.20000,4.025,4.262,219.409,129 55 36,point fit with temporal smoothing
+Side prong,697,23.23333,4.019,4.252,219.387,129 55 36,point fit with temporal smoothing
+Side prong,698,23.26667,4.009,4.240,219.372,129 55 36,point fit with temporal smoothing
+Side prong,699,23.30000,3.994,4.223,219.363,129 55 36,point fit with temporal smoothing
+Side prong,700,23.33333,3.972,4.202,219.361,129 55 36,point fit with temporal smoothing
+Side prong,701,23.36667,3.944,4.178,219.365,129 55 36,point fit with temporal smoothing
+Side prong,702,23.40000,3.911,4.152,219.375,129 55 36,point fit with temporal smoothing
+Side prong,703,23.43333,3.876,4.125,219.392,129 55 36,point fit with temporal smoothing
+Side prong,704,23.46667,3.840,4.100,219.415,129 55 36,point fit with temporal smoothing
+Side prong,705,23.50000,3.805,4.077,219.443,129 55 36,point fit with temporal smoothing
+Side prong,706,23.53333,3.772,4.057,219.477,129 55 36,point fit with temporal smoothing
+Side prong,707,23.56667,3.742,4.040,219.514,129 55 36,point fit with temporal smoothing
+Side prong,708,23.60000,3.716,4.026,219.554,129 55 36,point fit with temporal smoothing
+Side prong,709,23.63333,3.694,4.015,219.596,129 55 36,point fit with temporal smoothing
+Side prong,710,23.66667,3.676,4.007,219.638,129 55 36,point fit with temporal smoothing
+Side prong,711,23.70000,3.663,4.002,219.679,129 55 36,point fit with temporal smoothing
+Side prong,712,23.73333,3.655,3.997,219.719,129 55 36,point fit with temporal smoothing
+Side prong,713,23.76667,3.650,3.993,219.754,129 55 36,point fit with temporal smoothing
+Side prong,714,23.80000,3.645,3.988,219.782,129 55 36,point fit with temporal smoothing
+Side prong,715,23.83333,3.640,3.981,219.801,129 55 36,point fit with temporal smoothing
+Side prong,716,23.86667,3.631,3.973,219.809,129 55 36,point fit with temporal smoothing
+Side prong,717,23.90000,3.619,3.964,219.805,129 55 36,point fit with temporal smoothing
+Side prong,718,23.93333,3.603,3.957,219.791,129 55,point fit with temporal smoothing
+Side prong,719,23.96667,3.584,3.954,219.769,129 55,point fit with temporal smoothing
+Side prong,720,24.00000,3.564,3.957,219.742,129 55 36,point fit with temporal smoothing
+Side prong,721,24.03333,3.545,3.969,219.711,129 55 36,point fit with temporal smoothing
+Side prong,722,24.06667,3.526,3.990,219.680,129 55 36,point fit with temporal smoothing
+Side prong,723,24.10000,3.507,4.018,219.650,129 55 36,point fit with temporal smoothing
+Side prong,724,24.13333,3.486,4.050,219.621,129 55 36,point fit with temporal smoothing
+Side prong,725,24.16667,3.459,4.085,219.594,129 55 36,point fit with temporal smoothing
+Side prong,726,24.20000,3.425,4.118,219.572,129 55 36,point fit with temporal smoothing
+Side prong,727,24.23333,3.382,4.148,219.554,129 55 36,point fit with temporal smoothing
+Side prong,728,24.26667,3.330,4.175,219.542,129 55,point fit with temporal smoothing
+Side prong,729,24.30000,3.271,4.201,219.535,129 55,point fit with temporal smoothing
+Side prong,730,24.33333,3.210,4.229,219.533,129 55,point fit with temporal smoothing
+Side prong,731,24.36667,3.148,4.262,219.534,129 55,point fit with temporal smoothing
+Side prong,732,24.40000,3.087,4.303,219.536,129 55,point fit with temporal smoothing
+Side prong,733,24.43333,3.026,4.352,219.538,129 55,point fit with temporal smoothing
+Side prong,734,24.46667,2.960,4.408,219.540,129 55,point fit with temporal smoothing
+Side prong,735,24.50000,2.879,4.463,219.540,129 55,point fit with temporal smoothing
+Side prong,736,24.53333,2.769,4.510,219.540,129 55,point fit with temporal smoothing
+Side prong,737,24.56667,2.619,4.540,219.537,129 55,point fit with temporal smoothing
+Side prong,738,24.60000,2.416,4.543,219.533,129 55,point fit with temporal smoothing
+Side prong,739,24.63333,2.156,4.517,219.526,129 55,point fit with temporal smoothing
+Side prong,740,24.66667,1.843,4.461,219.515,129 55,point fit with temporal smoothing
+Side prong,741,24.70000,1.488,4.384,219.499,129 55,point fit with temporal smoothing
+Side prong,742,24.73333,1.110,4.296,219.477,129 55,point fit with temporal smoothing
+Side prong,743,24.76667,0.727,4.208,219.449,129 55,point fit with temporal smoothing
+Side prong,744,24.80000,0.356,4.131,219.417,129 55,point fit with temporal smoothing
+Side prong,745,24.83333,0.007,4.069,219.383,129 55,point fit with temporal smoothing
+Side prong,746,24.86667,-0.320,4.026,219.352,129 55,point fit with temporal smoothing
+Side prong,747,24.90000,-0.625,3.999,219.328,129 55,point fit with temporal smoothing
+Side prong,748,24.93333,-0.911,3.988,219.317,129 55 36,point fit with temporal smoothing
+Side prong,749,24.96667,-1.177,3.993,219.320,129 55,point fit with temporal smoothing
+Side prong,750,25.00000,-1.421,4.018,219.338,129 55,point fit with temporal smoothing
+Side prong,751,25.03333,-1.640,4.065,219.369,129 55,point fit with temporal smoothing
+Side prong,752,25.06667,-1.829,4.134,219.406,129 55,point fit with temporal smoothing
+Side prong,753,25.10000,-1.987,4.225,219.444,129 55,point fit with temporal smoothing

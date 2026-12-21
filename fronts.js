@@ -124,9 +124,9 @@ const GroundFront=(()=>{
   const arc=[
    [84,63,193,120,101,371],[106,116,284,139,118,339],
    [129,86,313,151,112,342],[154,89,318,125,145,352],
-   [177,100,302,105,129,376],[201,79,259,112,166,354],
-   [225,91,248,128,140,364],[249,94,243,115,119,377],
-   [272,81,249,97,111,366],[292,90,232,90,109,359]
+   [177,100,284,105,129,376],[201,79,221,115,166,354],
+   [225,79,181,128,140,364],[249,81,147,115,119,377],
+   [272,74,155,97,111,366],[292,82,205,90,109,359]
   ];
   for(const [angle0,origin,dest,top,tall,start]of arc){
    const f=limit((n-start)/(1042-start)),on=ease((n-start)/80);
@@ -134,9 +134,12 @@ const GroundFront=(()=>{
    const angle=(angle0+3.74*Math.sin(f*3+angle0))*Math.PI/180;
    const nx=Math.sin(angle),ny=Math.cos(angle),s=1-(1-f)**1.6;
    const r=mix(origin,dest,s),h=on*(24+ease(f*2)*(mix(top,tall,ease(f))*.85));
+   // The western photograph still shows the faces of the two river
+   // towers below their crowns. Hold the taller inferred rolls inland.
+   const west=angle0>=224&&angle0<=292?1:0;
    for(let i=0;i<4;i++){
     const t=i/3,q=r*(.34+.66*t),w=on*(42+f*18+Math.cos(angle0+i)*6);
-    const H=h*(.86+.135*Math.cos(i*2.22+angle0+f*3.33));
+    const H=h*(.86+.135*Math.cos(i*2.22+angle0+f*3.33))*(1-.39*west*ease((t-.36)/.59));
     swell(q*nx,q*ny,H*.31,w,w,H*.65);
     const az=angle0+2.1*f+i*2.8;
     swell(q*nx+ny*Math.sin(az)*w*.72,q*ny-nx*Math.sin(az)*w*.72,H*.62,w*.6,w*.55,H*.42);
@@ -144,7 +147,8 @@ const GroundFront=(()=>{
    for(let i=0;i<5;i++){
     const q=r+on*(31+7*Math.sin(angle0*3.34+i*2.5+f*3)),a=(i-2)*22;
     const w=on*(25+5*Math.sin(i*4.221+angle0));
-    swell(q*nx+a*ny,q*ny-a*nx,h*.19,w,w*1.1,h*(.27+.09*Math.sin(i*2.399+angle0+f*3)));
+    const toe=h*(1-.68*west);
+    swell(q*nx+a*ny,q*ny-a*nx,toe*.19,w,w*1.1,toe*(.27+.09*Math.sin(i*2.399+angle0+f*3)));
    }
   }
  }

@@ -15,7 +15,7 @@ const Comparison=(()=>{
   return [a.start,b.start+b.samples.length-1];
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
- const fallback=()=>view===1?156:view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
+ const fallback=()=>view===2&&valid(129,Math.round(t))?129:view===1?156:view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:view===0&&chapter===9?(valid(27,Math.round(t))?27:123):146;
  const exposureTime=frame=>library[key].origin+(frame+.075)/library[key].rate;
  const exposureIndex=sec=>(sec-library[key].origin)*library[key].rate;
  function frameAt(id,n){

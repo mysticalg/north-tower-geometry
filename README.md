@@ -10,7 +10,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 - **Overview** shows the estimated cloud, tower, debris and remnants in a common coordinate system. Turn on **Tracked features** to see short paths from the multi-view analysis. Turn off the cloud layers to examine the tracks alone.
 - [Antenna tilt](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=6&t=0) follows the two bright sections of the shaft. **Tracked features** adds the path of the upper band.
 - **Debris** follows a broad open frame and a smaller turning object. **Cloud and tower** adds context. Hatching shows where the estimated geometry obscures a piece.
-- **Remnants** follows exposed edges after the main descent. Widths are illustrative and missing observations can leave gaps.
+- **Remnants** follows the moving edges above the dust. **Inner branches** shows how the side prong and inner upright shift relative to the tall tip. Toggle **Reconstructed frame** to switch between the connected model and the original tracked sections. Turn off **Lower silhouettes** to isolate the mesh.
 - [Hanging puffs](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=7&t=252&features=1) follows the bright tuft. **Tracked features** reveals the nearest supported positions of the bright rim and the shorter dark finger.
 - [Chimney](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=8&t=420) stays on the upright column past the original 14-second boundary. [Downwind plume](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=9&t=900) holds the wider arc. Play, scrub or step through the full 34.73 seconds from any of these cameras.
 - [Descending fork](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=11&t=374) follows a narrow downward curve at the front of the cloud. [Ground front](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=10&t=856) shows the later rolls. Use **Nearby roofs** for scale. Press C to compare these moments with ABC NewsCopter 7. Switch on **Tracked features** for projected landmarks.
@@ -49,7 +49,15 @@ The ground layer uses eight moving regions with independent crest heights, forwa
 
 Visible heights help constrain the upper surface. The path approaching each visible section, hidden spread at street level, extent behind the site and smaller eddies are illustrative. This is a surface reconstruction and does not calculate air pressure, density or flow around individual obstacles. Eleven simplified roof volumes provide visual occlusion and scale using the [2001 Manhattan aerial survey](https://data.cityofnewyork.us/City-Government/2001-Orthoimagery-Manhattan/mx2v-5myb) and selected surviving structures from the later [NYC 3D building model](https://data.cityofnewyork.us/City-Government/3-D-Building-Model/tnru-abg2/about_data). The former 7 WTC roof is approximated separately. The volumes omit much of the skyline and do not reproduce all architectural details or damage in 2001.
 
-The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. This broader region may include dust and cannot be identified as a solid object.
+### Exposed frame
+
+The [street sightline](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=13&t=785) uses the roof edge of the former 7 WTC and the tall and short tips. The [river skyline](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=12&t=803) uses the spacing and heights of three waterfront roofs and the tall tip. Both are approximate camera matches to supplied stills. The times are representative, since several instants fit the same image.
+
+The moving mesh in [Inner branches](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=5&t=734) is attached to five vertical profiles. Its top sections use the tall shaft, the short upright, a side edge and two additional [tip series](data/spire.csv). The side prong has 212 estimates from 18.07 to 25.10 seconds. The point fits use recordings 129 and 55, with 36 providing another view where available. One sample uses 129 and 36 alone. During the shared clear interval, a separate check in the ABC close view showed a median projected separation of about two metres at tower scale. This includes errors in camera pose, synchronization and choosing the visible end.
+
+The inner upright has 255 estimates from 18.47 to 30.47 seconds, with gaps. Of these, 178 use the regular point fit. For 77 additional samples the ABC West Street view (1) and E.C. Norbro (55) constrain the lateral position, and 55 sets the height. The labels and CSV omit gaps. The mesh interpolates across them and continues into the screened lower region. The lower profile follows changing silhouette support before blending into an inferred wider base. The number of visible edges does not establish the number or identity of structural columns. The broken ends, cross-members, depth and hidden continuation are illustrative.
+
+The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. The lowest supported band guides the position and spread of an estimated dust transition below it. This broader region may include dust and cannot be identified as a solid object.
 
 The public edition contains viewer code, numerical geometry, source labels and reference links. Source recordings, stills, audio and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
 
@@ -76,6 +84,7 @@ In Follow mode the two sides share a perspective projection, a time mapping and 
 | [data/fork.csv](data/fork.csv) and [data/fronts.csv](data/fronts.csv) | Supported edge coordinates, angular coverage, recording IDs and discrepancies for the descending tip and ground rolls |
 | data/fronts.json and fronts.js | Local ridge sections, eight fitted edge paths, reference roof meshes and interpolated low cloud geometry |
 | data/remnants.json and data/profiles.deflate | Estimated vertical sections and sparse silhouette support |
+| data/spire.json and data/spire.csv | Five time-varying profiles with 34 height samples each, plus two additional tip series. Positions in the JSON use centimetres with offsets from the previous row after the initial sample. The CSV gives world coordinates in metres and source IDs. |
 | data/cameras.json and compare.js | Source filenames, per-sample frame numbers, sensor transforms, camera axes, stream controls and comparison layouts |
 | field.js and render.js | Estimated cloud surface, WebGL 2 renderer, depth test and geometry interpolation |
 | objects.js and app.js | Debris meshes, study controls and playback |

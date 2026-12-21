@@ -433,9 +433,15 @@ const cloudVS=`#version 300 es
 `+common+`
 layout(location=0) in vec3 p;
 layout(location=1) in vec2 w;
-uniform float radius,phase;
+uniform float radius,phase,strength,softEnd;
 out float a;
-void main(){vec3 q=B*(p-target);a=mix(w.x,w.y,phase);gl_Position=project(q);gl_PointSize=radius*(.65+.48*a);}`;
+void main(){
+ float r=fract(52.982*fract(dot(p,vec3(.06711056,.00583715,.062973))));
+ vec3 v=p+vec3(.42,.42,.86)*vec3(r-.5,fract(37.*r)-.5,fract(17.*r)-.5);
+ vec3 q=B*(v-target);
+ a=mix(w.x,w.y,phase)*strength*mix(1.,smoothstep(212.,226.,v.z+.94*r),softEnd);
+ gl_Position=project(q);gl_PointSize=radius*(.82+.42*a);
+}`;
 const cloudFS=`#version 300 es
 precision highp float;
 in float a;
@@ -728,6 +734,8 @@ function setup(canvas,data,invalidate=()=>{}){
   sizes.forEach((dim,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,dim,gl.FLOAT,false,sizes.reduce((a,b)=>a+b)*4,pos*4);pos+=dim});
   gl.bindVertexArray(null);return [a,b];
  };
+ const drift=Spire.dust(gl,program,setupBuffer,common,data.spire);
+ const structure=Spire.mount(gl,program,setupBuffer,common,data.spire);
  const lower=lowerField(gl,program,setupBuffer,base,data.ground);
  const context=blocks(gl,program,setupBuffer,data.ground.roofs);
  const volume=cloudField(gl,program,setupBuffer,data.scene,data.ridges,data.parts);
@@ -808,7 +816,7 @@ function setup(canvas,data,invalidate=()=>{}){
   gl.uniform1f(u.blendN,frac);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
   gl.drawArrays(gl.TRIANGLES,0,3);
   let mesh=rows.flatMap((row,k)=>build(row,k));
-  for(let i=0;i<remnants.length;i++)bars(remnants[i],i,mesh);
+  for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
@@ -818,7 +826,9 @@ function setup(canvas,data,invalidate=()=>{}){
    }
    gl.depthFunc(gl.LEQUAL);gl.uniform1i(u.hidden,0);gl.drawArrays(gl.TRIANGLES,0,mesh.length/9);
   }
+  if(opts.structure)structure(t,opts.inspection,use);
   if(opts.roofs)context(use);
+  if(veil&&opts.structure)drift(t,use,opts.inspection);
   const h=data.steel.hull,k=Math.floor((t-h.ns[0])/2);
   if(veil&&data.shell&&k>=0&&k<h.ns.length){
    const u=use(cloud);
@@ -834,7 +844,9 @@ function setup(canvas,data,invalidate=()=>{}){
     }
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW);cloudCount=pos.length/5;
    }
-   gl.uniform1f(u.phase,(t-h.ns[k])/2);gl.uniform1f(u.radius,Math.min(22,Math.max(2,canvas.height/span*1.51)));
+   gl.uniform1f(u.softEnd,opts.structure?Math.min(1,Math.max(0,(t-916)/38)):0);
+   gl.uniform1f(u.strength,opts.structure?Math.min(.72,.078+.642*Math.max(0,(t-943)/36)):1);
+   gl.uniform1f(u.phase,(t-h.ns[k])/2);gl.uniform1f(u.radius,Math.min(62,Math.max(2,canvas.height/span*1.57)));
    gl.depthMask(false);gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.POINTS,0,cloudCount);
   }
   gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
