@@ -1,7 +1,7 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
 // The wake of fragment A is attached to its estimated path. Unobserved folds are illustrative.
-function makeField(shape, ridgeFit) {
-const NX=156, NZ=164, pitch=2.65, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+function makeField(shape, ridgeFit, refinement=1) {
+const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let volume;
 // Sample the spatiotemporal displacements found in the 10 image sequences.
 function displ(n,s,a,ch){
@@ -25,15 +25,15 @@ function knot(row,t){
 }
 function puff(x,y,z,r){
  if(r<.72||z+r<3||z-r>422)return
- x=x/pitch+77.5;y=y/pitch+77.5;z=z/pitch+2.5
- const R=r/pitch,D=R+3.65,Q=D*D
+ x=x/pitch+NX*.5-.5;y=y/pitch+NX*.5-.5;z=z/pitch+3*refinement-.5
+ const R=r/pitch,D=R+3.65*refinement,Q=D*D
  const zl=Math.max(0,Math.ceil(z-D)),zh=Math.min(NZ-1,Math.floor(z+D))
  const yl=Math.max(0,Math.ceil(y-D)),yh=Math.min(NX-1,Math.floor(y+D))
  for(let h=zl;h<=zh;h++)for(let j=yl;j<=yh;j++){
   let b=(h-z)*(h-z)+(j-y)*(j-y);if(b>Q)continue
   const dx=Math.sqrt(Q-b),st=Math.max(0,Math.ceil(x-dx)),en=Math.min(NX-1,Math.floor(x+dx)),idx=(h*NX+j)*NX
   for(let i=st;i<=en;i++){
-   let v=128+(Math.sqrt(b+(i-x)*(i-x))-R)*34
+   let v=128+(Math.sqrt(b+(i-x)*(i-x))-R)*34/refinement
    if(v<volume[idx+i])volume[idx+i]=Math.max(0,v)
   }
  }

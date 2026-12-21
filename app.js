@@ -16,6 +16,7 @@ const pages=[
 ];
 const prefs={dust:true,plume:true,debris:true,tower:true,features:false,frame:true,small:true,paths:true,context:false,guides:true,veil:true,labels:true,traces:true};
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=true,az=-20,elev=-5,span=373,pan=0,z=274;
+let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
 let W,H,dpr,px,py,scalePx,project,rows=[],remnants=[],featureCount=0,reticle=null;
 const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('scrub');
@@ -53,7 +54,10 @@ async function boot(){
   const [scene,parts,steel,profiles,ridges]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin')]);
   d={scene,parts,steel,profiles,ridges};credits();
   $('loadText').textContent='Preparing 3D geometry…';
-  graphics=Graphics.setup(world,d);
+  graphics=Graphics.setup(world,d,invalidate);
+  const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
+  try{let q=localStorage.getItem('wtc.geometry.quality');if(['native','fine'].includes(q))quality=q}catch(e){}
+  $('quality').value=quality;
   choose(0);restore();bind();
   loaded=true;render();$('loader').hidden=true;
   window.study={get time(){return t},get mode(){return view},get ready(){return loaded&&!!motion&&!!d.shell},get fps(){return hz},get count(){return frames},get camera(){return [az,elev,span,pan,z]},get scale(){return resolution},get error(){return graphics.gl.getError()}};
@@ -160,7 +164,8 @@ function animate(now){
   paintCount++;
   if(now-tStart>=850){
    hz=Math.round(1000*(paintCount-(hz?0:1))/(now-tStart));
-   if(hz<55&&resolution>.42&&view!==2)resolution=Math.max(.42,resolution*Math.max(.69,Math.sqrt(Math.max(10,hz)/62)));
+   if(quality==='auto'&&hz<55&&resolution>.55&&view!==2)resolution=Math.max(.55,resolution*Math.max(.72,Math.sqrt(Math.max(10,hz)/62)));
+   else if(quality==='auto'&&hz>=60&&resolution<1)resolution=Math.min(1,resolution+.04);
    paintCount=0;tStart=now;
   }
   invalidate();
@@ -173,9 +178,13 @@ function fitCamera(){
   W=w;H=heightCSS;dpr=devicePixelRatio||1;const r=Math.min(2,dpr);
   canvas.width=Math.round(W*r);canvas.height=Math.round(H*r);ctx.setTransform(r,0,0,r,0,0);ticks()
  }
- const size=resolution*Math.min(dpr,1920/W,1220/H);
+ const cap=quality==='fine'?16777216:quality==='native'?33554432:running?8820000:9437184;
+ const wanted=quality==='native'?dpr:quality==='fine'?2*dpr:running?resolution*dpr:Math.max(dpr,2);
+ const size=Math.min(wanted,maxCanvas/W,maxCanvas/H,Math.sqrt(cap/(W*H)));
  const width=Math.max(1,Math.round(W*size)),height=Math.max(1,Math.round(H*size));
  if(world.width!==width||world.height!==height){world.width=width;world.height=height}
+ const pxText=world.width+' × '+world.height;
+ if($('pixels').textContent!==pxText){$('pixels').textContent=pxText;$('quality').title='3D render at '+pxText+' pixels'}
  const mobile=smallScreen(),tall=W<675&&H>530;
  const a=az*deg,e=elev*deg;
  const R=[-Math.cos(a),Math.sin(a),0],D=[Math.sin(a)*Math.cos(e),Math.cos(a)*Math.cos(e),Math.sin(e)],V=cross(D,R);
@@ -366,7 +375,7 @@ function render(){
   if(!a||!b||!f)return a;
   const v=a.slice();v[0]=a[0].length===3||b[0].length===3?blend(a[0],b[0],f):interpolateLine(a[0],b[0],f);v[5]=a[5]+(b[5]-a[5])*f;return v
  }):[];
- graphics.draw({...opts,t,flags,rows,remnants,veil:view===2&&prefs.veil});
+ graphics.draw({...opts,t,flags,rows,remnants,veil:view===2&&prefs.veil,precise:!running});
  annotations();updateUI();frames++;needs=false;
 }
 function hidePanel(){
@@ -420,6 +429,7 @@ async function share(){
  try{await navigator.clipboard.writeText(s);toast('Link copied with time and camera position.')}catch(e){toast('View saved to the address bar. Copy the URL to share it.')}
 }
 function bind(){
+ $('quality').onchange=()=>{quality=$('quality').value;resolution=1;try{localStorage.setItem('wtc.geometry.quality',quality)}catch(e){}invalidate()};
  all('#views button').forEach((b,i)=>b.onclick=()=>{choose(i);hidePanel()});
  all('#speeds button').forEach(b=>b.onclick=()=>{rate=+b.dataset.rate;if(running)start();else transport()});
  $('menu').onclick=()=>{$('menu').setAttribute('aria-expanded',String($('panel').classList.toggle('show')))};
@@ -450,6 +460,6 @@ function bind(){
  });
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)pause()});
  world.addEventListener('webglcontextlost',e=>{e.preventDefault();pause();loaded=false;$('loader').hidden=false;$('loadText').textContent='The graphics context was suspended. Restoring the scene…'});
- world.addEventListener('webglcontextrestored',()=>{graphics=Graphics.setup(world,d);loaded=true;invalidate();$('loader').hidden=true});
+ world.addEventListener('webglcontextrestored',()=>{graphics=Graphics.setup(world,d,invalidate);loaded=true;invalidate();$('loader').hidden=true});
 }
 boot();

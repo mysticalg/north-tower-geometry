@@ -14,6 +14,8 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 The common clock has 30 sample positions per second. Quarter-speed playback targets 60 display frames per second by interpolation. Device performance and refresh rate affect playback.
 
+In **Auto**, the drawing resolution can decrease during playback and rises when paused. **Native** locks to display density within browser limits. **2× detail** uses supersampling, subject to the size of the drawing buffer. The readout shows the actual render dimensions. The paused dust field can refine from 156 × 156 × 164 to 312 × 312 × 328 cells. This sharpens the modeled surface without adding observations.
+
 ## Reading the evidence
 
 The coordinate system uses the tower faces as axes. Positive X is tower east, positive Y is tower north and Z is height above the concourse in metres. The compass gives the geographic bearing of the observing position. Time is relative to the estimated onset of movement.

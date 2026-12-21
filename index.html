@@ -61,6 +61,10 @@
     <div id="speeds" role="group" aria-label="Playback speed"><button data-rate=".25" aria-pressed="true">0.25×</button><button data-rate=".5">0.5×</button><button data-rate="1">1×</button></div>
     <button id="repeat" aria-label="Loop playback" title="Loop this interval" aria-pressed="true"><svg><use href="#i-repeat"/></svg></button>
     <span id="fps" class="mono"></span>
+    <label id="qualityBadge" title="Auto sharpens still frames and adapts during playback. Native holds the display resolution. 2× supersamples for inspection.">
+     <select id="quality" aria-label="Render resolution"><option value="auto">Auto</option><option value="native">Native</option><option value="fine">2× detail</option></select>
+     <span id="pixels" class="mono"></span>
+    </label>
     <button id="nextView"></button>
   </div>
  </footer>
@@ -77,6 +81,7 @@
   <p><b>Debris.</b> Colors separate a broad, open frame and a smaller turning fragment. The lower edge, principal direction and motion are fitted to visible features. Some openings can be seen in the closer view by Bob and Bri. Cross sections, thickness and hidden faces are less certain. Hatching marks fragments behind an estimated surface. In the debris view you can isolate the two objects.</p>
   <p><b>Remnants.</b> These ridges project above the dust after the main descent. Widths show the visible ridges. They do not establish the number or identity of individual columns. Fainter points show the region supported by silhouettes. A gap means the estimate was unavailable.</p>
   <p><b>Playback.</b> The common timeline uses 30 samples per second. At 0.25× the viewer targets 60 display frames per second by interpolating geometry. Pause or use the arrow keys to return to a whole sample. The original cameras have different frame rates and some repeat frames.</p>
+  <p><b>Resolution.</b> Auto supersamples still frames and adapts during playback. Native keeps the screen's pixel density. 2× detail draws a larger image for inspection and may lower the frame rate. The readout shows the actual drawing buffer. The device and browser limit its size. A sharper render cannot recover hidden details.</p>
   <h3>Reference geometry</h3>
   <p>Axes follow the tower faces with height measured from the concourse. The compass uses geographic bearings. Reference dimensions and orientation come from the <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-5av1.pdf#page=129" target="_blank" rel="noopener noreferrer">NIST visual evidence report</a> and <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-2bv1.pdf#page=259" target="_blank" rel="noopener noreferrer">structural reference axes</a>. The <a href="https://data.cityofnewyork.us/City-Government/2001-Orthoimagery-Manhattan/mx2v-5myb" target="_blank" rel="noopener noreferrer">2001 NYC aerial survey</a> and selected surviving roofs in the later <a href="https://data.cityofnewyork.us/City-Government/3-D-Building-Model/tnru-abg2/about_data" target="_blank" rel="noopener noreferrer">NYC building model</a> help check camera positions.</p>
   <h3>Footage credits</h3>

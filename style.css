@@ -129,3 +129,11 @@ a{color:var(--teal)}
 @media(max-height:530px){nav{top:9px;width:auto;max-width:295px}#menu{top:57px}#tools{top:62px}#panel{top:92px;max-height:calc(100% - 194px)}#dial{width:53px;height:53px}footer{padding-top:17px;padding-bottom:7px}#ticks{display:none}#fps{display:none}.zoom button:not(#reset){display:none}#play{width:32px;height:32px}#play svg{width:18px}#display{font-size:10px}#line{min-height:12px}}
 @media(max-width:355px){#screen{display:none}#speeds button{padding:6px}footer{padding-left:9px;padding-right:9px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#qualityBadge{display:flex;align-items:center;gap:9px;white-space:nowrap}
+#quality{padding:6px 7px;border-radius:6px;border:1px solid var(--edge);background:#13232e;color:#d7e8ee;font-size:12px;cursor:pointer}
+#pixels{color:#9ab0bf;font-size:11px}
+@media(max-width:1190px){#nextView{display:none}#qualityBadge{margin-left:auto}}
+@media(max-width:948px){#qualityBadge{gap:5px}#pixels{display:none}.transport{gap:9px}}
+@media(max-width:800px){#qualityBadge{margin-left:0}}
+@media(max-width:675px){#qualityBadge{position:absolute;right:14px;top:-25px;gap:6px;flex-direction:row-reverse}#quality{font-size:10px;padding:4px}#pixels{display:block;font-size:10px}#fps{top:6px}.transport{gap:2px}}
+@media(max-height:530px){#qualityBadge{display:flex;position:static;margin-left:0}#pixels{display:none}#quality{padding:4px;font-size:10px}#time span{display:none}}

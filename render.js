@@ -17,7 +17,8 @@ uniform vec2 res;
 uniform vec3 band;
 uniform int flags;
 uniform sampler2D profile;
-uniform sampler3D noiseMap,sliceA,sliceB;
+uniform sampler3D noiseMap,sliceA,sliceB,fineSlice;
+uniform bool fineMode;
 out vec4 color;
 const vec3 sun=vec3(.557,.296,.776);
 float noise1(vec3 p){return textureLod(noiseMap,p/64.,0.).r-.5;}
@@ -67,7 +68,7 @@ float dust(vec3 p){
  float outside=max(length(p.xy)-max(68.,t*11.+46.),max(p.z-400.,band.z-61.-p.z));
  if(outside>14.)return outside;
  vec3 uvw=clamp((p/2.65+vec3(78.,78.,3.))/vec3(156.,156.,164.),vec3(.0035),vec3(.9965));
- float s=mix(textureLod(sliceA,uvw,0.).r,textureLod(sliceB,uvw,0.).r,blendN);
+ float s=fineMode?textureLod(fineSlice,uvw,0.).r:mix(textureLod(sliceA,uvw,0.).r,textureLod(sliceB,uvw,0.).r,blendN);
  float d=max((s*255.-128.)*(2.65/34.),outside);
  float zcut=max(p.z-band.x,band.z-p.z);
  if(t>1.77&&zcut<17.){
@@ -231,7 +232,7 @@ function fields(scene,ridge,parts){
   return buffer.get(n);
  }
 }
-function setup(canvas,data){
+function setup(canvas,data,invalidate=()=>{}){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
  if(!gl)throw Error('WebGL 2 is required. Turn on hardware acceleration and reload.');
  const shader=(t,s)=>{const a=gl.createShader(t);gl.shaderSource(a,s);gl.compileShader(a);return a};
@@ -267,6 +268,31 @@ function setup(canvas,data){
  const noise=new Uint8Array(64**3);for(let k=0;k<noise.length;k++){state=(Math.imul(state,1664525)+1013904223)>>>0;noise[k]=state>>>24}
  texture(0,'profile',226,421,0,data.profiles);texture(1,'noiseMap',64,64,64,noise);
  texture(2,'sliceA',156,156,164,null);texture(3,'sliceB',156,156,164,null);
+ // Compute a denser volume for a paused sample away from the playback queue.
+ // One texture is retained. A moving playhead cancels stale requests.
+ let detailWorker=null,detailFrame=-1,desired=-1,working=-1,delay=0,allocated=false;
+ try{
+  if(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)>=328){
+   texture(4,'fineSlice',1,1,1,null);
+   const code=makeField.toString()+'\nlet solve;onmessage=({data:k})=>{if(typeof k!=="number"){solve=makeField(k.scene,k.ridge,2);return}const a=solve(k);postMessage([k,a],[a.buffer])}';
+   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+   detailWorker=new Worker(url);URL.revokeObjectURL(url);
+   detailWorker.postMessage({scene:data.scene,ridge:data.ridges});
+   detailWorker.onmessage=({data:[n,vol]})=>{
+    working=-1;
+    if(desired!==n){ask();return}
+    gl.activeTexture(gl.TEXTURE4);
+    if(!allocated){gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,312,312,328,0,gl.RED,gl.UNSIGNED_BYTE,vol);allocated=true}
+    else gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,312,312,328,gl.RED,gl.UNSIGNED_BYTE,vol);
+    detailFrame=n;invalidate();
+   };
+   detailWorker.onerror=()=>{detailWorker.terminate();detailWorker=null;working=-1};
+  }else gl.uniform1i(base.loc.fineSlice,2);
+ }catch(e){detailWorker=null;gl.uniform1i(base.loc.fineSlice,2)}
+ function ask(){
+  if(!detailWorker||desired<0||working>=0||detailFrame===desired)return;
+  working=desired;detailWorker.postMessage(desired);
+ }
  function upload(n){
   const k=n%2;if(vols[k]===n)return;
   const v=src(n);gl.activeTexture(gl.TEXTURE2+k);gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,156,156,164,gl.RED,gl.UNSIGNED_BYTE,v);vols[k]=n;
@@ -281,7 +307,11 @@ function setup(canvas,data){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const u=use(base),v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
-  if(flags&2){upload(n);if(s>.0001&&n!==m)upload(m)}
+  const goal=opts.precise&&(flags&2)&&s<.0001?n:-1;
+  if(goal!==desired){desired=goal;clearTimeout(delay);if(goal>=0)delay=setTimeout(ask,115)}
+  const detailed=goal>=0&&detailFrame===goal;
+  gl.uniform1i(u.fineMode,detailed?1:0);
+  if((flags&2)&&!detailed){upload(n);if(s>.0001&&n!==m)upload(m)}
   const bands=data.scene.bands;
   gl.uniform3fv(u.band,bands[n].map((x,k)=>x+(bands[m][k]-x)*s));
   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,v/30);gl.uniform1f(u.tick,v);
@@ -318,7 +348,7 @@ function setup(canvas,data){
   }
   gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  }
- return {draw,gl};
+ return {draw,gl,get fineFrame(){return detailFrame}};
 }
 return {setup};
 })();
