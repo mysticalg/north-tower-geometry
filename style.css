@@ -166,6 +166,13 @@ a{color:var(--teal)}
 .sourceMeta,.pairButtons{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .sourceMeta{margin:10px 1px;color:#a4bccc;font-size:11px}
 #sourceFrame{font:10px var(--mono)}
+#footage{display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;font-size:12px;border:1px solid #a6cfd332;border-radius:6px;background:#7da9bd0f}
+#footage span{display:flex;gap:6px;align-items:center;font:11px var(--mono);color:#b0c4cf}
+#footage span:after{content:"";width:24px;height:14px;border-radius:7px;background:radial-gradient(circle at 7px,#cad8df 4px,transparent 5px),#445664}
+#footage[aria-pressed=true] span{color:var(--teal)}
+#footage[aria-pressed=true] span:after{background:radial-gradient(circle at 17px,#173538 4px,transparent 5px),var(--teal)}
+#footage:hover{border-color:var(--teal)}
+#filmLayout{margin-top:5px}
 .pairButtons button,#retry{border:1px solid #a6cfd332;background:#7da9bd0f;border-radius:6px;padding:5px 8px;font-size:12px}
 .pairButtons button:first-child{flex:1}
 .pairButtons button[aria-pressed=true]{background:#214247}

@@ -5,7 +5,7 @@ const Comparison=(()=>{
  let library,enabled=false,sbs=false,swapped=false,split=null,chosen=0,key=0,mode=-1;
  let video,stage,divider,state,picker,failed=false,awaiting=false,ready=false;
  let wanted=-1,requestTime=0,serial=0,attempt=0,delayMessage=0,clock=null,server=0,presented=-1,callback=0;
- let preroll=-1;
+ let preroll=-1,footage=true;
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
@@ -71,11 +71,12 @@ const Comparison=(()=>{
   presented=-1;callback=0;preroll=-1;
   serial++;clearTimeout(attempt);clearTimeout(delayMessage);
   key=0;ready=failed=awaiting=false;clock=null;wanted=-1;
-  video.pause();video.removeAttribute('src');video.load();video.style.visibility='hidden';
+  if(video.hasAttribute('src')){video.pause();video.removeAttribute('src');video.load()}
+  video.style.visibility='hidden';message('');
   $('retry').hidden=true;
  }
  function problem(msg){
-  if(!enabled||!key||failed)return;
+  if(!enabled||!footage||!key||failed)return;
   if(server+1<hosts.length){load(key,server+1);invalidate();return}
   failed=true;ready=awaiting=false;clearTimeout(attempt);clearTimeout(delayMessage);clock=null;
   video.pause();video.style.visibility='hidden';$('retry').hidden=false;
@@ -88,6 +89,7 @@ const Comparison=(()=>{
   const url=hosts[via]+'WTC_1_200_Collapse/'+encodeURIComponent(item.file);
   picker.value=String(id);picker.title=picker.selectedOptions[0]?.textContent||item.name;
   $('origin').href='https://archive.org/details/WTC_1_200_Collapse/'+encodeURIComponent(item.file);
+  if(!footage){$('sourceFrame').textContent='Model only';return}
   $('sourceFrame').textContent='Connecting…';
   message(via?'Trying another Archive server…':'Loading '+item.name+'…');
   const [w,h]=item.wh,[x,y,r,b]=item.crop;
@@ -107,11 +109,17 @@ const Comparison=(()=>{
   }
   attempt=setTimeout(()=>{if(run===serial&&!ready)problem('Recording timed out. Try another view.')},via===2?23000:10500);
  }
+ function showFootage(){
+  stage.hidden=divider.hidden=!enabled||!footage;
+  $('filmLayout').hidden=!footage;
+  press($('footage'),footage);
+  $('footage').querySelector('span').textContent=footage?'On':'Off';
+ }
  function set(id,layout=sbs){
   if(!library)return;
   enabled=!!id;sbs=layout;chosen=+id||0;mode=-1;
   press($('compare'),enabled);press($('side'),sbs);press($('swap'),swapped);
-  $('sourceBox').hidden=stage.hidden=divider.hidden=!enabled;
+  $('sourceBox').hidden=!enabled;showFootage();
   cameraUI();
   if(!enabled){release();if(running)start()}
   else{populate();$('panel').scrollTop=0}
@@ -185,7 +193,7 @@ const Comparison=(()=>{
   clock=null;invalidate();
  }
  function reveal(){
-  if(failed||!enabled||video.seeking||video.readyState<2||wanted<0)return;
+  if(failed||!enabled||!footage||video.seeking||video.readyState<2||wanted<0)return;
   if(preroll>=0){
    if(video.paused){
     const run=serial;video.playbackRate=.25;
@@ -204,6 +212,9 @@ const Comparison=(()=>{
   if(video.playbackRate!==rate)video.playbackRate=rate;
   if(video.paused){
    const run=serial;
+   // A full-resolution first draw can take longer than a video frame.
+   // Anchor the model before playback starts so that interval is counted.
+   clock={origin:t,start:video.currentTime,speed:rate};
    awaiting=true;
    video.play().catch(err=>{
     if(run===serial&&running&&err.name!=='AbortError')problem('Playback unavailable. Retry or choose another view.')
@@ -233,7 +244,7 @@ const Comparison=(()=>{
  // A paused single-step is presented once. Brief adjacent seeks can complete
  // before the WebGL draw, so the source and geometry change together.
  function prepare(){
-  if(!enabled)return true;
+  if(!enabled||!footage)return true;
   const p=ensure();if(failed)return true;
   const f=library[key].rate,goal=exposureTime(p.frame);
   if(!running){
@@ -251,7 +262,7 @@ const Comparison=(()=>{
  // The media clock is authoritative while playing. Buffering pauses the
  // animation. Interpolate the 30 Hz model at the display refresh rate.
  function advance(now){
-  if(!enabled||failed)return null;
+  if(!enabled||!footage||failed)return null;
   if(mode!==view||!key||!ready||video.paused||video.seeking||video.readyState<2){
    if(ready&&video.paused)playMovie();
    return t;
@@ -264,6 +275,7 @@ const Comparison=(()=>{
   return Math.max(t,next)
  }
  function align(w,h,center,cy){
+  if(!footage)return {model:center,media:center,half:0,visible:null};
   const mobile=smallScreen();
   const a=mobile?0:Math.min(272,w*.236),b=mobile?0:Math.min(106,w*.095);
   const mid=(w+a-b)*.5,half=(w-a-b)*.5;
@@ -294,8 +306,10 @@ const Comparison=(()=>{
   const u=L0*(a*rx+b*ry)+dx,v=L0*(c*rx+sy*ry)+dy;
   const A=sy*scale,B=c*scale,C=-b*scale,E=-a*scale;
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
-  video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
-  if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+  if(footage){
+   video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
+   if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+  }
   if(pose.rig&&pose.rig.axis!==axis){
    const next=pose.rig.axis,dir=cameraAxes(next[0],next[1]);
    const v=sub(target,next.slice(3)),distance=next[2]-dot(v,dir[2]);
@@ -306,6 +320,10 @@ const Comparison=(()=>{
  function restore(q){
   if(!library)return;
   const id=+q.get('source');
+  let visible=true;
+  try{visible=localStorage.getItem('wtc.geometry.footage')!=='0'}catch(e){}
+  if(q.has('footage'))visible=q.get('footage')!=='0';
+  if(visible!==footage){release();footage=visible}
   swapped=q.get('swap')==='1';
   split=q.has('split')&&Number.isFinite(+q.get('split'))?clamp(+q.get('split'),.01,.99):null;
   set(orders[view].includes(id)&&library[id]?id:0,q.get('layout')==='side');
@@ -313,6 +331,7 @@ const Comparison=(()=>{
  function share(q){
   if(!enabled)return;
   q.set('source',String(key||chosen));
+  q.set('footage',footage?'1':'0');
   if(sbs)q.set('layout','side');if(swapped)q.set('swap','1');
   if(split!==null)q.set('split',split.toFixed(4));
  }
@@ -322,12 +341,22 @@ const Comparison=(()=>{
   video=$('film');stage=$('clipStage');divider=$('wipe');state=$('streamState');picker=$('camera');
   video.onloadedmetadata=()=>{if(enabled&&key&&wanted>=0)position(Math.round(exposureIndex(wanted)),true)};
   video.onseeked=video.oncanplay=video.onloadeddata=()=>{if(enabled&&key&&wanted>=0&&!video.seeking)reveal()};
-  video.onwaiting=()=>{if(enabled&&running&&!failed&&!video.seeking)message('Buffering…')};
+  video.onwaiting=()=>{if(enabled&&footage&&running&&!failed&&!video.seeking)message('Buffering…')};
   video.onplaying=()=>{if(enabled&&!failed)message('')};
   video.onerror=()=>{if(enabled&&video.error&&key)problem('Archive video unavailable. Choose another view or retry.')};
-  video.onended=()=>{if(enabled&&running){if(t>=limits()[1]-2){t=limits()[1];pause()}else problem('End of this recording. Choose another view.')}};
+  video.onended=()=>{if(enabled&&footage&&running){if(t>=limits()[1]-2){t=limits()[1];pause()}else problem('End of this recording. Choose another view.')}};
   $('compare').onclick=()=>{if(!enabled)changeCameraMode(false);set(enabled?0:fallback());hidePanel()};
-  $('retry').onclick=()=>{if(enabled){load(key||chosen);invalidate()}};
+  $('retry').onclick=()=>{if(enabled&&footage){load(key||chosen);invalidate()}};
+  $('footage').onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
+  $('footage').onclick=()=>{
+   footage=!footage;
+   try{localStorage.setItem('wtc.geometry.footage',footage?'1':'0')}catch(e){}
+   // Cancel pending seeks and mirror retries. Keep the camera, cut,
+   // divider and magnification. Rebase the clock at the displayed tick
+   // so time spent buffering cannot become a jump down the façade.
+   release();showFootage();
+   if(running)start();else invalidate();
+  };
   picker.onchange=()=>{select(+picker.value);picker.blur();hidePanel()};
   $('side').onclick=()=>{sbs=!sbs;press($('side'),sbs);invalidate()};
   $('swap').onclick=()=>{swapped=!swapped;press($('swap'),swapped);invalidate()};
@@ -354,5 +383,5 @@ const Comparison=(()=>{
    if(i!==9&&prior===9&&[27,123].includes(chosen))chosen=146;
   },
   resetTime(){clock=null;wanted=-1;ready=false;preroll=-1},
-  get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return sbs}};
+  get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return enabled&&footage&&sbs}};
 })();

@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=arc18">
+<link rel="stylesheet" href="style.css?v=arc24">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -52,7 +52,8 @@
    <h2>Archive comparison</h2>
    <select id="camera" aria-label="Archive recording"></select>
    <div class="sourceMeta"><a href="https://archive.org/details/WTC_1_200_Collapse" id="origin" target="_blank" rel="noopener noreferrer">Internet Archive ↗</a><span id="sourceFrame"></span></div>
-   <div class="pairButtons"><button id="side" title="Show recording and model side by side">Side by side</button><button id="swap" title="Swap recording and model">Swap</button></div>
+   <button id="footage" aria-pressed="true" aria-controls="clipStage" title="Turn off the recording to play the model independently with this camera">Source footage <span aria-hidden="true">On</span></button>
+   <div class="pairButtons" id="filmLayout"><button id="side" title="Show recording and model side by side">Side by side</button><button id="swap" title="Swap recording and model">Swap</button></div>
    <button id="retry" hidden>Retry recording</button>
   </section>
   <section id="partBox" hidden>
@@ -137,7 +138,7 @@
   <p>Axes follow the tower faces with height measured from the concourse. The compass uses geographic bearings. Reference dimensions and orientation come from the <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-5av1.pdf#page=129" target="_blank" rel="noopener noreferrer">NIST visual evidence report</a> and <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-2bv1.pdf#page=259" target="_blank" rel="noopener noreferrer">structural reference axes</a>. The <a href="https://data.cityofnewyork.us/City-Government/2001-Orthoimagery-Manhattan/mx2v-5myb" target="_blank" rel="noopener noreferrer">2001 NYC aerial survey</a> and selected surviving roofs in the later <a href="https://data.cityofnewyork.us/City-Government/3-D-Building-Model/tnru-abg2/about_data" target="_blank" rel="noopener noreferrer">NYC building model</a> help check camera positions.</p>
   <h3>Footage credits</h3>
   <p>Compare streams selected recordings directly from the <a href="https://archive.org/details/WTC_1_200_Collapse" target="_blank" rel="noopener noreferrer">Internet Archive collection</a>. Selecting Compare or opening a comparison link contacts the archive. The recordings and images are excluded from this repository. Source labels may refer to a broadcaster or release. Multiple releases can share a camera. Some recordings served only as visual references.</p>
-  <p>The comparison fits a camera to each view and synchronizes approximate source samples. Drag the divider to reveal either side, or choose Side by side. Dark margins indicate the limits of the camera frame. Alignment can drift with zoom, obscured edges and edits. Use the source link for the original context.</p>
+  <p>The comparison fits a camera to each view and synchronizes approximate source samples. Turn off <b>Source footage</b> to keep the camera and play the model without loading the recording. Turn it back on to load the frame at the current time. Drag the divider to reveal either side, or choose Side by side. Dark margins indicate the limits of the camera frame. Alignment can drift with zoom, obscured edges and edits. Use the source link for the original context.</p>
   <p><b>Camera.</b> Choose <b>Free orbit</b> or press O to hold the current center and zoom through playback. Drag to rotate the model, even with Compare open. Shift and drag to move the pivot. Pinch or scroll to zoom. Choose <b>Follow</b> to resume tracking and align the model to the recording. C switches Compare on and off.</p>
   <input id="search" type="search" placeholder="Find a recording" aria-label="Find a recording">
   <ol id="credits"></ol>
@@ -151,7 +152,7 @@
 <script defer src="fronts.js?v=arc22"></script>
 <script defer src="spire.js?v=arc22"></script>
 <script defer src="render.js?v=arc23"></script>
-<script defer src="compare.js?v=arc22"></script>
+<script defer src="compare.js?v=arc24"></script>
 <script defer src="app.js?v=arc23"></script>
 </body>
 </html>
