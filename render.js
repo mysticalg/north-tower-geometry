@@ -867,12 +867,9 @@ void warmLight(vec3 plane,vec3 eye,float first,int hit,inout vec3 rgb){
  rgb=mix(rgb,light,v*strength);
 }
 
-// Integrate a finite column through the expanding sheet. Optical depth
-// falls as the same dust spreads. Cap the column at the first underlying
-// surface, and let the uneven edge thin faster than a deep column.
-// As the rim disperses, light travels through the whole layer, including
-// the back of the crown seen through gaps between the nearer rolls. Limit
-// each integration by the first dense surface, piece of steel or rooftop.
+// Sample both sides of each expanding roll along the ray. The depth
+// buffer ends the integration at the first dense surface, including
+// narrow pieces of steel visible through gaps in the nearer folds.
 vec4 scatterSheet(vec3 p,vec3 front,float depth,vec3 background,float jitter){
  float sx=1.+.30*smoothstep(431.,900.,tick);
  vec3 inv=1./vec3(sx*413.4,sx*413.4,434.6);
@@ -880,13 +877,15 @@ vec4 scatterSheet(vec3 p,vec3 front,float depth,vec3 background,float jitter){
  vec3 flow=vec3(0.,0.,t*3.+.47*(321.-band.y+1.48*max(246.94-crest,0.)));
  float travel=0.,transmit=1.;
  float age=tick-483.;
- float k=exp(-.0475*age)*(1.-smoothstep(630.,693.,tick));
- float width=mix(1.78,4.28,smoothstep(514.,604.,tick));
+ // The rim clears more slowly at first. Match the later thin haze by 20.7 s.
+ float dilution=mix(.045,.0475,smoothstep(563.,621.,tick));
+ float k=exp(-dilution*age)*(1.-smoothstep(630.,693.,tick));
+ float width=mix(1.71,3.29,smoothstep(518.,607.,tick));
  vec3 scattered=vec3(0.);
- for(int i=0;i<86;i++){
+ for(int i=0;i<98;i++){
   if(travel>=depth-.01||transmit<.006)break;
   float ds=min(depth-travel,width);
-  vec3 at=p-(travel+ds*(.5+.49*jitter))*front;
+  vec3 at=p-(travel+ds*(.5+.53*jitter))*front;
   vec3 uv=at*inv+origin;
   float d=sheet(uv);
   d=max(d,max(abs(at.x),abs(at.y))-204.*sx);
@@ -897,20 +896,29 @@ vec4 scatterSheet(vec3 p,vec3 front,float depth,vec3 background,float jitter){
   vec3 v=at+vec3(-.052*at.z,-.038*at.x,0.)+flow;
   float relief=detail(v*1.24)+.118*noise1(v*1.67);
   float grain=relief+.89*billow(v*.079);
-  float fill=1.-smoothstep(-3.3,1.5,d-grain*6.6);
+  float skin=d-grain*6.6;
+  float fill=1.-smoothstep(-3.3,1.5,skin);
   if(fill>.001){
    // The slow shoulder retains more contrast than the exposed ends.
    float shoulder=smoothstep(86.,133.,at.y)*(1.-smoothstep(36.,79.,abs(at.x)));
    float local=fill*(.92+.38*shoulder)*(1.-.24*smoothstep(139.,190.,length(at.xy)));
-   float exposed=clamp(.74+1.11*noise1(v*.049)+.93*grain,.058,1.73);
-   float alpha=1.-exp(-local*k*ds*exposed);
+   float exposed=clamp(.73+1.31*noise1(v*.049)+1.1*grain,.045,1.84);
+   // Light catches the uneven outer roll. Keep its shadow on the
+   // inside as it opens, without making the outer boundary opaque.
+   float fringe=smoothstep(-8.,-1.5,skin);
+   float alpha=1.-exp(-local*k*ds*exposed*(.78+1.26*fringe));
    float light=sheet(uv+9.6*sun*inv);
    float above=sheet(uv+21.5*sun*inv);
    float eddy=grain-.74*noise1(v*.103+sun*.39);
    float litFace=relief-detail((v+sun*2.8)*1.24);
-   float bright=smoothstep(-4.,5.,.66*light+.34*above+eddy*5.9+litFace*4.1);
-   vec3 tint=mix(vec3(.245,.236,.225),vec3(1.,.918,.785),bright);
-   tint*=clamp(1.+.32*relief+.63*litFace+.16*noise1(v*1.14),.28,1.55);
+   float bright=smoothstep(-4.4,4.3,.66*light+.34*above+eddy*7.6+litFace*5.8);
+   float face=clamp((light-d)*.104+litFace*.65,0.,1.);
+   float cap=smoothstep(.05,.91,face)*fringe;
+   bright*=.68+.28*face;
+   vec3 tint=mix(vec3(.206,.204,.201),vec3(1.,.918,.785),bright);
+   tint+=vec3(.21,.193,.154)*cap;
+   tint*=clamp(.975+.23*eddy+.14*litFace,.81,1.18);
+   tint*=clamp(1.+.47*relief+.88*litFace+.224*noise1(v*1.14),.235,1.67);
    scattered+=transmit*alpha*tint;
    transmit*=1.-alpha;
   }
@@ -968,7 +976,7 @@ void main(){
   }
  }
  if(s<last)return;
- float dissolve=smoothstep(500.,569.,tick);
+ float dissolve=smoothstep(500.,581.,tick);
  vec4 veil=vec4(through,0.);
  if(dispersing&&dissolve>0.){
   veil=scatterSheet(plane+s*front,front,s-last,through,grain);
@@ -1324,8 +1332,11 @@ void main(){
      float mass=.59*sheet(u-front*inv*5.)+.41*sheet(u-front*inv*13.);
      float facing=smoothstep(.0,.81,dot(n,front));
      float depth=(1.-smoothstep(-6.2,1.,mass))*smoothstep(0.,8.,s-backS);
-     float contrast=1.-smoothstep(522.,569.,tick);
+     float contrast=1.-smoothstep(531.,581.,tick);
      nearRoll=depth*contrast*facing*veil.a;
+     // Once the dust thins, its lit surface must let the same
+     // background through as the volume along this ray.
+     dense=mix(through,dense,mix(1.,veil.a,smoothstep(513.,566.,tick)));
     }
     color.rgb=mix(dense,veil.rgb,dissolve*(1.-nearRoll));
     return;
