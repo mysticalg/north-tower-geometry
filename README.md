@@ -6,6 +6,8 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 ## Exploring the scene
 
+To check the descent, start [side by side at 8.80 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=35&t=264&speed=0.25&quality=native&source=51&layout=side&roofs=1). Follow the gap below the bright arch through 12 seconds. Use the left and right arrow keys to inspect single frames. [The west corner](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=25&t=257&speed=0.25&quality=native&source=35&layout=side) shows the two short white trails and the wider falling edge. [The northeast angle](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=35&t=440&speed=0.25&quality=native&source=146&layout=side&roofs=1) shows the dust spreading to the left of the central column.
+
 - [Left trails at 7.70 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=34&t=231&speed=0.25&source=51&layout=side) and [Split crest at 9.80 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=35&t=294&speed=0.25&source=51&layout=side) share the north camera with [the descent at 11.47 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=29&t=344&speed=0.25&source=51&layout=side). Follow the two unequal trails and the darker gap between the crests against the fixed skyline. The geometry behind the foreground roofs and the depth of the translucent edges are estimates.
 - [Spreading crown at 18.80 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=33&t=564&speed=0.25) looks down across the upper edge of the falling dust. [Start at 15 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=33&t=450&speed=0.25) and press Play to watch the outer rolls spread and thin while the camera holds still.
 - [Falling sections at 22.13 seconds](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=7&t=664&speed=0.25&source=146&layout=side) opens Onno de Jong’s frame 687. Follow the orange and blue tips as the two long shapes tip at different rates. [Hoboken at 23.07 seconds](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=7&t=692&speed=0.25&source=156&layout=side) shows the upper section in Rick Siegel’s recording. [Overview](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=32&t=664&speed=0.25&source=146&layout=side) shows the estimated visibility through the dust.
@@ -43,7 +45,9 @@ The cloud model follows edges and brightness features across camera angles. Samp
 
 The common clock has 30 sample positions per second. Quarter-speed playback targets 60 display frames per second by interpolation. Device performance and refresh rate affect playback.
 
-In **Auto**, the drawing resolution can decrease during playback and rises when paused. **Native** locks to display density within browser limits. **2× detail** uses supersampling, subject to the size of the drawing buffer. The readout shows the actual render dimensions. The GPU builds a 312 × 312 × 328 field on supported devices and a smaller field on constrained devices. Playback and frame stepping use the same geometry resolution. Each sample is presented once, with no delayed replacement.
+The viewer starts in **Native** unless a link or a saved preference specifies a different setting. Native holds display density within browser limits. **2× detail** uses supersampling within the drawing buffer limit. **Auto** can lower resolution during playback. The readout gives the rendered dimensions. Playback and stepping use the same underlying field resolution on each device. The selected recording retains its original level of detail at every zoom setting.
+
+The video follows decoded frames. During a pan, the 3D camera interpolates between adjacent measured views. Pausing steps back to the matching camera sample. Recordings can repeat frames or contain different edits of the same shot.
 
 ## Reading the evidence
 
@@ -59,7 +63,17 @@ For a consistency check, each of the 14 contributing recordings was removed from
 
 Use **B** or the **Cloud model** buttons in Overview to switch models at the current time and angle. [Detailed](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=228&az=23.44&el=-7.15&speed=0.25) is the default. [13:52 build](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=228&az=23.44&el=-7.15&speed=0.25&cloud=1352) restores the dust geometry from commit `2483e0b`, including two estimated puffs and the earlier ground envelope. Both views retain the current tower, debris, remnants, camera controls and comparison recordings. The link button saves the selected model.
 
+In the street-level view, separate streams cross the north and west walls beneath the roof. The upper streams move with the roof, while the lower ones originate along the shaft. The orange patch on the west face is a brightness feature. Its depth in the smoke is an estimate.
+
 The main curtain follows 23 branches. At each sample, 39 positions on each branch describe the arc from the high shoulder to the falling end. Detailed sweeps a changing radius between consecutive positions in three dimensions, including the thinner side streaks. The rounded caps curl outward at different rates, leaving recesses between the lit edges. The branches move independently of the visibility of individual pieces.
+
+In the [west view at 9.50 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=22&t=285&speed=0.25&quality=native&source=35&layout=side), look for the narrow trail above G and the light catching the bend in H. The dust around the ribs shares their motion. The gaps, shading and amount of obscuring dust are estimates.
+
+Between 9 and 12 seconds the two edges of the north fork follow separate paths. The underside rolls outward, leaving a dark gap below the lit rim. The thin trails, the edge nearest the façade and the first low plumes move independently. The visible edge of the dust can be well ahead of the remaining wall. Once the wall is obscured, its height is uncertain.
+
+The wide dark edge J continues to 10.57 seconds. The later portion uses the visible lower contour in the west view. Its depth and rotation are estimates. The faint diagonal below the two white trails is also visible in an overhead view. The gap between the brighter ends leaves their connection uncertain.
+
+Above the white trails, a bright sliver turns from nearly horizontal to nearly vertical. Follow it from [8.67 seconds in the west view](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=24&t=260&speed=0.25&quality=native&source=35&layout=side) through 9.43 seconds. The fit uses its centre and the direction of its long edge in two recordings. The brightness depends on the viewpoint. Its material and exact dimensions are uncertain.
 
 Between about 15 and 23 seconds the outer rolls expand and settle. The renderer estimates how much light passes through the dust along each sightline, stopping at the nearest dense cloud, roof or steel surface. The thinner edges clear first. The small curls, density and hidden surfaces are visual estimates. The 13:52 build retains its previous motion and shading.
 
@@ -99,8 +113,8 @@ A is the broad open frame. B is a smaller turning piece. The close view by Bob a
 
 | Feature | Coverage | Fitted reference | Main uncertainties |
 | --- | --- | --- | --- |
-| A | 4.03–9.00 s | Near edge and grid | Far-side openings and broken ends |
-| B | 7.63–9.23 s | Center and long axis | Rotation about the long axis |
+| A | 4.03–10.30 s | Near edge and grid through 9.00 s | Far-side openings, broken ends and final 1.30 s |
+| B | 7.63–10.13 s | Center and long axis through 9.23 s | Rotation about the long axis and final 0.90 s |
 | C | 6.50–10.43 s | Outer end of the lower rail | Angle and depth of the transverse members, especially when seen edge on |
 | D | 8.67–11.40 s | Lower end beside the open notch | Upper contour under the dust, individual vertical members and thickness |
 | E | 6.13–8.17 s | Free end of the thin strip | Upper attachment, cross-section and final 0.30 s |
@@ -110,6 +124,8 @@ A is the broad open frame. B is a smaller turning piece. The close view by Bob a
 | I | 7.83–11.23 s | Bright openings, torn edge and exposed corners | Flex, individual ribs, occluded connections and depth after 10.23 s |
 
 The open frame A starts at 4.03 s. Its first 54 samples use 18 recordings over the interval. The first five have limited coverage. The following 49 have at least three camera groups spanning 19° or more and a median projected RMS of 1.32 m at tower scale. The turn uses 847 projected edge measurements and joins the later poses at 5.83 s. Openings hidden by dust early in the sequence are inferred from later views.
+
+The openings gradually fill with dust. The lower band remains visible in the aerial view after foreground roofs obscure it in closer views. The last 39 poses of A carry the final measured basis forward, guided by the descent of that band. For B, 27 additional poses follow the projected center and turn of a smaller mark below the band in WPIX. The data label both extensions `continued`. Depth and orientation become uncertain as the view narrows. In Overview the wake spreads and loses contrast as it settles. In Debris the isolated view keeps the full outlines visible for inspection.
 
 Two trails behind A bend independently at 15 heights from 7 to 49 m above the tip. The table includes 3,099 cross-sections before smoothing, each with at least three groups spanning 19° or more. Across 21 recordings the median horizontal fit residual is 1.20 m at tower scale. The rendered surface interpolates between heights and across gaps. A separate fit to the lower dust boundary in seven views shapes the thin roll attached to the frame. Overlap, thickness, fine detail and obscured portions of the trails remain estimates.
 
@@ -186,12 +202,14 @@ In Follow mode the two sides share a perspective projection, a time mapping and 
 | [data/fragments.csv](data/fragments.csv) | Small fragment positions, principal axes in tower coordinates, sizes in metres and supporting recordings. Empty sample views indicate interpolation. |
 | data/fragments.json | Poses, profiles and per-tick observation masks for small fragments. The bits follow the order in each track’s ids list. |
 | [data/tip-trails.csv](data/tip-trails.csv) | Centre positions at two-metre height intervals above K, L and M, relative brightness and recordings with local contrast |
-| [data/glints.csv](data/glints.csv) | Source exposure, projected coordinates, estimated position, depth reference and relative brightness profile for 107 brief highlights |
+| [data/glints.csv](data/glints.csv) | Source exposure, projected coordinates, estimated position, depth reference and relative brightness profile for 107 measured peaks. The viewer combines the peaks in recording 2 at tick 261 and recording 35 at tick 264 into one continuous track. |
+| data/debris.json · turningGlint | At ticks 257 through 285 each row stores an estimated 3D centre, a vector along the bright axis and two relative contrasts, one for each view. The first and last few samples fade into the surrounding dust where the outline becomes uncertain. |
 | [data/debris.csv](data/debris.csv) | Estimated reference positions, directions, view counts and projection residuals for thirteen fragments with support flags |
 | [data/wake-sections.csv](data/wake-sections.csv) | Cross-sections of the A1, A2, G, H and I trails, in metres relative to each moving anchor, with contributing recordings and horizontal residuals |
 | data/debris.json | Time-indexed fragment poses. The reference for A is an edge tip. Its two vectors span the fitted frame. B uses an estimated center and a long axis. C uses an edge, longitudinal axis and transverse axis. D uses a lower end, the span to the second end and the long direction. E and F each use an edge point and two local axes. G uses the dark upper corner and two axes. H uses the bright edge center and two axes. The northJet block in jets includes a time series of seven [x, y, z, radius] sections relative to the center, camera group counts and local registration offsets. The frameWake block stores the two trails above A as horizontal offsets, radius and weight at each height, together with changing bounds for the surrounding dust. The nearWakes and opening blocks carry each moving profile. The rim block holds six sets of changing silhouette constraints in projected metres relative to the moving tip. |
 | [data/streaks.csv](data/streaks.csv) | Local horizontal estimates at fixed heights above C and D with contributing file IDs |
 | data/scene.json | Estimated cloud height bands, antenna fit, early puff track, file labels and coverage |
+| data/light.deflate | Estimated relative brightness near the upper wall at ticks 47 through 113. The compressed array has 67 samples of 72 × 64 × 208 unsigned bytes, ordered by height, northing and easting. The origin is (−44, 20, 330) m. Cells measure 0.25 × 0.5 × 0.25 m in XYZ order. The grid spacing describes sampling density. Depth and the visibility of the small western patch depend strongly on the viewing angle. |
 | data/motion.deflate | Short feature tracks, zlib-compressed little-endian unsigned 16-bit rows of eight fields. Each row stores segment, tick, XYZ scaled by 60 and offset by 28500, file count, residual × 100 and ray angle × 10. |
 | data/profiles.bin and data/ridges.bin | Quantized cross sections and displacement samples |
 | [data/crown.csv](data/crown.csv) | Landmark coordinates, file counts and projection discrepancies for the bright rim and dark finger |

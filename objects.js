@@ -217,7 +217,7 @@ const FieldParts=(()=>{
    const edge=lower.map(([x,y,z])=>[x,y+.32,z+.39]);
    sweep(lower,.56,1.02,.88,.23);
    sweep(edge,.18,.27,1.21,.16);
-   const top=[3.37,5.47,7.56,7.93,7.36,5.55,3.38];
+   const top=[2.17,3.31,4.74,6.13,4.5,4.84,2.68];
    for(let a=0;a<lower.length-1;a++){
     const [x,y,z]=lower[a],[u,v,w]=lower[a+1];
     const p=[x,y,z],q=[u,v,w],r=[u-.28,top[a+1],w-.72],s=[x-.28,top[a],z-.72];
@@ -226,9 +226,14 @@ const FieldParts=(()=>{
     quad(back(q),back(p),back(s),back(r),.74);
     quad(q,r,back(r),back(q),.82);quad(s,p,back(p),back(s),.79);
     quad(s,r,back(r),back(s),.89);
-    if(a)sweep([[x,y+.08,z+.19],[x-.27,top[a]+.21,z-.62]],.15,.37,1.06,.09)
+    if(a)sweep([[x,y+.08,z+.19],[x-.27,top[a]+.21,z-.62]],.12,.21,.91,.06)
    }
-   sweep([[-6.43,.12,.14],[-7.32,1.62,-.19],[-8.17,3.95,-.5]],.42,.49,.74,.16)
+   // Only the sloping lower rim is continuous in the close view.
+   // Shorter, broken folds turn into the dust above it.
+   sweep([[-6.43,.12,.14],[-7.32,1.62,-.19],[-8.17,3.95,-.5]],.42,.49,.74,.16);
+   sweep([[-6.82,1.,.32],[-4.36,1.35,.13],[-.63,1.07,.31],[2.38,1.46,-.17]],.24,.37,.83,.15);
+   sweep([[-4.68,2.46,.12],[-2.48,2.94,.05],[1.63,2.42,.29],[5.88,2.93,-.32]],.25,.48,.96,.2);
+   sweep([[.86,.24,.31],[4.11,.39,.04],[6.62,.65,-.16],[7.86,1.25,-.81]],.32,.44,.81,.16)
   }else if(i>=10&&i<=12){
    // The small dark terminations occupy only a few image samples.
    // Preserve a broken rim, with a pale face above it in the moving wake.

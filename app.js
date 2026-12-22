@@ -58,7 +58,7 @@ const prefs={dust:true,jets:true,windows:true,plume:true,debris:true,remains:tru
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
-let quality='auto',maxCanvas=8192;
+let quality='native',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
 let W,H,dpr,px,py,scalePx,project,rows=[],remnants=[],falling=[],featureCount=0,reticle=null;
 let picked=null,smallRows=[],priorFrame=null;
@@ -75,13 +75,14 @@ const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()
 const sideFilter=()=>chapter===11?1:chapter===12||earlyPieces()?-1:0;
 const pieceList=()=>northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
 const limits=()=>picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
- shot()[7]===-1?[d.parts.spans[0][0],277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:shot()[7]===-12?[219,308]:shot()[7]===-13?[211,294]:head().interval;
+ shot()[7]===-1?[d.parts.spans[0][0],d.parts.spans[1][1]]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:shot()[7]===-12?[219,308]:shot()[7]===-13?[211,294]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=arc18');
+ const version=['cameras.json','debris.json','light.deflate'].includes(path)?'arc22':'arc18';
+ const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -121,7 +122,7 @@ async function boot(){
   await prepared.wait();
   graphics=Graphics.setup(world,d,invalidate,prepared);
   const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
-  try{let q=localStorage.getItem('wtc.geometry.quality');if(['native','fine'].includes(q))quality=q}catch(e){}
+  try{let q=localStorage.getItem('wtc.geometry.quality');if(['native','fine','auto'].includes(q))quality=q}catch(e){}
   $('quality').value=quality;
   Comparison.bind(cameras);choose(0);restore();bind();
   loaded=true;render();$('loader').hidden=true;
@@ -418,7 +419,7 @@ function fitCamera(){
  const mobile=smallScreen(),tall=W<675&&H>530;
  const pose=Comparison.ensure();
  const aligned=pose&&!fixedCamera;
- const a=aligned?pose.axis[0]:az,e=aligned?pose.axis[1]:elev;
+ const a=aligned?pose.rig.axis[0]:az,e=aligned?pose.rig.axis[1]:elev;
  const roll=!aligned&&view===0&&chapter===13?-4.72:0;
  const [R,V,D]=cameraAxes(a,e,roll);
  px=W*.5+(mobile?0:64);py=H*.5+(tall?3:H<530?-12:-21);
@@ -544,7 +545,7 @@ function fitCamera(){
  if(fixedCamera)visibleSpan=fixedCamera.size;
  scalePx=Math.max(120,limit)/visibleSpan;
  const target=fixedCamera?.target||plus(plus(anchor,R,shift),[0,0,h]);
- const axes=pose&&fixedCamera?cameraAxes(pose.axis[0],pose.axis[1]):[R,V,D];
+ const axes=pose&&(fixedCamera||pose.rig.axis!==pose.axis)?cameraAxes(pose.axis[0],pose.axis[1]):[R,V,D];
  const reference=view===0?(chapter===12?2044:chapter===13?918:chapter===14?732:chapter===15?1291:chapter===16?1630:chapter===17||chapter===22?1291:0):0;
  const localLens=reference?[0,0,1/reference]:[0,0,0];
  const matchedLens=pose?Comparison.transform(pose,axes,target,layout.media,py,scalePx):localLens;
@@ -555,7 +556,8 @@ function fitCamera(){
   const v=sub(p,target),depth=dot(v,D),s=scalePx/(1-depth*lens[2]);
   return [px+(dot(R,v)+depth*lens[0])*s,py-(dot(V,v)+depth*lens[1])*s]
  };
- return {axes:[R[0],V[0],D[0],R[1],V[1],D[1],R[2],V[2],D[2]],lens,target,mast,scale:[scalePx*2/W,scalePx*2/H],offset:[2*px/W-1,1-2*py/H],span:H/scalePx};
+ return {axes:[R[0],V[0],D[0],R[1],V[1],D[1],R[2],V[2],D[2]],lens,target,mast,scale:[scalePx*2/W,scalePx*2/H],offset:[2*px/W-1,1-2*py/H],span:H/scalePx,
+  visible:running?layout?.visible:null};
 }
 function northPosition(n){
  const tr=d.parts.jets.northJet,u=clamp(n-tr.first,0,tr.last-tr.first),i=Math.floor(u);
@@ -949,7 +951,7 @@ function updateUI(mast){
  }else if(view===1){
   s=mobile?'Debris · Estimated shapes':(prefs.context?'Hatching shows occluded debris':'Isolated debris')+'  /  Fitted motion, approximate shape';
   const seen=rows.filter(Boolean),pose=seen.length===1?seen[0]:null;
-  let desc=pose?pose[1].length+(pose[1].length===1?' recording · ':' recordings · ')+Math.round(pose[2][0])+'° span. ':'';
+  let desc=pose?.[1].length?pose[1].length+(pose[1].length===1?' recording · ':' recordings · ')+Math.round(pose[2][0])+'° span. ':'';
   const carried=rows.flatMap((r,i)=>r&&t>d.parts.depthUntil[i]?[partID(i)]:[]);
   const limited=rows.flatMap((r,i)=>r?.[3]==='limited'?[partID(i)]:[]);
   if(carried.length){
@@ -1072,6 +1074,10 @@ function controls(){
 
 function restore(){
  const q=new URLSearchParams(location.hash.slice(1));
+ const renderMode=q.get('quality');
+ if(['native','fine','auto'].includes(renderMode)){
+  quality=renderMode;$('quality').value=quality;
+ }
  originalCloud=q.get('cloud')==='1352';
  const num=(key,lo,hi,def)=>q.has(key)&&Number.isFinite(+q.get(key))?clamp(+q.get(key),lo,hi):def;
  const i=Math.round(num('view',0,2,0));
@@ -1103,6 +1109,7 @@ function restore(){
 async function share(){
  const q=new URLSearchParams({view,shot:chapter,t:Math.round(t),az:az.toFixed(1),el:elev.toFixed(1),s:span.toFixed(1),p:pan.toFixed(1),z:z.toFixed(1),speed:rate,loop:+loop});
  for(const [k] of head().layers)q.set(k,+prefs[k]);
+ q.set('quality',quality);
  if(view===0&&originalCloud)q.set('cloud','1352');
  if(picked)q.set('piece',picked.id);
  if(freeOrbit){

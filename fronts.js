@@ -49,6 +49,10 @@ const GroundFront=(()=>{
    p=p.map((x,j)=>x+(x-q[j])*a/42);
   }
   const onset=ease((n-start)/76),grow=.48+.39*ease(f)+.27*ease((n-group.first+105)/430);
+  // Roll up from the street as the foot widens. The estimated height
+  // inside the curtain is the mature shoulder, not a vertical column
+  // to switch on at release. Finish this well before the first sample.
+  p[2]*=ease((n-start)/Math.min(94,group.first-start));
   return [...p,rx*onset*grow,ry*onset*grow,onset];
  }
  // Ellipsoid support is rasterized in a separate coarser, wider world
@@ -68,7 +72,7 @@ const GroundFront=(()=>{
   const spread=fill*(82+41*under+23*ease((n-539)/409));
   swell(1,8,edge*.39,spread,spread*.96,edge*.61);
   for(let k=0;k<8;k++){
-   const [x,y,h,rx,ry,on]=nodes[k];if(on<.02)continue;
+   const [x,y,h,rx,ry,on]=nodes[k];if(!on)continue;
    const [vx,vy,vz]=motion[k],[dx,dy]=slip[k];
    const a=Math.min(h*.43,(rx+ry)*.44),clock=(n-fronts[k].first)/30;
    const age=on*(.45+.55*ease((n-421)/374));
@@ -78,7 +82,7 @@ const GroundFront=(()=>{
    // Roll toe below the crest, feeding into a thicker lower body.
    const base=Math.max(1,z-.31*a);
    swell(x+dx*pull,y+dy*pull,base*.39,rx*1.15,ry*1.21,base*.74);
-   swell(x*.76+dx*.23,y*.76+dy*.23,z*.43,rx*1.34,ry*1.27,z*.66);
+   swell(x+on*(dx*.23-x*.24),y+on*(dy*.23-y*.24),z*.43,rx*1.34,ry*1.27,z*.66);
    swell(x+dx*pull*.85,y+dy*pull*.85,z-a*.54,rx*1.05,ry*1.06,a*1.25);
    // The visible texture rolls up the leading face and folds back at
    // the edge. Tangential drift and lift follow regional optical flow.
@@ -111,12 +115,15 @@ const GroundFront=(()=>{
   // the lower near front. No observations are exported for these joins.
   for(const [a,b,gap]of [[0,1,.19],[0,4,.26],[4,5,.18],[5,6,.25],[6,3,.16],[3,2,.19],[2,7,.17],[7,6,.31]]){
    const A=nodes[a],B=nodes[b],on=Math.min(A[5],B[5]);
-   if(on<.015)continue;
+   if(!on)continue;
    for(let j=1;j<=3;j++){
-    const f=j/4,at=i=>mix(A[i],B[i],f);
+    // The older crest feeds the intervening dust. A new lane may
+    // still have no width, even when its neighbour is fully developed.
+    // Move the connecting rolls out of that neighbour as the gap fills.
+    const f=mix(A[5]>=B[5]?0:1,j/4,on),at=i=>mix(A[i],B[i],f);
     const u=Math.sin(f*Math.PI);
-    const h=at(2)*(1-gap*u),r=at(3)*.84;
-    swell(at(0),at(1),h*.36,r,at(4)*.9,h*.61);
+    const h=at(2)*(1-gap*u)*on;
+    swell(at(0),at(1),h*.36,at(3)*.84*on,at(4)*.9*on,h*.61);
    }
   }
   // Behind the site, most ground-level boundaries are hidden by roofs
@@ -145,7 +152,7 @@ const GroundFront=(()=>{
     swell(q*nx+ny*Math.sin(az)*w*.72,q*ny-nx*Math.sin(az)*w*.72,H*.62,w*.6,w*.55,H*.42);
    }
    for(let i=0;i<5;i++){
-    const q=r+on*(31+7*Math.sin(angle0*3.34+i*2.5+f*3)),a=(i-2)*22;
+    const q=r+on*(31+7*Math.sin(angle0*3.34+i*2.5+f*3)),a=(i-2)*22*on;
     const w=on*(25+5*Math.sin(i*4.221+angle0));
     const toe=h*(1-.68*west);
     swell(q*nx+a*ny,q*ny-a*nx,toe*.19,w,w*1.1,toe*(.27+.09*Math.sin(i*2.399+angle0+f*3)));

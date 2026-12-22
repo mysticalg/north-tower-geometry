@@ -135,7 +135,18 @@ const Comparison=(()=>{
     if(q?.frame===presented){pose=q;break}
    }
   }
-  return {...pose,id:active,n}
+  // The recording must be placed using the frame the decoder presents.
+  // The 3D camera can still move between measured exposures on a pan.
+  let rig=pose;
+  if(running){
+   const l=Math.floor(t),u=t-l,p=frameAt(active,l),q=frameAt(active,l+1);
+   if(p&&q&&q.frame>=p.frame&&q.frame-p.frame<=2&&
+      Math.abs(q.axis[0]-p.axis[0])<2&&Math.abs(q.axis[1]-p.axis[1])<2){
+    const lerp=(a,b)=>a.map((v,i)=>v+(b[i]-v)*u);
+    rig={axis:lerp(p.axis,q.axis),mat:lerp(p.mat,q.mat)}
+   }
+  }
+  return {...pose,id:active,n,rig}
  }
  function select(id){
   changeCameraMode(false);
@@ -265,7 +276,7 @@ const Comparison=(()=>{
   stage.style.clipPath=swapped?'inset(0 0 0 '+x+'px)':'inset(0 '+(w-x)+'px 0 0)';
   state.style.left=(sbs?media:swapped?(x+w-b)/2:(x+Math.min(x*.4,a))/2)+'px';
   state.style.top=cy+'px';
-  return {model,media,half:sbs?half:0}
+  return {model,media,half:sbs?half:0,visible:swapped?[0,x/w]:[x/w,1]}
  }
  function transform(pose,axes,target,cx,cy,magnify){
   const {axis,mat,frame}=pose;
@@ -285,6 +296,11 @@ const Comparison=(()=>{
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
   video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
   if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+  if(pose.rig&&pose.rig.axis!==axis){
+   const next=pose.rig.axis,dir=cameraAxes(next[0],next[1]);
+   const v=sub(target,next.slice(3)),distance=next[2]-dot(v,dir[2]);
+   return [dot(v,dir[0])/distance,dot(v,dir[1])/distance,1/distance]
+  }
   return [kx,ky,1/L]
  }
  function restore(q){
@@ -316,7 +332,7 @@ const Comparison=(()=>{
   $('side').onclick=()=>{sbs=!sbs;press($('side'),sbs);invalidate()};
   $('swap').onclick=()=>{swapped=!swapped;press($('swap'),swapped);invalidate()};
   const handle=$('handle');
-  const place=x=>{split=clamp(x/innerWidth,.01,.99);align(W,H,px,py)};
+  const place=x=>{split=clamp(x/innerWidth,.01,.99);align(W,H,px,py);invalidate()};
   handle.onpointerdown=e=>{e.preventDefault();handle.setPointerCapture(e.pointerId);place(e.clientX)};
   handle.onpointermove=e=>{if(handle.hasPointerCapture(e.pointerId))place(e.clientX)};
   handle.ondblclick=()=>{split=null;align(W,H,px,py)};

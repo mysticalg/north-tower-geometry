@@ -26,8 +26,14 @@ const Spire=(()=>{
   const offset=(p,x=0,y=0,z=0)=>[p[0],p[1],p[2],p[3]+x,p[4]+y,p[5]+z];
   const dark=[.4,.48,.56],steel=[.62,.69,.74],weather=[.61,.59,.55],edge=[.79,.81,.78];
   const main=[.96,.74,.52],short=[.48,.8,.9],upright=[.68,.83,.67],inside=[.84,.78,.61],side=[.77,.69,.81];
+  const height=j=>{
+   const k=Math.floor(j),a=k%levels.length;
+   return levels[a]+(levels[a+1]-levels[a])*(j-k);
+  };
   function rod(a,b,w,d,c,tw=0){
-   data.push(...a,...b,w,d,tw,...c);
+   // Keep the reference height with the moving material, including
+   // after a member bends over or drops below the initial tip.
+   data.push(...a,...b,w,d,tw,...c,height(a[0]),height(b[0]),Math.floor(a[0]/levels.length));
   }
   function line(verts,w,d,col,tw=0){
    for(let i=1;i<verts.length;i++)rod(verts[i-1],verts[i],w,d,col,tw);
@@ -127,6 +133,20 @@ const Spire=(()=>{
     rod(v,p(i,z-rnd(1.3,4.4),x,y),.13,rnd(.09,.23),pick());
    }
   }
+  // The close northwest exposure resolves a silver end on the shorter
+  // upright and a second, shaded edge. Both follow its measured line.
+  // The individual folds and their thicknesses are illustrative.
+  line([p(1,241,.12,.08),p(1,240.6,.28,.17),p(1,237.2,.25,.13),p(1,234.4,.15,.1)],.21,.15,edge,.11);
+  rod(p(1,241,-.17,-.26),p(1,240.6,.11,.17),.32,.47,edge,.18);
+  line([p(1,240.7,-.19,-.22),p(1,235,-.27,-.15),p(1,227.3,-.17,-.27)],.16,.26,dark,-.1);
+  line([p(4,219,.13,.09),p(4,215,.28,.13),p(4,211.4,.18,.12)],.17,.17,edge);
+  line([p(0,263,.13,.22),p(0,259.4,.48,.41),p(0,257.7,.63,.39),p(0,255.8,.32,.17)],.28,.21,edge,-.25);
+  line([p(0,276.4,.07,.11),p(0,275.1,.6,.34),p(0,271.9,.32,.51),p(0,270,.12,.09)],.16,.25,steel,.32);
+  // Narrow, kinked strips interrupt the otherwise straight upper ridge.
+  for(const [h,l,x,y] of [[284.4,4.8,.39,-.05],[279.2,5.8,.52,.17],[272.,7.3,-.32,-.25],
+      [268.2,3.3,.45,.47],[262.2,4.7,.46,-.18],[257.3,7.8,.43,.14],[249.,5.7,-.59,-.19],[244.3,4.8,.56,.43]]){
+   line([p(0,h,.15*x,.25*y),p(0,h-.32*l,x,y),p(0,h-l,.63*x,.84*y)],.24,.15,steel,.38);
+  }
   return new Float32Array(data);
  }
  function mount(gl,program,setup,common,d){
@@ -138,8 +158,10 @@ const Spire=(()=>{
   layout(location=3) in vec3 shiftB;
   layout(location=4) in vec3 size;
   layout(location=5) in vec3 tint;
+  layout(location=6) in vec3 material;
   uniform vec3 axis[${levels.length*5}];
   out vec3 N,C,world;
+  out vec3 samplePoint;
   vec3 at(float v){int k=int(v);return mix(axis[k],axis[k+1],fract(v));}
   vec3 joint(vec3 j){return mix(at(j.x),at(j.y),j.z);}
   void main(){
@@ -158,11 +180,15 @@ const Spire=(()=>{
    else{world+=z*sign0+x*s+y*r;norm=t;}
    N=B*norm*sign0;
    C=tint;
+   samplePoint=vec3(mix(material.x,material.y,(r+1.)*.5),material.z,
+                    fract(17.34*jointA.x+.784*shiftA.x+shiftB.y));
    gl_Position=project(B*(world-target));
   }`;
   const fragment=`#version 300 es
   precision highp float;
   in vec3 N,C,world;
+  in vec3 samplePoint;
+  uniform mat3 B;
   uniform float time,inspection;
   out vec4 color;
   void main(){
@@ -172,6 +198,32 @@ const Spire=(()=>{
    float depth=world.z+1.7*sin(.47*world.x+.43*world.y);
    float haze=(1.-smoothstep(141.,226.,depth))*.37;
    vec3 c=mix(C*wrap+spec,vec3(.5,.54,.56),haze);
+   if(inspection<.5){
+    // Neutral metal in the scene. The inspection view keeps its colour
+    // key. The upper strip is in shadow with a few edges in raking light.
+    float h=samplePoint.x;
+    float top=1.-smoothstep(.1,.6,abs(samplePoint.y-1.));
+    float lip=top*smoothstep(232.,240.7,h);
+    float high=smoothstep(236.,268.,h);
+    float seam=samplePoint.z;
+    vec3 sun=B*normalize(vec3(.557,.296,.776));
+    float sky=.23+.52*max(0.,dot(n,sun))+.10*(1.-abs(n.z));
+    float gleam=pow(max(0.,dot(n,normalize(sun+vec3(0.,0.,1.)))),23.);
+    float flank=mix(.56,1.13,seam)*(.83+.155*sin(h*1.48+seam*5.3));
+    float steel=dot(C,vec3(.24,.56,.20))*flank;
+    float murk=.34+.31*high+.20*(1.-smoothstep(167.,224.,depth));
+    vec3 gray=vec3(.24,.27,.30);
+    vec3 face=vec3(.94,.96,.98)*(steel*sky+.19*gleam+.07*seam);
+    c=mix(face,gray,murk);
+    c+=vec3(.66,.676,.68)*lip*(.27+.36*wrap);
+    // The shorter, pale breaks on the tall edge move with it in the
+    // northwest close view. Keep these on the folds, without a screen glow.
+    float breaks=1.-smoothstep(.48,1.82,abs(h-258.5));
+    breaks+=.51*(1.-smoothstep(.43,1.6,abs(h-272.2)));
+    breaks+=.47*(1.-smoothstep(.34,1.36,abs(h-275.5)));
+    float glint=(.26+.74*sky)*(.62+.38*seam);
+    c+=vec3(.91,.94,.95)*(.38*breaks+.083*high)*glint;
+   }
    float reveal=smoothstep(380.,393.,time);
    float tail=1.-smoothstep(962.,979.,time);
    float low=mix(26.,153.,inspection);
@@ -180,10 +232,10 @@ const Spire=(()=>{
    color=vec4(c,alpha);
   }`;
   const p=program(vertex,fragment);
-  const [vao,buffer]=setup([3,3,3,3,3,3]);
+  const [vao,buffer]=setup([3,3,3,3,3,3,3]);
   const data=members(levels),a=new Float32Array(frames[0].length);
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  for(let k=0;k<6;k++)gl.vertexAttribDivisor(k,1);
+  for(let k=0;k<7;k++)gl.vertexAttribDivisor(k,1);
   gl.bindVertexArray(null);
   return function draw(t,inspection,use){
    if(t<first||t>last+.999)return;
@@ -194,7 +246,7 @@ const Spire=(()=>{
    gl.uniform3fv(loc['axis[0]'],a);gl.uniform1f(loc.time,t);gl.uniform1f(loc.inspection,inspection?1:0);
    gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
    gl.bindVertexArray(vao);
-   gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/18);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/21);
    gl.disable(gl.BLEND);
   };
  }
