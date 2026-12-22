@@ -845,7 +845,6 @@ void main(){
  vec3 scatter=vec3(0.);
  float transmission=1.;
  bool insideHaze=false;
- vec4 softEdge=vec4(0.);
  // Trace the primary ray and its lighting samples through one copy of
  // the entire distance field. This also keeps the translated shader small.
  const vec2 e=vec2(1.,-1.);
@@ -870,35 +869,6 @@ void main(){
    ds=hitDistances;
    d=min(ds.x,min(ds.y,ds.z));
   }else if(--left<0)break;
-  // The two north rolls thin into a diffuse curtain below the shoulder.
-  // Accumulate optical depth along the actual ray, including the lee side.
-  // The volume depends only on the cloud field, never on piece visibility.
-  if(!originalCloud&&j<0&&tick>195.&&tick<326.&&p.y>32.&&p.x> -13.&&
-     p.x<77.&&ds.y<1.6&&ds.y==d){
-   float spread=smoothstep(195.,227.,tick)*(1.-smoothstep(286.,326.,tick));
-   float reach=smoothstep(32.,56.,p.y);
-   float flank=smoothstep(-13.,5.,p.x)*(1.-smoothstep(54.,77.,p.x));
-   vec3 point=p-vec3(.11,.36,-1.03)*tick;
-   float height=band.y+61.+.081*(p.y-89.)-.19*(p.x-28.)+roll(point*.084)*11.9;
-   float porous=flank*reach*spread*(1.-smoothstep(height-27.,height,p.z));
-   float glow=.82+.21*roll(.123*point)+.32*roll(.35*point)+.17*noise1(.93*point);
-   glow*=1.-.22*smoothstep(.1,6.,-d);
-   vec3 haze=vec3(.62,.615,.589)*glow;
-   if(porous>.34&&d<.29+1.31*smoothstep(.34,.75,porous)){
-    float stepLen=clamp(2.31-.75*d,1.43,6.45);
-    float cover=1.-smoothstep(-3.2,1.61,d);
-    float density=.026+.027*max(0.,-d-7.6);
-    float alpha=1.-exp(-cover*stepLen*(density+.202*(1.-porous))/max(.053,1.42*porous-.455));
-    scatter+=transmission*alpha*haze;
-    transmission*=1.-alpha;
-    if(transmission<.018){
-     first=s;hit=2;gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
-     break;
-    }
-    s-=stepLen;if(s<last)break;
-    continue;
-   }else if(d<.29)softEdge=vec4(haze,smoothstep(.008,.34,porous));
-  }
   // Distant silhouettes lose contrast. Integrate the diffuse end instead of
   // using an opaque end face, including when looking back toward the tower.
   float extent=dot(p.xy,wind);
@@ -1032,7 +1002,6 @@ void main(){
    }
    gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
    vec3 lit=tint*shade*(.20+.80*ao)+vec3(.026,.039,.054);
-   lit=mix(lit,softEdge.rgb,softEdge.a);
    if(gray&&extent>742.){
     float mixIn=smoothstep(742.,1340.,extent+34.*billow(p*.085));
     scatter+=transmission*(1.-mixIn)*lit;
@@ -1062,13 +1031,12 @@ const hardVS=`#version 300 es
 layout(location=0) in vec3 p;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 tint;
-out vec3 N,C,position;
-void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;position=p;}
+out vec3 N,C;
+void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;}
 `;
 const hardFS=`#version 300 es
 precision highp float;
-in vec3 N,C,position;
-uniform float mist;
+in vec3 N,C;
 out vec4 color;
 uniform bool hidden;
 uniform float visibility;
@@ -1079,9 +1047,7 @@ void main(){
  vec3 l=normalize(vec3(-.43,.77,.70));
  float lum=.38+.62*max(0.,dot(a,l))+.14*pow(1.-abs(a.z),3.);
  float spec=.22*smoothstep(.19,.52,C.g)*pow(max(0.,dot(a,normalize(l+vec3(0.,0.,1.)))),18.);
- vec2 d=(position.xy-vec2(25.,73.))/vec2(46.,41.);
- float air=mist*(1.-smoothstep(.14,1.,dot(d,d)));
- color=vec4(mix(C*lum+spec,vec3(.433,.421,.409),air),hidden?.81:1.);
+ color=vec4(C*lum+spec,hidden?.81:1.);
 }`;
 const cloudVS=`#version 300 es
 `+common+`
@@ -1212,11 +1178,12 @@ precision highp float;
 in vec2 coord;
 flat in vec4 dye,params;
 out vec4 color;
+uniform vec2 optical;
 void main(){
  float r2=dot(coord,coord);
  if(r2>=1.)discard;
  float h=sqrt(1.-r2);
- gl_FragDepth=gl_FragCoord.z-params.x*h/4800.;
+ gl_FragDepth=gl_FragCoord.z-(params.x*h+optical.x)/4800.;
  if(dye.a<0.){
   float f=.81*exp(-10.2*r2)+.19*exp(-3.41*r2);
   color=vec4(dye.rgb,params.y*f);
@@ -1224,7 +1191,7 @@ void main(){
   float k=params.z;
   float t=sin(5.*coord.x+2.62*coord.y+k)+sin(8.4*coord.y-3.4*coord.x-k*1.7);
   float air=h*max(0.,1.-r2+.097*t);
-  float opacity=1.-exp(-params.y*air);
+  float opacity=1.-exp(-params.y*air*optical.y);
   color=vec4(dye.rgb*(.99+.07*t+.07*coord.y-.051*coord.x),opacity);
  }
 }
@@ -1235,10 +1202,11 @@ void main(){
  gl.bindVertexArray(null);
  const {plus,scale,dot,unit,blend}=FieldParts;
  const ease=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
- const dust=[],points=[];
+ const dust=[],bright=[],points=[];
+ let active=dust;
  function seed(p,r,a,k,tint,ratio=1){
   if(a<.002||r<.01)return;
-  (ratio<0?points:dust).push([p[0],p[1],p[2],r,a,k,0,...tint,ratio])
+  (ratio<0?points:active).push([p[0],p[1],p[2],r,a,k,0,...tint,ratio])
  }
  function streak(t,row,index,gain){
   const track=data.parts.tipTrails[index-10];
@@ -1258,9 +1226,9 @@ void main(){
    const w=phase*1.76+.36*Math.cos(phase*2.8)+h*.096;
    const width=(short?1.44:secondary?1.31:1.08)*(.7+.35*ease(h/2.)+.021*h);
    const pulse=.68+.21*Math.sin(2.23*phase)+.16*Math.cos(1.29*w);
-   const flare=short?.95:secondary?.84:.69+.32*ease((t-245)/18);
+   const flare=short?1.18:secondary?.91:.76+.38*ease((t-245)/18);
    const alpha=value(3)*gain*flare*(1.-ease((h/length-.26)/.74));
-   const glow=short?.88:secondary?.89:.97;
+   const glow=short?.96:secondary?.94:1.;
    const root=ease((h-.24)/.76);
    const r=width*(.92+.22*Math.cos(1.16*w)+.146*Math.sin(2.17*w));
    const p=plus(center,[.24*Math.sin(w),.31*Math.sin(1.23*w),.24*Math.cos(1.32*w)],r);
@@ -1277,44 +1245,26 @@ void main(){
     }
    }
   }
-  const bright=short?.94:1.;
-  seed(plus(tip,[0,0,.98]),short?1.44:1.27,1.84*gain,3.+t*.13,[bright,.986*bright,.969*bright]);
+  seed(plus(tip,[0,0,.93]),short?1.59:1.32,(short?2.65:1.97)*gain,3.+t*.13,[1.,.993,.975]);
+  if(secondary)seed(plus(tip,[.8,.13,2.36]),1.31,1.31*gain,t*.17,[.87,.85,.813]);
   if(!short&&!secondary){
    const p=plus(tip,[.55,.22,2.16]);
    seed(p,1.58,gain*(.56+1.32*ease((t-256)/12)),t*.31,[1.,.989,.964])
   }
  }
- function sheet(t,row,gain){
-  const a=row[0],e=unit(a.slice(3,6)),up=unit(a.slice(6,9));
-  // Smoke is fed across the whole edge. The plume shears back toward
-  // the curtain while the short leading lip remains visible below it.
-  for(let j=0;j<9;j++)for(let k=0;k<32;k++){
-   const h=1.65+1.24*k+.39*Math.sin(2.21*j);
-   const w=t-.85*h;
-   const q=w*.17+j*2.62+.33*Math.cos(w*.26+j);
-   const r=(1.48+.146*h)*(1.+.23*Math.sin(2.47*q));
-   let p=plus(plus(a,e,(j-4)*1.48),up,Math.min(h,6.2));
-   p=plus(p,[-.24,.045,1.],Math.max(0.,h-6.2));
-   p=plus(p,[.62*Math.sin(3.23*q),.61*Math.cos(2.54*q),.37*Math.cos(1.6*q)],r);
-   const shade=.242+.18*ease(h/16.)+.044*Math.sin(4.31*q);
-   const air=gain*(1.-ease((h-14.)/26.));
-   seed(p,r*1.48,.53*air,q,[shade,shade*1.01,shade*1.02]);
-   const b=plus(p,[.63*Math.sin(q),.63,.23*Math.cos(q*5.2)],r);
-   seed(b,.89*r,.42*air,q*1.7,[shade*1.13,shade*1.17,shade*1.18]);
-  }
- }
  return function draw(opts,use,height){
   const {t,rows,flags,axes}=opts;
-  dust.length=points.length=0;
-  if(opts.trails!==false&&!opts.original&&((flags&10)===2||opts.isolated)&&data.parts.tipTrails&&t>=211&&t<=308){
-   for(let k=9;k<=12;k++)if(rows[k]){
+  dust.length=bright.length=points.length=0;
+  const eye=[axes[2],axes[5],axes[8]];
+  active=dust;
+  if(opts.trails!==false&&!opts.original&&((flags&10)===2||opts.isolated)&&data.parts.tipTrails&&t>=219&&t<=308){
+   for(let k=10;k<=12;k++)if(rows[k]){
     const [a,b]=data.parts.spans[k];
     const w=ease((t-a)/6)*(1.-ease((t-b+10)/10));
-    if(k===9)sheet(t,rows[k],w);
-    else streak(t,rows[k],k,w);
+    active=eye[1]>=0&&(flags&10)===2?bright:dust;
+    streak(t,rows[k],k,w);
    }
   }
-  const eye=[axes[2],axes[5],axes[8]];
   // These are short-lived highlights in particular recordings. Only the
   // sightline and exposure are observed. Taper them as the viewing angle
   // departs from that direction. Do not cast a light on nearby surfaces.
@@ -1332,18 +1282,31 @@ void main(){
    seed(p,radius,power,0,tint,-aspect);
    seed(p,radius*2.39,power*.19,0,tint,-Math.sqrt(aspect))
   }
-  if(!dust.length&&!points.length)return;
+  if(!dust.length&&!points.length&&!bright.length)return;
   const u=use(pass);
   gl.uniform2f(u.pixel,0,2.75/height);
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.depthFunc(gl.LEQUAL);gl.depthMask(false);gl.enable(gl.BLEND);
-  function send(list,mode){
+  function send(list,mode,light=false){
    gl.blendFunc(gl.SRC_ALPHA,mode);
    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list.flat()),gl.DYNAMIC_DRAW);
-   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
+   const pass=(depth,weight)=>{
+    gl.uniform2f(u.optical,depth,weight);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
+   };
+   if(!light){pass(0,1);return}
+   // Only integrate the narrow bright wakes into the sunlit north dust.
+   // Depth tests sample the path to the near surface. Farther material
+   // contributes progressively less. No change to the cloud or its depth.
+   const forward=ease(eye[1]/.81);
+   for(const d of [90,86,81,75,68,59,46,30,12])pass(d*forward,.097);
+   pass(0,.127)
   }
   if(dust.length){
    dust.sort((a,b)=>dot(a,eye)-dot(b,eye));send(dust,gl.ONE_MINUS_SRC_ALPHA)
+  }
+  if(bright.length){
+   bright.sort((a,b)=>dot(a,eye)-dot(b,eye));send(bright,gl.ONE_MINUS_SRC_ALPHA,true)
   }
   if(points.length)send(points,gl.ONE);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
@@ -1845,7 +1808,7 @@ function registerRim(t,u){
    // Inspection shows every sample.
    let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/6);
    for(const x of vertices)mesh.push(x);
-   draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked,k]);
+   draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
   const startBars=mesh.length/9;
@@ -1854,11 +1817,8 @@ function registerRim(t,u){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
-   const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude,k] of draws){
+   const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude] of draws){
     if(hidden&&occlude)continue;
-    const haze=!opts.marked&&!opts.isolated&&!opts.original&&(flags&10)===2;
-    const fade=haze?Math.max(0,Math.min(1,(t-195)/32,(326-t)/40)):0;
-    gl.uniform1f(u.mist,fade*(k>=10?.09:.68));
     gl.uniform1f(u.visibility,alpha);gl.drawArrays(gl.TRIANGLES,first,count)
    }};
    if(flags){

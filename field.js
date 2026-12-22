@@ -467,6 +467,30 @@ function prepareRolls(frame,original){
  }
 }
 
+// Carry the short return above the broad lip J into the same rolling,
+// self-shadowing volume as the surrounding dust. The rear is estimated.
+function wideWake(frame){
+ const parts=shape.parts;
+ if(!parts||frame<211||frame>293)return;
+ const row=parts.frames[frame-parts.lo]?.[9];
+ if(!row)return;
+ const q=row[0],fade=smooth01((frame-211)/9)*(1.-smooth01((frame-281)/12));
+ for(let j=0;j<6;j++){
+  const strand=[];
+  for(let k=0;k<17;k++){
+   const h=3.9+k*(1.48+.065*k),advect=.147*frame-h*.128;
+   const phase=j*1.865+advect+.23*Math.cos(2.27*advect+j);
+   const r=(1.94+h*.112)*(.996+.144*Math.sin(2.13*phase))*fade;
+   const along=(j-2.5)*.148+.012*Math.sin(1.3*phase);
+   const rise=Math.min(h,6.7)/8.08,d=Math.max(0,h-6.7);
+   const x=q[0]+along*q[3]+rise*q[6]-.233*d+.41*r*Math.sin(phase);
+   const y=q[1]+along*q[4]+rise*q[7]+1.57+.05*d+.4*r*Math.cos(phase*1.43);
+   const z=q[2]+along*q[5]+rise*q[8]+d+.23*r*Math.sin(2.37*phase);
+   puff(x,y,z,r,strand)
+  }
+ }
+}
+
 function puff(x,y,z,r,previous=null){
  // Emission is deliberately independent of all visibility tests. In
  // particular, a track or wake crossing the front must never steer or
@@ -1123,6 +1147,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
  }
  westernTrails(frame);
  emittingFall=false;
+ wideWake(frame);
  // At the lip, the darkest lower edge stays just ahead of the dust.
  // Keep this thin ribbon attached to the rotating chord as it steepens.
  if(lipWeight&&frame>=214&&frame<=308){
