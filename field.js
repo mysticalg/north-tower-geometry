@@ -93,6 +93,142 @@ function movingFolds(t){
  };
 }
 
+// Rolling lip above the roofs and the two east-facing curtains.
+// Successive rows contain time in 30 Hz ticks, crest height and the
+// horizontal positions of sections at increasing distance below it.
+// The shorter hook is sampled at its crest in site coordinates.
+const hookTrack=[
+ [353,35.4,38.1,280.4],
+ [363,36.9,38.4,280.1],
+ [373,38.3,38.9,278.5],
+ [383,39.8,39.9,273.4],
+ [393,41.5,40.8,267.2],
+ [403,43.9,41.5,261.3],
+ [413,46.7,42.5,257.2],
+ [423,49.1,44.4,253.8],
+ [433,51.7,47,249.5],
+ [443,54.2,49.9,244.5],
+ [453,56.1,53.5,239.2],
+ [463,57.7,56.5,233.3],
+ [473,59.4,57.3,226.5],
+ [483,61.5,57.9,219.1],
+ [493,64.2,58.3,211.4],
+ [503,67,57.5,203.1],
+ [513,69.5,57,195],
+ [522,71.2,56.7,188.7]
+];
+const eastRoll=[
+ [311,282.6,87.5,19.7,91.3,20.3,99,18.4,104.4,19.8,108.6,21.4,111.6,22,113.7,22.8,115.7,22.6,118,22.9,117.9,25.2],
+ [324,279.6,90.4,21.8,94,22.2,101.2,20.8,107,22.2,111,23.3,113.8,23.8,115.8,24.4,118,24.3,120.1,24.3,120.3,26.5],
+ [337,276.1,93.9,24.6,97.7,24.8,103.9,24.1,109.8,25.2,113.8,25.7,116.3,26,118.3,26.3,120.8,26.4,123,26.3,123.1,28.4],
+ [350,271.9,97.6,27.7,102.1,27.9,107.6,27.6,112.9,28.2,116.7,28.6,119.2,28.8,121.4,28.6,123.9,28.7,126.5,29,126.4,30.7],
+ [363,264.1,100.8,31.2,106.3,31.1,111.3,30.8,116.3,31.2,119.9,31.7,122.5,31.9,124.7,31.6,126.9,31.7,129.4,32.1,129.9,33.1],
+ [376,259.3,102.9,32.8,108.9,32.6,113.8,32.2,118.4,32.6,122.1,33.3,125.1,33.6,127.5,33.6,129.1,33.8,130.9,34.2,132,34.8],
+ [389,252.6,105.6,33.8,111.9,33.4,116.9,33.1,121,33.6,124.8,34.4,128.1,34.8,130.8,35.1,132.5,35.9,133.5,36.5,135.1,36.7],
+ [402,247.7,107.6,34.4,114,33.8,119.1,33.5,123,34.3,127,35,130,35.5,132.9,36.1,135.1,37.1,136.2,38.3,138.1,38.6],
+ [415,242.9,108.7,35,115,34.2,120.1,34.1,124.2,35,128,35.5,130.7,36.1,133.6,36.8,136.3,37.8,138.2,39.4,140.2,40.1],
+ [428,237.2,109.9,35.6,116.1,34.9,121.2,35.3,125.3,36.1,128.6,36.5,131.1,36.9,134.3,37.5,137.6,38.3,140,40.2,141.8,41.1],
+ [441,231.8,111.8,35.5,117.6,35.1,122.6,36,126.6,36.8,129.1,37,131.8,37.2,135.4,37.2,139.1,37.6,141.7,39.8,143.9,40.5],
+ [454,225.9,113.9,34.6,119,35.1,123.7,36,127.2,36.6,129.8,36.8,133,36.6,136.8,36.1,140.3,36.4,143.6,38.5,146.6,39.5],
+ [467,219.2,115.5,33.3,120.2,34.7,124.6,35.1,128,35.1,131.4,35.5,135,34.7,138.6,34.2,141.4,35,145.5,36.9,148.5,38],
+ [480,214,116.3,31.5,121.2,33.2,125.9,33.2,130.1,32.7,133.9,32.9,137.1,31.9,140.3,31.8,142.4,33.1,146.8,35,150,36.2],
+ [493,207.2,116.7,28.9,121.9,30.4,128.3,30.5,133,29.6,136.3,29.5,139.1,28.9,141.5,28.9,144.1,30.3,148.5,32.7,151.3,33.8],
+ [506,196.3,116.2,28.1,121,28.9,130,29.8,134.8,28.9,137.6,28.5,139.7,28.3,141.6,28.3,144.8,29.2,149.3,32.5,150.7,33.3],
+ [519,185,115.7,27.5,119.8,27.2,131,29.2,135.7,28.5,138.1,27.7,139.6,28,141.3,27.7,144.6,28,148.2,32.2,149.1,32.5],
+ [527,180.4,116,27.3,119.7,26.5,131.5,28.9,136.2,28.4,138.5,27.4,139.7,27.9,141.3,27.6,144.6,27.6,147.8,32,148.8,32.1]
+];
+const eastSpray=[
+ [311,282.6,112.1,5.5,116.3,5,122.7,6.9,126.7,7.2,129.2,6.8,130.7,5.6,131.6,5.5,134.3,5.1,136.4,5.4],
+ [324,279.6,117.1,6.3,120.7,6.2,126,7.4,130,7.7,133.2,7.3,135.6,6.2,137.4,5.7,139.6,5.2,141,5],
+ [337,276.1,123.5,7.3,126.4,7.6,130.5,7.9,134.5,8.3,138.4,7.7,141.9,6.7,144.4,5.9,146.1,5.4,147,4.6],
+ [350,271.9,128,8.1,130.6,8.4,134.2,8.1,138.4,8.6,143,7.7,146.9,6.8,149.4,6,151,5.5,152,4.7],
+ [363,264.1,130,8.5,132.7,8.7,136.9,8.2,141.7,8.5,146.6,7.3,150,6.6,152.2,5.9,154.1,5.7,155.7,5],
+ [376,259.3,130.9,8.4,134,8.4,139.7,8.1,145.2,8,149.6,6.8,152.4,6.3,154.7,5.9,157.1,5.9,159.2,5.4],
+ [389,252.6,131.8,8.1,135.2,7.9,142.8,8,148.6,7.5,152.2,6.7,154.6,6.3,157.1,6,159.7,6,162.2,5.7],
+ [402,247.7,133.4,7.9,137.2,7.8,146.1,7.9,151.4,7.2,154.1,6.6,156.5,6.4,159.5,6,161.9,6,164.7,5.7],
+ [415,242.9,136.3,8.1,140.3,8,149.1,7.7,153.3,7,155.5,6.6,158.7,6.5,162,6,163.9,5.8,166.7,5.7],
+ [428,237.2,139.7,8.4,144.1,8.3,151.3,7.5,154.6,6.9,157,6.6,161,6.8,164.2,6,165.5,5.6,168.2,5.5],
+ [441,231.8,142.6,8.6,147.2,8.3,152.7,7.3,155.6,6.8,158.2,6.5,162.8,7,165.6,6.1,166.4,5.5,169,5.2],
+ [454,225.9,145,8.8,149.2,8.1,153.7,7.1,156.4,6.5,159.1,6.4,163.9,7,166.4,6.1,167.2,5.2,170,5],
+ [467,219.2,146.7,8.9,150.2,8.1,154,6.8,156.9,6,160.1,6.2,164.6,6.7,166.5,5.8,167.9,5,171.6,5.3],
+ [480,214,147.2,8.8,150.1,8.1,153.6,6.2,157,5.5,160.9,6.1,164.5,6.3,165.7,5.2,168.1,5,172.7,5.6],
+ [493,207.2,147,8.4,149.4,8,153.6,5.5,157.5,5,161.6,5.8,164.1,5.6,165,4.5,168.3,5,172.9,5.5],
+ [506,196.3,147.5,7.8,149.9,7.8,155,4.7,158.7,4.4,162.6,5.4,164.3,4.7,165.6,3.8,170,5.1,173.7,5.2],
+ [519,185,148.8,7.3,151,7.6,156.9,3.7,160.1,3.8,163.8,4.9,165.4,3.9,167.2,3.5,172.7,5.3,174.8,4.9],
+ [527,180.4,149,7.1,151.1,7.5,157.4,3.3,160.3,3.6,164,4.7,165.6,3.6,167.7,3.4,173.6,5.5,174.9,4.7]
+];
+const rightRoll=[
+ [317,-31,56.4,286.8],
+ [329,-31.5,57.2,284],
+ [341,-31.9,58.2,280.6],
+ [353,-32.3,59.5,276.9],
+ [365,-32.7,60.1,273.3],
+ [377,-33.1,60.1,270.1],
+ [389,-32.9,60.5,266.9],
+ [401,-31.8,61.1,263.4],
+ [413,-30.3,60.6,259.7],
+ [425,-28.3,59.2,256],
+ [437,-26.1,57.8,252.2],
+ [449,-23.7,56.6,248.2],
+ [461,-21.9,55.7,243.8],
+ [473,-22.4,55.8,237.9],
+ [485,-24.1,56,231.2],
+ [497,-24.7,56.2,225.8],
+ [509,-23.9,56.7,220.8],
+ [521,-22.8,57.8,216.2],
+ [533,-22.3,59.6,212.1],
+ [545,-22.1,62.2,208.2],
+ [557,-21.8,65,203.4]
+];
+const splitCrest=[
+ [320,35.6,42.5,306],
+ [328,35.8,42.7,304.2],
+ [336,36.4,42.5,301.4],
+ [344,37.3,41.9,298.1],
+ [352,38.5,41.2,294.6],
+ [360,39.4,40.3,290.8],
+ [368,40,39,286.9],
+ [376,40.4,37.2,282.7],
+ [384,40.9,35.5,278.2],
+ [392,41.4,33.8,273.6],
+ [400,42.1,31.1,269.4],
+ [408,42.9,28.3,264.4],
+ [416,43.4,24.9,258.6],
+ [424,43,21.5,253.3],
+ [432,42.3,18.9,249.8]
+];
+const highFringe=[
+ [426,41.8,24.7,320.1],
+ [438,43.3,24.2,318.2],
+ [450,45.4,23.7,316.9],
+ [462,47.9,23.1,316.3],
+ [474,50.8,21.7,315.1],
+ [486,53.9,19.1,313.4],
+ [498,56.9,17,311.9],
+ [510,59.7,15.9,310.7],
+ [522,62.5,15.1,309.4],
+ [534,65.5,14.5,308],
+ [546,68.6,14.1,306.4],
+ [558,71.7,13.9,304.5],
+ [570,75.5,12.7,301.9],
+ [582,79.1,11.3,299.3],
+ [594,81.7,9.9,297.2],
+ [606,84.3,8.5,294.8],
+ [618,87,7.8,292.9]
+];
+function knot(row,t){
+ let i=0;while(i+2<row.length&&row[i+1][0]<t)i++
+ let a=row[i],b=row[i+1],l=row[Math.max(0,i-1)],r=row[Math.min(row.length-1,i+2)]
+ let dt=b[0]-a[0],f=Math.max(0,Math.min(1,(t-a[0])/dt)),f2=f*f,f3=f2*f,ret=[]
+ for(let k=1;k<a.length;k++)ret.push(a[k]*(2*f3-3*f2+1)+b[k]*(3*f2-2*f3)+(b[k]-l[k])*dt/(b[0]-l[0])*(f3-2*f2+f)+(r[k]-a[k])*dt/(r[0]-a[0])*(f3-f2))
+ return ret
+}
+function hookAt(n){
+ const [x,y,z]=knot(hookTrack,n),d=Math.max(0,n-522);
+ const a=Math.max(0,Math.min(1,(n-353)/43,(587-n)/70));
+ return [x+.19*d,y+.02*d,z-.83*d,a*a*(3.-2.*a)];
+}
+
 function makeField(shape, ridgeFit, refinement=1, emit=null) {
 const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let volume,frameIndex=0,gridScale=1,emittingFall=false,fallingBy=0,expansion=1;
@@ -353,13 +489,6 @@ function gridWake(n,slot){
   }
  }
 }
-function knot(row,t){
- let i=0;while(i+2<row.length&&row[i+1][0]<t)i++
- let a=row[i],b=row[i+1],l=row[Math.max(0,i-1)],r=row[Math.min(row.length-1,i+2)]
- let dt=b[0]-a[0],f=clamp((t-a[0])/dt,0,1),f2=f*f,f3=f2*f,ret=[]
- for(let k=1;k<a.length;k++)ret.push(a[k]*(2*f3-3*f2+1)+b[k]*(3*f2-2*f3)+(b[k]-l[k])*dt/(b[0]-l[0])*(f3-2*f2+f)+(r[k]-a[k])*dt/(r[0]-a[0])*(f3-f2))
- return ret
-}
 // The observed boundary contributes a separate narrow ridge. Its
 // neighbours keep their original paths even where the silhouettes overlap.
 function lowerRim(n){
@@ -427,6 +556,31 @@ function adjustRoll(x,y,z,r){
   const cap=(1.-smooth01((Math.abs(u-32.)-8)/31.))*smooth01((y-12.)/28.)*fade;
   z-=cap*excess(z+r-lipCeiling-6.,9.);
  }
+ // On the receding side the upper rim leans in, while the lower
+ // edge spreads. Move the centres before sampling the swept volume.
+ if(earlyRoll>0&&emittingFall&&x-r< -15.&&z+r>235.){
+  const u=-.91745*x+.39783*y;
+  const v=.39783*x+.91745*y;
+  const high=z-earlyHeight;
+  const above=excess(high-2.,9.);
+  const below=excess(-high-14.,10.);
+  const limit=earlyWidth-.009*above*above-.0138*below*below;
+  const fade=earlyRoll*smooth01((u+r-30.)/21.)*smooth01((v+r+42.)/36.)*
+   smooth01((z+r-235.)/34.)*(1.-smooth01((z-r-379.)/20.));
+  const shift=fade*Math.min(23.,excess(u+1.08*r-limit,9.));
+  x+=.91745*shift;y-=.39783*shift;
+  z+=fade*(1.-smooth01((high+18.)/17.))*Math.min(7.,excess(-high-25.,8.)*.4);
+ }
+ // A lower connecting crest opens between the two northern shoulders.
+ // Let each small foreground branch keep its own direction and depth.
+ if(saddle>0&&y+r>11.&&z+r>lipCeiling-11.&&z-r<lipCeiling+46.){
+  const off=Math.abs(.958*x+.285*y-19.4);
+  const gap=saddle*(1.-smooth01((off-.53*r)/21.))*smooth01((y+r-11.)/23.)*
+   (1.-smooth01((z-lipCeiling-14.)/32.));
+  const drop=gap*Math.min(19.,excess(z+r-lipCeiling+8.8,8.));
+  z-=drop;
+ }
+
  if(upperWaist>0&&x+r>16&&z+r>95&&z-r<390){
   const q=.91745*x-.39783*y;
   const vertical=smooth01((z+r-95)/91)*(1.-smooth01((z-r-313)/77));
@@ -446,7 +600,11 @@ function waistAt(z){
  const i=Math.floor(h);
  return waistLevel[i]+(waistLevel[i+1]-waistLevel[i])*(h-i);
 }
+let earlyRoll=0,earlyWidth=0,earlyHeight=0,saddle=0;
 function prepareRolls(frame,original){
+ earlyRoll=original?0:smooth01((frame-79)/30)*(1.-smooth01((frame-182)/45));
+ if(earlyRoll)[earlyWidth,earlyHeight]=knot([[79,49,372],[111,55.,351.],[135,57.,339.],[157,62.,324.],[176,69.,309.],[202,78.,293],[227,93.,261]],frame);
+ saddle=original?0:smooth01((frame-310)/43)*(1.-smooth01((frame-457)/62));
  narrowFront=original?0:smooth01((frame-270)/49)*(1.-smooth01((frame-455)/128));
  upperWaist=original?0:smooth01((frame-323)/91);
  if(narrowFront)lipCeiling=rimReference(frame);
@@ -506,7 +664,7 @@ function puff(x,y,z,r,previous=null){
   if(previous)previous.length=0;
   return
  }
- if(!freeTip&&(narrowFront>0||upperWaist>0)){
+ if(!freeTip&&(narrowFront>0||upperWaist>0||earlyRoll>0)){
   [x,y,z,r]=adjustRoll(x,y,z,r);
  }
  x/=gridScale;y/=gridScale;
@@ -1163,6 +1321,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
   }
  }
  lowShoulders(frame);
+ eastCurtain(frame);
  lowerRim(frame);
  if(frame>=60)upperLobes(frame)
  railTrails(frame);
@@ -1281,6 +1440,164 @@ function upperLobes(frame,original=false){
 // Reconstruct the projecting bright strip and the two distinct shoulders
 // around it. The short trailing arc uses measured ridge sections behind
 // the tip. Later folds continue the observed descent into the lower rolls.
+// The steep, shadowed return and the lighter fan below it diverge in
+// the northern and northeast recordings. They have separate trajectories.
+// Centre lines follow bands of local contrast. Radii, the rear surface,
+// and the continuation below roofs are estimates.
+function eastCurtain(n){
+ if(n<=311||n>=632)return;
+ const after=Math.max(0,n-527);
+ const age=(n-349)/30;
+ const weight=smooth01((n-311)/37)*(1.-smooth01((n-512)/120));
+ const [level,...lip]=knot(eastRoll,n),low=knot(eastSpray,n).slice(1);
+ const base=level-after*.84;
+ const turn=smooth01((n-335)/105);
+ const rise=1.+.18*turn+.19*smooth01((n-447)/75);
+ function edge(row,i){return [row[2*i]+after*.14,row[2*i+1]+after*.067]}
+ // Sweep the segments through the atlas. Carry the smaller eddies along
+ // their parent line, even where the bright margin blends into the next.
+ function strip(points,seed,scale,rough=1){
+  const prev=[];
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   for(let j=i===1?0:1;j<=4;j++){
+    const s=j*.25,h=i-1+s,at=k=>a[k]+s*(b[k]-a[k]);
+    const spin=h*2.52-.86*age+seed,phase=1.75*spin-.87*h;
+    const r=at(3)*scale*(1.+rough*(.067*Math.sin(phase)+.047*Math.cos(1.83*spin)));
+    const x=at(0)+rough*.118*r*Math.sin(spin),y=at(1)+rough*.136*r*Math.cos(spin),z=at(2)+rough*r*.095*Math.sin(.73*spin);
+    puff(x,y,z,r,prev);
+    if(r>2.4&&j%2===1){
+     const a=phase+seed;
+     puff(x+.79*r*Math.sin(a),y+.79*r*Math.cos(a),z+.38*r*Math.sin(phase*1.58),r*(.31+.1*rough));
+    }
+   }
+  }
+ }
+ freeTip=true;
+ const drop=[0,5,10,16,22,28,35,42,50,58];
+ const rim=[],ridge=[],bridge=[],flute=[],bank=[],frill=[],outer=[];
+ for(let i=0;i<drop.length;i++){
+  const [x,y]=edge(lip,i),h=drop[i],z=base-h;
+  const r=[7.5,6.9,5.3,5.9,6.7,7.7,7.3,5.6,4.3,2.8][i];
+  const dir=.33*Math.sin(i+age);
+  rim.push([x-2.1,y-2.,z-4.3,r]);
+  frill.push([x+4.7+dir,y+2.3+1.23*Math.sin(age+i*.57),z-3.6,r*.5]);
+  outer.push([x+4+.083*h+dir,y+5.+.145*h,z+1.6,[2.8,2.6,2.2,2.6,3.1,2.7,2.1,1.8,1.4,.86][i]]);
+  ridge.push([x-8.3+dir,y+4.7+1.23*Math.sin(2.4*age+i),z-3.2,r*.54]);
+  flute.push([x-17.+2.23*Math.cos(i),y+9.4,z-(i<5?2.:5.),r*.99]);
+  bank.push([x-27.,y+2.,z-9.,r*1.41+3.2]);
+  bridge.push([x-6.2,y-16.,z-7.6,r*1.55+1.2]);
+ }
+ const [x0,y0]=edge(lip,0);
+ rim.unshift([x0-15,y0-7,base-8.1,10.6]);
+ const [x1,y1]=edge(lip,drop.length-1);
+ rim.push([x1+2.5,y1+2.,base-71,2.2]);
+ strip(bank,.4,weight*rise);
+ strip(bridge,4.55,weight);
+ strip(flute,7.31,weight*rise);
+ strip(rim,1.2,weight*rise,.89);
+ strip(frill,5.3,weight,1.26);
+ strip(outer,3.75,weight*(1.-.31*turn),.64);
+ strip(ridge,2.7,weight*(.74+.24*turn));
+ // Beyond the turn the separate streaks spread down and out. A shorter
+ // forward edge leads the broader, slower cloud in the roof gap.
+ const spray=[],fringe=[],infill=[],rear=[],curl=[];
+ for(let i=0;i<low.length/2;i++){
+  const [sx,y]=edge(low,i),z=base-30.-10.*i;
+  const x=sx+[6.,10.4,9.6,4.8,2.3,1.1,.4,0,0][i]*(.6+.4*turn);
+  const r=[3.1,4.7,6.2,7.4,7.5,8.4,8.8,7.4,5.7][i];
+  const side=2.3*Math.sin(.76*i-age);
+  spray.push([x-2,y-1.3,z,r]);
+  fringe.push([x-7.2,y+9.7+side,z+1.5,r*.65]);
+  rear.push([x-14.2,y+2.1+side,z-4.4,r*1.21+2.]);
+  infill.push([x-21.,y+13.2,z-13.,r*1.48+3.]);
+  curl.push([x+.5+side,y-8.4,z+2.3,[1.8,2.9,3.45,3.9,3.6,2.9,1.9,.6,0][i]]);
+ }
+ const [sx,sy]=edge(low,0),[endX,endY]=edge(low,8);
+ infill.unshift([x0-6,y0,base-8,12],[sx-20,sy+9,base-19.,10.],[sx-16,sy+10,base-28.,9.]);
+ rear.unshift([x0,y0-9,base-8,6],[sx-26,sy+1,base-14.,7.7],[sx-15.,sy+1,base-22.,8.7]);
+ fringe.unshift([x0+3,y0-11,base-4,4.7],[sx-19,sy+9,base-10,5.],[sx-9,sy+7,base-19.,4.1],[sx-5,sy+7,base-22.,3.2]);
+ spray.unshift([sx-21,sy,base-11,5.8],[sx-11,sy+2.,base-17.,6.7],[sx-2.7,sy,base-24.,5.8]);
+ curl.unshift([sx-11,sy-2.,base-18.,2.3],[sx-1.,sy-6.,base-24.,2.7]);
+ spray.push([endX+3,endY+2,base-127.,3.5],[endX+5.,endY+3.,base-143.,1.4]);
+ infill.push([endX-15.,endY+14.,base-138.,11],[endX-10.,endY+15.,base-160.,6]);
+ rear.push([endX-9.,endY+4.,base-128.,8],[endX-1.,endY+9.,base-149.,3]);
+ strip(infill,2.8,weight*rise,1.3);
+ strip(rear,9.3,weight*rise,1.34);
+ strip(fringe,1.3,weight*rise,1.25);
+ strip(spray,6.6,weight*rise,1.31);
+ strip(curl,3.7,weight,1.08);
+ const tip=[];
+ for(let k=0;k<9;k++){
+  const [x,y,z,r]=spray[k+1],f=k/8;
+  tip.push([x+2.3+2.8*f,y+4.2+2.7*Math.sin(.43*k+.89*age),z+1.,.81+.29*r*(1.-f*f)]);
+ }
+ strip(tip,.25,weight*.93,1.23);
+ if(n>353&&n<587){
+  const [x,y,z,f]=hookAt(n);
+  const l=smooth01((n-426)/73.);
+  // Follow the lit edge that first clears the rounded shoulder, then
+  // descends through the gap. Its shaded underside opens as it turns.
+  strip([[x-13,y-11,z-23,14],[x-6,y-6,z-11,10.6],[x,y,z-7.,7.3],[x+5,y+4,z-11.,7.8],[x+10,y+5,z-21.,9.8],[x+10,y+6,z-38.,9.]],3.1,f,.6);
+  strip([[x-9.,y+6.,z-8.,2.],[x-6.,y+10.,z-3.,2.7],[x+1.,y+12.,z-2.7,3.2],[x+6,y+12.,z-5.5,3.9],[x+10,y+13.,z-9.,3.6],[x+13,y+14,z-17.,3.],[x+14.,y+14.,z-25.-6*l,1.85]],.9,f,.99);
+  strip([[x+9.,y+8.,z-10.,3.],[x+11.,y+15.,z-9.8,3.7],[x+12.5,y+17.,z-14.,3.],[x+13.8,y+16.,z-19.,2.9],[x+13.1,y+17.,z-23.,1.8]],.2,f,1.11);
+ }
+ if(n>317&&n<625){
+  const [x,y,h]=knot(rightRoll,n),z=h-.51*Math.max(0,n-557);
+  const a=smooth01((n-317)/35.)*(1.-smooth01((n-545)/80.));
+  strip([[x+18,y-5,z-21,12],[x+9,y+1,z-12,11],[x,y,z-8,8.8],[x-7,y+1,z-12,9.],[x-15,y+1,z-22,9],[x-21,y+2,z-37,6.]],1.1,a);
+  strip([[x+16,y+11,z-16,4.8],[x+8,y+9,z-8,6.2],[x+1,y+9,z-5,6.6],[x-4,y+12,z-7,5.6],[x-9,y+14,z-14,6.3],[x-17,y+15,z-21,5.5],[x-19.,y+17.,z-29,2.2]],2.5,a,1.25);
+  strip([[x+16,y+15,z-22,5.1],[x+9,y+19,z-13,6.8],[x+6,y+22,z-16,7],[x,y+20,z-18,5],[x-4,y+19,z-29,5.5],[x-12,y+21,z-36,3.7]],4.4,a,1.43);
+  strip([[x-1,y+15,z-9,3.],[x-6,y+19,z-7,4.7],[x-12,y+20,z-11,4.1],[x-17,y+21,z-16,3.3],[x-23,y+22,z-27,2.2],[x-24,y+21,z-30,1.1]],.731,a,1.4);
+ }
+ if(n>315&&n<450){
+  const [x,y,h]=knot(splitCrest,n),z=h-.65*Math.max(0,n-432);
+  const a=smooth01((n-315)/29.)*(1.-smooth01((n-425)/25.));
+  strip([[x+12,y-9,z-26,12.],[x+9,y,z-16,8.7],[x+5,y+1,z-9,5.3],[x+.6,y,z-3,3.4],[x-3.8,y-2,z-7,3.1],[x-8,y-4,z-10,2.7],[x-8,y-8,z-18,5.1]],.89,a,.87);
+  strip([[x+11,y+5,z-19,5],[x+6,y+4,z-8.,2.4],[x+.6,y+2.5,z-2.,1.8]],3.11,a);
+ }
+ if(n>415&&n<632){
+  // The small bright return above the folds descends more slowly
+  // than the lower edge. Keep its shaded backing attached to the plume.
+  const [x,y,z]=knot(highFringe,n);
+  const a=smooth01((n-415)/49.)*(1.-smooth01((n-578)/54.));
+  const size=smooth01((n-430)/76.)*.38+.62;
+  strip([[x+18,y-29,z+37,25.],[x+7,y-25,z+17,24.],[x+2,y-17,z-1,16.4],[x+4,y-13,z-14,15.],[x+5,y-14,z-37,13],[x+9,y-18,z-50,13.]],3.56,a,1.07);
+  strip([[x+6,y+5,z-61,6.5],[x+6,y+5,z-52,6.],[x+4,y+2,z-42,6.7],[x+3,y+1,z-31,6.3],[x+4,y+2,z-19,5.8],[x+2,y+1,z-11,6.2],[x,y,z-3.,5.2],[x-3,y-3,z+3,4.3],[x-6,y-8,z+6,3.6]],1.39,a,1.37);
+  strip([[x+5,y+4,z-9.,2.7],[x+4,y+6,z-4.,3.1],[x+.8,y+5.5,z+.5,3.3],[x-4.,y+2.,z+4.,2.4],[x-8.,y-5.,z+6.,1.7]],3.31,a*size,1.11);
+ }
+ // Carry the illuminated rim down from the higher, receding plume.
+ // A faint second fold separates from it just above the shoulder.
+ if(n>345&&n<553){
+  const a=smooth01((n-345)/63)*(1.-smooth01((n-474)/79.));
+  const high=[],low=[],edge=[],behind=[];
+  const drift=(n-440)*.083;
+  for(let k=0;k<11;k++){
+   const z=220+k*13.,phase=k*1.14+age*.47;
+   const q=102+.305*(z-236)+drift+.82*Math.sin(phase);
+   const y=-35.+2.6*Math.cos(.58*phase)+.09*(z-245)-.032*(n-440);
+   const x=(q+.39783*y)/.91745,r=[3.,5.,7.,6.,5.,4.,5.,6.,6.8,9.,11.][k];
+   high.push([x-3.4,y,z,r]);
+   low.push([x-11.,y+9.,z-10.,r+4.8]);
+   edge.push([x-1.,y+3.8,z+2.,.54*r]);
+   behind.push([x-14.,y+24.,z-6.,15.+.6*r]);
+  }
+  strip(behind,1.55,a,.86);
+  strip(low,6.2,a,1.12);
+  strip(high,2.1,a,.83);
+  strip(edge,3.6,a*1.13,.85);
+ }
+ // As the slope opens, the thinner side of the foreground sheet
+ // hangs from the rim for a few frames, then merges into the fall.
+ if(n>328&&n<518){
+  const a=smooth01((n-328)/41.)*(1.-smooth01((n-423)/95.));
+  const x=14+.064*(n-382),y=105+.15*(n-382),h=lipCeiling;
+  strip([[x-17,y-19,h-12,5],[x-9,y-10,h-6,4.],[x+2,y+4,h-2.1,3.2],[x+8,y+8,h-5,3.7],[x+12,y+10,h-9,5.2],[x+12.4,y+11,h-16,5.75],[x+16,y+6,h-24,9.]],2.23,a,.94);
+  strip([[x+18,y-1,h-17,4],[x+19,y+7,h-22,5.6],[x+13,y+14,h-32,6.2],[x+11,y+16,h-42,5.7],[x+14,y+17,h-53,4.],[x+14,y+17,h-65,2.9]],4.18,a,.92);
+ }
+ freeTip=false;
+}
+
 function lowShoulders(frame){
  if(frame<272||frame>811)return;
  const fall=rimReference;
@@ -1323,7 +1640,8 @@ function lowShoulders(frame){
    const path=rising.map(([x,y,z],i)=>{
     const dz=frame-520;
     const drift=[-3.1,-.45,.2,-.96,.55,-1.7][i];
-    const r=[5.3,8.35,8.8,7.,5.8,3.1][i];
+    const seam=1.-smooth01((frame-570)/48.);
+    const r=[5.3,8.35,8.8,7.,5.8,3.1][i]*(1.-seam*[0.,.04,.19,.21,.24,.29][i]);
     const offset=high*(10.12+1.7*lean+2.3*Math.sin(.026*dz+.74*i));
     return [x+.398*offset-2.9+drift,y+.917*offset+.63*drift,z,r];
    });
@@ -1369,12 +1687,12 @@ function lowShoulders(frame){
  }
  if(frame>=312&&frame<=478){
   const line=shape.fork.samples[Math.min(424,frame)-312],dt=Math.max(0,frame-424);
-  const weight=smooth01((frame-312)/12)*(1-smooth01((frame-411)/67));
+  const weight=smooth01((frame-312)/12)*(1-smooth01((frame-405)/48));
   const [x,y,z]=line,points=[[x,y,z+1.55,1.85]];
   const ceiling=top-1.7;
   for(let i=4;i<line.length;i+=4){
    const h=line[i+2];if(h>ceiling||line[i+3]<.24)break;
-   const r=line[i+3]*(.82+.13*smooth01((frame-382)/47));
+   const r=line[i+3]*(.82-.225*smooth01((frame-354)/39.));
    points.push([line[i],line[i+1],h,Math.min(r,Math.max(1.,h-z+.5))]);
   }
   if(points.length>1){

@@ -25,7 +25,8 @@ const Comparison=(()=>{
   view===0&&[17,22,24,25,27].includes(chapter)&&valid(35,Math.round(t))?35:
   view===0&&chapter===19&&valid(156,Math.round(t))?156:
   view===0&&chapter===20&&valid(129,Math.round(t))?129:
-  view===0&&chapter===21&&valid(146,Math.round(t))?146:
+  view===0&&chapter===29&&valid(51,Math.round(t))?51:
+  view===0&&[21,28,30,31].includes(chapter)&&valid(146,Math.round(t))?146:
   view===0&&chapter===14&&valid(105,Math.round(t))?105:
   view===0&&(chapter===14||chapter===1||chapter===15)&&valid(35,Math.round(t))?35:
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
@@ -328,7 +329,7 @@ const Comparison=(()=>{
   followMoment(i,prior){
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
-   if([1,14,15,16,17,19,20,21,22,23,24,25,26,27].includes(i)||chosen===105){chosen=fallback();return}
+   if([1,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30,31].includes(i)||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();

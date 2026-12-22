@@ -429,6 +429,27 @@ float foldsAt(vec3 p,float d,float relief){
  return d;
 }
 
+// Site coordinates relative to two moving crests.
+uniform vec4 northRoll;
+uniform vec4 splitCap;
+uniform vec4 fineRim;
+uniform vec4 hook;
+uniform vec4 eastLine[10];
+uniform float eastGain;
+vec3 localHook(vec3 p){
+ vec3 q=p-hook.xyz;
+ return vec3(dot(q.xy,vec2(.9523,-.3051)),dot(q.xy,vec2(.3051,.9523)),q.z);
+}
+// X and Y of the contrasting outer edge at the height of this sample.
+// Keep the two adjacent ridges separate as the crest opens out.
+vec3 eastSection(vec3 p){
+ float h=eastLine[0].z-p.z;
+ float u=clamp(h<10.?.2*h:h<28.?2.+(h-10.)/6.:h<42.?5.+(h-28.)/7.:7.+(h-42.)/8.,0.,9.);
+ int i=min(8,int(u));
+ vec4 s=mix(eastLine[i],eastLine[i+1],u-float(i));
+ return vec3(p.xy-s.xy,h);
+}
+
 float curtain(vec3 p){
  float sx=1.+.30*smoothstep(431.,900.,t*30.);
  float outside=max(length(p.xy)-max(89.,min(t,14.)*11.+68.)*sx,max(p.z-426.,band.z-61.-p.z));
@@ -920,7 +941,7 @@ void main(){
     float at=p.z-forkTip.z;
     vec2 bias=vec2(-.147,-.955)*clamp(at,0.,44.);
     float spread=length(p.xy-forkTip.xy-bias);
-    float fold=(1.-smoothstep(2.8+.215*max(at,0.),6.7+.25*max(at,0.),spread))*smoothstep(-4.,2.5,at)*(1.-smoothstep(21.,46.,at));
+    float fold=(1.-smoothstep(2.2+.14*max(at,0.),5.7+.21*max(at,0.),spread))*smoothstep(-4.,2.5,at)*(1.-smoothstep(21.,46.,at));
     float valley=(1.-smoothstep(13.,42.,abs(p.x+8.)))*smoothstep(47.,83.,p.y)*smoothstep(145.,190.,p.z)*(1.-smoothstep(242.,277.,p.z));
     shade*=1.-.51*valley*(1.-fold)*forkTip.w;
     tint=mix(tint,vec3(1.,.935,.802),fold*forkTip.w);
@@ -954,6 +975,84 @@ void main(){
       shade+=vec3(.29,.273,.217)*high*rim;
       shade+=vec3(.371,.354,.30)*(high*outer+.55*low*second)*(.64+.63*light);
      }
+    }
+
+    if(!originalCloud&&eastGain>0.&&p.x>69.&&p.y<89.&&p.z>86.&&p.z<318.){
+     vec3 q=eastSection(p);
+     float age=smoothstep(396.,461.,tick);
+     float high=smoothstep(-.7,12.,q.z)*(1.-smoothstep(37.,61.,q.z));
+     float dark=1.-smoothstep(2.6,6.8,abs(q.x+2.+.12*q.y));
+     float support=smoothstep(-11.,1.,q.y)*(1.-smoothstep(10.,19.,q.y));
+     float near=eastGain*high*support;
+     float back=1.-smoothstep(2.5,6.,abs(q.x+16.+.1*q.y));
+     float stripe=1.-smoothstep(.8,3.1,abs(q.x+8.6+.08*q.y));
+     float lower=smoothstep(27.,65.,q.z)*smoothstep(105.,142.,p.x);
+     float darkening=(.14+.37*dark+.19*back)*(1.-.6*age);
+     shade*=1.-near*darkening;
+     shade+=near*stripe*vec3(.22,.21,.17)*(.6+.61*light);
+     float outside=1.-smoothstep(1.,4.1,abs(q.x-5.9+.15*q.y));
+     shade+=near*outside*vec3(.38,.37,.33)*(.65+.54*light);
+     shade*=1.-.19*lower*eastGain;
+    }
+    if(!originalCloud&&hook.w>0.&&abs(p.z-hook.z)<37.){
+     vec3 q=localHook(p);
+     float r=length(vec2(q.x+.9+.066*(q.z+10.),(q.z+16.)*.763));
+     float k=hook.w*smoothstep(-13.,.6,q.y)*(1.-smoothstep(21.,35.,q.y));
+     float inside=(1.-smoothstep(4.7,13.1,r))*smoothstep(-34.,-16.,q.z+.65*q.x);
+     float rim=(1.-smoothstep(1.,5.8,abs(r-13.44)))*smoothstep(3.,9.,q.y)*smoothstep(-20.,-6.,q.z+.62*q.x);
+     shade*=1.-k*.39*inside;
+     shade+=vec3(.185,.174,.144)*rim*k*(.59+.66*light);
+    }
+    if(northRoll.w>0.){
+     vec3 q=p-northRoll.xyz;
+     float h=q.z+.036*pow(abs(q.x),2.);
+     float cheek=northRoll.w*(1.-smoothstep(12.,28.,abs(q.x)))*smoothstep(-12.,6.,q.y)*(1.-smoothstep(22.,40.,q.y));
+     float lift=(1.-smoothstep(1.,21.,abs(h+4.)))*(.38+.42*light);
+     lift+=.63*(1.-smoothstep(14.,42.,abs(h+6.)))*(.47+.71*light);
+     shade+=vec3(.38,.353,.306)*cheek*lift;
+     float streak=abs(q.x-3.-.32*q.z-.85*sin(.62*q.z-.12*tick));
+     float second=abs(q.x+6.-.28*q.z-1.1*sin(.47*q.z-.067*tick));
+     float ridge=1.-smoothstep(1.,5.,min(streak,second));
+     shade+=vec3(.25,.23,.195)*cheek*ridge*smoothstep(-49.,-32.,q.z)*(1.-smoothstep(-10.,-4.,q.z))*(.44+.8*light);
+     shade*=1.-.21*cheek*(1.-smoothstep(3.,13.,abs(h+22.)));
+    }
+    if(splitCap.w>0.){
+     vec3 q=p-splitCap.xyz;
+     float cap=1.-smoothstep(4.,12.,abs(q.x+.49*q.z));
+     float fall=(1.-smoothstep(3.,12.,abs(q.y)))*smoothstep(-18.,-1.,q.z)*(1.-smoothstep(1.,6.,q.z));
+     shade+=vec3(.3,.29,.24)*splitCap.w*cap*fall*(.42+.48*light);
+    }
+    if(fineRim.w>0.){
+     vec3 q=p-fineRim.xyz;
+     float side=abs(q.x+.123*q.z);
+     float near=fineRim.w*(1.-smoothstep(10.,32.,side))*(1.-smoothstep(15.,37.,abs(q.y)));
+     float core=near*smoothstep(-57.,-36.,q.z)*(1.-smoothstep(13.,29.,q.z));
+     float cap=length(vec2(q.x+.69*q.z,.75*q.z));
+     float fine=(1.-smoothstep(2.1,6.9,cap))*smoothstep(-.1,4.,q.y);
+     float ridges=.5+.5*sin(q.z*.85-.17*q.x+.019*tick);
+     shade*=1.-core*(1.-fine)*(.44+.13*ridges);
+     shade+=vec3(.38,.37,.32)*fine*core*(.7+.6*light);
+     float tread=near*smoothstep(-87.,-64.,q.z)*(1.-smoothstep(-54.,-39.,q.z));
+     shade+=vec3(.23,.215,.19)*(1.-ridges)*tread*(1.-smoothstep(1.,8.,side))*(.6+.43*light);
+    }
+    if(!originalCloud&&tick>345.&&tick<553.&&p.x>60.){
+     float gain=smoothstep(345.,408.,tick)*(1.-smoothstep(474.,553.,tick));
+     float edge=dot(p.xy,vec2(.91745,-.39783))-102.-.305*(p.z-236.)-.083*(tick-440.);
+     float support=gain*smoothstep(217.,253.,p.z)*(1.-smoothstep(324.,356.,p.z))*(1.-smoothstep(24.,40.,abs(p.y+22.)));
+     float line=1.-smoothstep(.4,5.8,abs(edge+1.));
+     float back=1.-smoothstep(2.,14.,abs(edge+12.5));
+     shade+=vec3(.38,.367,.32)*support*line*(.7+.48*light);
+     shade*=1.-.26*support*back;
+    }
+    if(!originalCloud&&tick>328.&&tick<518.&&p.y>87.){
+     float age=tick-382.;
+     vec3 q=p-vec3(14.+.064*age,105.+.15*age,259.3-.411*age);
+     float top=q.z+.033*(q.x-3.)*(q.x-3.);
+     float gain=smoothstep(328.,369.,tick)*(1.-smoothstep(423.,518.,tick));
+     float side=gain*smoothstep(-21.,6.,q.y)*(1.-smoothstep(22.,39.,q.y));
+     float crest=(1.-smoothstep(.6,6.,abs(top+1.4)))*(1.-smoothstep(8.,17.,abs(q.x-2.)));
+     float edge=smoothstep(-71.,-49.,q.z)*(1.-smoothstep(-23.,-9.,q.z))*(1.-smoothstep(3.,11.,abs(q.x-15.)));
+     shade+=vec3(.315,.301,.252)*side*(crest+edge)*(.63+.82*light);
     }
 
     shade+=vec3(.22,.213,.194)*fold*forkTip.w;
@@ -1765,6 +1864,19 @@ function registerRim(t,u){
   gl.uniform4f(u.innerEdge,tipPos[0]-.53,tipPos[1]-(2.4-1.44*late),tipPos[2]-.5-1.67*late,w1);
   gl.uniform4f(u.outerEdge,edge[0],edge[1],edge[2],w2);
 
+  const newRoll=!opts.original&&t>311&&t<632;
+  gl.uniform1f(u.eastGain,newRoll?Math.max(0,Math.min(1,(t-311)/32,(559-t)/82)):0);
+  gl.uniform4fv(u.hook,newRoll?hookAt(t):[0,0,0,0]);
+  gl.uniform4fv(u.northRoll,newRoll?[...knot(rightRoll,t),Math.max(0,Math.min(1,(t-317)/33,(584-t)/69))]:[0,0,0,0]);
+  gl.uniform4fv(u.splitCap,newRoll?[...knot(splitCrest,t),Math.max(0,Math.min(1,(t-315)/29,(450-t)/25))]:[0,0,0,0]);
+  gl.uniform4fv(u.fineRim,newRoll?[...knot(highFringe,t),Math.max(0,Math.min(1,(t-431)/44,(618-t)/45))]:[0,0,0,0]);
+  if(newRoll){
+   const line=knot(eastRoll,t),vals=new Float32Array(40);
+   for(let i=0;i<10;i++){
+    vals[i*4]=line[1+i*2];vals[i*4+1]=line[2+i*2];vals[i*4+2]=line[0];
+   }
+   gl.uniform4fv(u['eastLine[0]'],vals);
+  }
   const profiles=movingFolds(t);
   gl.uniform3f(u.foldAmount,profiles.inside,profiles.high,profiles.low);
   if(profiles.inside+profiles.high+profiles.low>0){

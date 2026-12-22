@@ -24,7 +24,9 @@ const pages=[
    ['Corner wave',257,-23.48,-9.68,88,0,222],
    ['Corner descent',330,-44.54,-13.6,185,0,136],
    ['White trails',270,-23.48,-9.68,68,0,229],['Wide dark edge',257,-23.48,-9.68,72,0,197],
-   ['Plume glints',628,23.44,-7.15,88,0,213],['Corner glint',261,-23.48,-9.68,74,0,193]],
+   ['Plume glints',628,23.44,-7.15,88,0,213],['Corner glint',261,-23.48,-9.68,74,0,193],
+   ['East fan',440,23.44,-7.15,172,0,222],['North crests',390,-16.65,-5.61,226,0,236],
+   ['Curled tip',465,23.44,-7.15,106,0,226],['Outer rim',157,23.44,-7.15,193,0,329]],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','Brief glints','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -69,7 +71,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=arc15');
+ const r=await fetch('data/'+path+'?v=arc16');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -440,6 +442,16 @@ function fitCamera(){
     anchor[0]=point[0]-(counter?6:4);anchor[1]=point[1]-(counter?21:31);
     h+=point[2]-(counter?217.85:215.85);
     visibleSpan*=Math.max(1.,1.04*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
+   }else if(chapter>=28&&chapter<=31){
+    const [x,y,height]=chapter===28?[118,27,knot(eastRoll,t)[0]-10]:
+     chapter===29?[32,72,knot(rightRoll,t)[2]-31]:
+     chapter===30?hookAt(Math.min(587,t)):[-15,9,shot()[6]];
+    const hold=chapter===31?smooth((t-32)/66)*(1-smooth((t-206)/77)):
+     smooth((t-232)/82)*(1-smooth((t-534)/84));
+    anchor[0]=cx+(x-cx)*hold;anchor[1]=cy+(y-cy)*hold;
+    h=alt+(height-(chapter===30?7:0)-alt)*hold+z-shot()[6];
+    visibleSpan=(size+(shot()[4]-size)*hold)*span/shot()[4];
+    visibleSpan*=Math.max(1.,1.07*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
    }else if(chapter===26||chapter===27){
     const p=chapter===26?[124.,-8.]:[-27.,29.];
     anchor[0]=p[0];anchor[1]=p[1];
@@ -803,6 +815,7 @@ function updateUI(mast){
     '<p>Approximate heights of the visible ends. The attachments behind the dust are uncertain.</p>';
   }
   if(chapter===26||chapter===27)s=prefs.glints?'Brief glints  /  Estimated depth':'Brief glints off';
+  if(chapter>=28&&chapter<=31)s=shot()[0]+'  /  '+(originalCloud?'13:52 build':'Estimated cloud shape');
   if([17,22].includes(chapter)&&t>=187&&t<=310){
    s=originalCloud?'13:52 build · Select Detailed for window puffs':!prefs.jets?'Façade jets off':!prefs.windows?'Window puffs off':'West face  /  Estimated outlets and motion';
   }
