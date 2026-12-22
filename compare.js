@@ -9,7 +9,7 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55,178],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
@@ -20,8 +20,9 @@ const Comparison=(()=>{
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
+  view===0&&chapter===23&&valid(178,Math.round(t))?178:
   view===0&&chapter===16&&valid(56,Math.round(t))?56:
-  view===0&&(chapter===17||chapter===22)&&valid(35,Math.round(t))?35:
+  view===0&&[17,22,24,25,27].includes(chapter)&&valid(35,Math.round(t))?35:
   view===0&&chapter===19&&valid(156,Math.round(t))?156:
   view===0&&chapter===20&&valid(129,Math.round(t))?129:
   view===0&&chapter===21&&valid(146,Math.round(t))?146:
@@ -135,6 +136,11 @@ const Comparison=(()=>{
   return {...pose,id:active,n}
  }
  function select(id){
+  changeCameraMode(false);
+  if(view===0&&id===178&&chapter!==23){
+   const at=Math.round(t);preset(23);
+   if(valid(id,at))seek(at);
+  }
   // Two close-ups cover only a small part of the frame. Open at the
   // corresponding inspection scale when coming from the wider view.
   if(view===0&&id===18&&chapter!==15){choose(1,1);populate()}
@@ -302,7 +308,7 @@ const Comparison=(()=>{
   video.onplaying=()=>{if(enabled&&!failed)message('')};
   video.onerror=()=>{if(enabled&&video.error&&key)problem('Archive video unavailable. Choose another view or retry.')};
   video.onended=()=>{if(enabled&&running){if(t>=limits()[1]-2){t=limits()[1];pause()}else problem('End of this recording. Choose another view.')}};
-  $('compare').onclick=()=>{set(enabled?0:fallback());hidePanel()};
+  $('compare').onclick=()=>{if(!enabled)changeCameraMode(false);set(enabled?0:fallback());hidePanel()};
   $('retry').onclick=()=>{if(enabled){load(key||chosen);invalidate()}};
   picker.onchange=()=>{select(+picker.value);picker.blur();hidePanel()};
   $('side').onclick=()=>{sbs=!sbs;press($('side'),sbs);invalidate()};
@@ -322,7 +328,7 @@ const Comparison=(()=>{
   followMoment(i,prior){
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
-   if([1,14,15,16,17,19,20,21,22].includes(i)||chosen===105){chosen=fallback();return}
+   if([1,14,15,16,17,19,20,21,22,23,24,25,26,27].includes(i)||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();

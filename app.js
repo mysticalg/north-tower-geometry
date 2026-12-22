@@ -8,7 +8,9 @@ const fragments=[
  ['rails','Low rails','#ff9b7d'],['panelD','Split panel','#81caff'],
  ['stripE','Thin strip','#f9d76b'],['edgeF','Turning edge','#ffa6d5'],
  ['frameG','Crossbars','#adf382'],['curveH','Curved panel','#ffc090'],
- ['gridI','Broad grid','#94d9ff']
+ ['gridI','Broad grid','#94d9ff'],['edgeJ','Wide dark edge','#ffbf7f'],
+ ['tipK','Diagonal tip','#bbe9ff'],['tipL','Lower tip','#fff1bb'],
+ ['tipM','Second edge','#cfea9f']
 ];
 const partID=i=>String.fromCharCode(65+i);
 const pages=[
@@ -19,8 +21,11 @@ const pages=[
    ['Wall glow',99,-3.91,-13.36,75,0,342],['West face puff',272,-23.48,-9.68,55,0,204],
    ['Jets in profile',122,60,-14,70,0,316],['Outer tip',409,-46.88,-7,125,0,231],
    ['East arc',380,54.31,-4.37,145,0,239],['Plume folds',535,23.44,-7.15,223,0,249],
-   ['Corner wave',257,-23.48,-9.68,88,0,222]],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+   ['Corner wave',257,-23.48,-9.68,88,0,222],
+   ['Corner descent',330,-44.54,-13.6,185,0,136],
+   ['White trails',270,-23.48,-9.68,68,0,229],['Wide dark edge',257,-23.48,-9.68,72,0,197],
+   ['Plume glints',628,23.44,-7.15,88,0,213],['Corner glint',261,-23.48,-9.68,74,0,193]],
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','Brief glints','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -32,15 +37,17 @@ const pages=[
    ['G and H',269,-23.5,-10,104,0,0,-8],
    ['Broad grid',286,-23.5,-10,51,0,0,8],['North face',269,-23.5,-10,122,0,0,-9],
    ['Early fragments',143,-23.5,-15.9,56,0,0,-10],
-   ['North crossings',276,-23.48,-9.68,27,0,0,-11]],
-  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['features','Tracked features','#d1e0e9']]},
+   ['North crossings',276,-23.48,-9.68,27,0,0,-11],
+   ['Wide dark edge',257,-23.48,-9.68,44,0,0,9],['White trails',270,-23.48,-9.68,54,0,0,-12],
+   ['Two lower edges',257,-23.48,-9.68,53,0,0,-13]],
+  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','Brief glints','#fff5cc'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225]],
-  layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471']]}
+  layers:[['structure','Reconstructed frame','#f2cfa7'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','Brief glints','#fff5cc']]}
 ];
-const prefs={dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,trails:true,paths:true,context:false,structure:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-prefs.flashes=prefs.blur=!reducedMotion;
+prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='auto',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
@@ -56,13 +63,13 @@ const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()
 const sideFilter=()=>chapter===11?1:chapter===12||earlyPieces()?-1:0;
 const pieceList=()=>northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
 const limits=()=>picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
- shot()[7]===-1?[d.parts.spans[0][0],277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:head().interval;
+ shot()[7]===-1?[d.parts.spans[0][0],277]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:shot()[7]===-12?[219,308]:shot()[7]===-13?[211,294]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const r=await fetch('data/'+path+'?v=arc13');
+ const r=await fetch('data/'+path+'?v=arc14');
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
  if(path.endsWith('.deflate')){
@@ -219,7 +226,8 @@ function resetCamera(){
   const group=shot()[7];
   fragments.forEach(([key],k)=>{
    prefs[key]=group===k||group===-5||group===-10&&k===0||group===-3&&k<4||group===-1&&k<2||
-    group===-2&&k>=2&&k<4||group===-4&&(k===4||k===5)||group===-8&&(k===6||k===7)||group===-9&&k>=6
+    group===-2&&k>=2&&k<4||group===-4&&(k===4||k===5)||group===-8&&(k===6||k===7)||group===-9&&k>=6&&k<=8||
+    group===-12&&k>=10||group===-13&&(k===9||k===5)
   });
  }
  invalidate();
@@ -228,6 +236,7 @@ function preset(i){
  const prior=chapter;
  picked=priorFrame=null;
  pause();chapter=i;resetCamera();t=shot()[1];reticle=null;
+ if(Comparison.enabled)changeCameraMode(false);
  Comparison.followMoment(i,prior);
  if(view===0&&i===0)prefs.dust=true;
  if(view===0&&(i===4||i===5||i===12||i===13))prefs.remains=true;
@@ -235,11 +244,14 @@ function preset(i){
  if(view===0&&(i===1||i===14||i===15||i===18))prefs.jets=true;
  if(view===0&&[16,17,18,22].includes(i))prefs.tower=true;
  if(view===0&&(i===17||i===22))prefs.jets=prefs.windows=true;
+ if(view===0&&(i===23||i===27))prefs.tower=true;
+ if(view===0&&(i===24||i===25))prefs.debris=prefs.trails=true;
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
  if(view===1){
-  prefs.context=i===9||i===10||i===15||i===17||fragmentGroup();
+  if(i>=20)prefs.trails=true;
+  prefs.context=i>=20||i===9||i===10||i===15||i===17||fragmentGroup();
   prefs.chips=i===10||fragmentGroup();
   if(fragmentGroup()||i===10)prefs.inferred=true;
  }
@@ -428,8 +440,17 @@ function fitCamera(){
     anchor[0]=point[0]-(counter?6:4);anchor[1]=point[1]-(counter?21:31);
     h+=point[2]-(counter?217.85:215.85);
     visibleSpan*=Math.max(1.,1.04*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
-   }else if([16,17,18,21,22].includes(chapter)){
-    const focus=chapter===16?[-15,35]:chapter===17?[-39,13]:chapter===18?[-7,41]:chapter===21?[81,1]:[-29,24];
+   }else if(chapter===26||chapter===27){
+    const p=chapter===26?[124.,-8.]:[-27.,29.];
+    anchor[0]=p[0];anchor[1]=p[1];
+    visibleSpan*=Math.max(1.,1.12*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
+   }else if(chapter===24||chapter===25){
+    const at=k=>center(read(d.parts,clamp(t,...d.parts.spans[k]),k),k);
+    const p=chapter===24?blend(at(10),at(11),.45):at(9);
+    anchor[0]=p[0];anchor[1]=p[1];h+=p[2]-shot()[6]+(chapter===24?6:3);
+    visibleSpan*=Math.max(1.,1.1*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
+   }else if([16,17,18,21,22,23].includes(chapter)){
+    const focus=chapter===16?[-15,35]:chapter===17?[-39,13]:chapter===18?[-7,41]:chapter===21?[81,1]:chapter===23?[-30.7,30.7]:[-29,24];
     anchor[0]=focus[0];anchor[1]=focus[1];
     visibleSpan*=Math.max(1.,1.14*limit/(layout?.half||Math.max(W-(mobile?14:313),200)));
    }else if(chapter===15){
@@ -500,6 +521,8 @@ function follow(n){
  const ef=()=>blend(get(4),get(5),smooth((n-222)/22));
  if(group===-4)return ef();
  if(group===-8)return blend(get(6),get(7),.5*smooth((n-236)/18)+.5*smooth((n-280)/21));
+ if(group===-12)return plus(blend(get(10),get(11),.46),[0,0,3.2]);
+ if(group===-13)return blend(get(9),get(5),.43);
  if(group===-9){
   const left=blend(get(6),get(8),smooth((n-226)/19));
   const right=blend(get(6),get(7),smooth((n-237)/17));
@@ -687,7 +710,7 @@ function annotations(mast){
    pts.push(p);path(pts,fragments[i][2])
   }
   if(view===0?prefs.features&&!studyingJets():prefs.paths){
-   const r=(i===0||i===2||i===6||i===8||i===4&&view===1&&chapter!==10?-1:1)*clamp(scalePx*[13,5,10,12,5.8,6.6,8.8,13,20][i],27,Math.min(W,H)*.235);
+   const r=(i===0||i===2||i===6||i===8||i===11||i===4&&view===1&&chapter!==10?-1:1)*clamp(scalePx*[13,5,10,12,5.8,6.6,8.8,13,20,10,4,4,4][i],27,Math.min(W,H)*.235);
    labelAt(p,fragments[i][2],partID(i),r,(i===2||i===4||i===6?.65:-.64)*Math.abs(r),false)
   }
  }
@@ -759,7 +782,7 @@ function updateUI(mast){
  if(view===0){
   const phase=t<41?'Onset':t<175?'Upper collapse':t<310?'Falling trails':t<382?'Lower cloud':t<560?'Emerging remnants':t<905?'Above the dust':t<=978?'Remnant descent':'Fading silhouette';
   const visible=rows.map((r,k)=>r?partID(k):'').filter(Boolean).join(' / ');
-  s=(mobile?'':'Estimated geometry  /  ')+phase+(visible?'  ·  '+visible+' debris':'');
+  s=(mobile?'':'Estimated geometry  /  ')+phase+(visible?'  ·  '+(visible.length>24?rows.filter(Boolean).length+' pieces':visible+' debris'):'');
   $('readings').innerHTML='<div><strong>Visible points</strong><span>'+featureCount+'</span></div><p>Traces follow contrast in images. A trace can be part of a changing dust cloud.</p>';
   if(studyingJets()){
    const active=observedJets(),weak=active.filter(v=>v.limited).map(v=>v.name);
@@ -772,6 +795,14 @@ function updateUI(mast){
    }
   }
   if(chapter===12||chapter===13)s=mobile?'Estimated sightline':'Estimated sightline  /  Roofs for scale, obscured sections inferred';
+  if(chapter===23)s='Corner descent  /  Estimated cloud edge';
+  if(chapter===24||chapter===25){
+   const name=chapter===24?'White trails':'Wide dark edge';
+   s=!prefs.debris?'Debris off':name+(mobile?'':'  /  Estimated shape and depth');
+   if(prefs.features)$('readings').innerHTML=(chapter===24?[10,11,12]:[9]).map(k=>height(fragments[k][1],rows[k]?.[0])).join('')+
+    '<p>Approximate heights of the visible ends. The attachments behind the dust are uncertain.</p>';
+  }
+  if(chapter===26||chapter===27)s=prefs.glints?'Brief glints  /  Estimated depth':'Brief glints off';
   if([17,22].includes(chapter)&&t>=187&&t<=310){
    s=originalCloud?'13:52 build · Select Detailed for window puffs':!prefs.jets?'Façade jets off':!prefs.windows?'Window puffs off':'West face  /  Estimated outlets and motion';
   }
@@ -818,6 +849,8 @@ function updateUI(mast){
    desc+=why+'. Nearby frames help estimate the depth.';
    s=mobile?why:s.split('  /  ')[0]+'  /  '+why
   }else desc+=pose&&pose[1].length<=3?'Depth is less certain with few viewpoints.':'Thickness and hidden surfaces are inferred.';
+  if(rows[9])desc+=' The dark lower lip guides J. Its back and upper edge are estimates.';
+  if(rows[10]||rows[11]||rows[12])desc+=' The tips follow bright streaks in CBS. The separate shapes and their depth are estimates.';
   if(pose===rows[8]&&pose)desc+=' The opening and corner positions guide the bend. Individual ribs are estimates.';
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
   if(picked&&smallRows.length){
@@ -859,6 +892,8 @@ function render(){
  }):[];
  graphics.draw({...opts,t,flags,rows,original:view===0&&originalCloud,
   flashes:view===0&&!originalCloud&&prefs.flashes&&prefs.dust,
+  trails:prefs.trails,glints:prefs.glints&&(view!==1||prefs.context),
+  recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
   windows:view===0&&prefs.windows,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*rate:0,
   marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});

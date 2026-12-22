@@ -253,7 +253,7 @@ float lowerStrands(vec3 p,float d){
  return unionD(d,tube+1.-twist-1.34*strength,1.36);
 }
 float rimHeight(vec3 p,float d,float relief){
- if(tick<76.||tick>=365.||p.y< -182.||p.y>166.||p.z>375.)return d;
+ if(tick<76.||tick>=401.||p.y< -182.||p.y>166.||p.z>375.)return d;
  float below=band.z-17.;
  float low=below;
  if(tick<215.&&p.x> -87.&&p.x<57.){
@@ -295,6 +295,8 @@ float rimHeight(vec3 p,float d,float relief){
   float side=smoothstep(38.,68.,u);
   ripple+=side*(3.44*sin(.12*v+.226*u+.038*tick)+5.51*sin(.17*u-.103*v-.061*tick));
   ripple+=side*5.34*noise1(vec3(p.xy*.168,(p.z-band.y)*.10));
+  gap-=6.5*smoothstep(274.,300.,tick)*(1.-smoothstep(302.,317.,tick))*
+       smoothstep(12.,29.,u)*(1.-smoothstep(39.,54.,u));
   low=max(low,mix(below,gap+ripple,flank*deep*enter));
   if(tick>181.&&u> -33.&&u<72.)fold=min(hangingFold(p,0),hangingFold(p,10));
  }
@@ -310,6 +312,31 @@ float rimHeight(vec3 p,float d,float relief){
   h+=.074*p.x-.24*p.y-.0026*(side-56.)*(side-56.);
   h+=2.68*noise1(p*.243)+2.2*sin(.143*p.x+.139*p.y-.064*age);
   low=max(low,mix(below,h,foot*gain));
+ }
+ // The corner light continues below the last clear view of the
+ // north flutes. Keep a descending lip here as the two faces disappear.
+ // Fit of the disappearing highlight in the oblique NW view, samples
+ // 302–373. Width, depth and the runout behind the roofs are inferred.
+ if(tick>271.&&tick<401.){
+  float dt=tick-310.;
+  float high=171.61-1.689*dt-.00417*dt*dt;
+  vec2 dir=vec2(-.7014,.71275);
+  vec2 local=p.xy-vec2(-30.7,30.7);
+  float lateral=dot(local,vec2(-.71275,-.7014));
+  float outwards=dot(local,dir);
+  float s=outwards*.033;
+  float a=lateral-.47*sin(s+.083*dt);
+  float width=smoothstep(271.,306.,tick);
+  float bend=outwards*(68.-high)/594.;
+  float left=max(0.,-a-18.),right=max(0.,a-9.);
+  float hollow=.60*left+1.91*right+.93*max(0.,abs(a)-47.);
+  hollow+=5.4*(1.-smoothstep(5.,14.,abs(a+1.8)));
+  float edge=high+7.+bend-hollow-.0015*(outwards-32.)*(outwards-32.);
+  edge+=3.8*smoothstep(315.,340.,tick)*(1.-smoothstep(357.,377.,tick));
+  float rip=1.53*sin(.34*a+.091*dt+.84*s)+2.24*cos(.143*a-.067*dt-1.7*s);
+  rip+=3.09*roll(vec3(p.xy*.20,.152*(p.z-high)+.038*dt));
+  float face=smoothstep(-77.,-22.,outwards)*(1.-smoothstep(85.,134.,outwards));
+  low=max(low,mix(below,edge+rip,width*face));
  }
  float underside=min(.72*(low-p.z)-relief*.94,fold-.53*relief);
  return both(d,clamp(underside,-13.,3.6),2.35);
@@ -435,8 +462,16 @@ float curtain(vec3 p){
  if(d<9.35){
   float mid=band.y-1.48*descent;
   float fall=smoothstep(1.8,6.,t)*(1.-smoothstep(mid-28.,mid+51.,p.z));
-  // Keep the same material coordinates through the shoulder and the toe.
-  // Cross-fading two independently moving patterns loses the travelling roll.
+  // Advection must be a translation across the whole depth of the fall.
+  // A height-dependent travel distance flattened the vertical derivative
+  // of the sample coordinates and then reversed it near the shoulder.
+  if(!originalCloud){
+   // Confine shear to the shoulder, retaining a little elongation.
+   // 15 m over a smooth 79 m transition leaves dz'/dz above .71.
+   float travel=.47*(321.-mid);
+   float limit=15./sqrt(travel*travel+225.);
+   fall=mix(smoothstep(1.8,6.,t),fall,limit);
+  }
   vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.+fall*(321.-mid)*.47);
   float f=smoothstep(4.5,9.,t)*smoothstep(band.x-descent-7.,band.x-descent+31.,p.z);
   // Blend the two displacement fields in place so their different velocities
@@ -682,13 +717,17 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
     vec3 q=p-a.xyz;
     float reach=clamp(q.x,0.,14.);
     q.x-=reach;
-    q.z+=.19*noise1(p*.93);
-    float dist=dot(q*vec3(.27,.35,.71),q*vec3(.27,.35,.71));
-    lobe=a.w*(1.-smoothstep(.13,1.21,dist))*(1.-.86*smoothstep(0.,11.,reach))*ribbon;
+    vec3 plume=p+vec3(1.27*tick,0.,0.);
+    float swirl=roll(plume*.57)+.48*noise1(p*1.47);
+    float curl=roll((p+vec3(.69*tick,0.,0.))*.92);
+    q.y+=.67*swirl;
+    q.z+=.22*noise1(p*.93)+.20*swirl-.037*reach;
+    float dist=dot(q*vec3(.215,.319,.56),q*vec3(.215,.319,.56));
+    lobe=a.w*(1.-smoothstep(.13,1.21,dist))*(1.-.61*smoothstep(0.,12.,reach))*ribbon*(.95+.46*swirl+.37*curl);
    }
    float density=cover*(.92-.235*away)*(.88+.41*smoothstep(-.08,1.1,-d));
    density*=clamp(.98+.61*(d-edge),.6,1.35);
-   density*=mix(1.,((flags&8)!=0?.13:.057)*(1.-.39*away),ribbon)+lobe*.225;
+   density*=mix(1.,((flags&8)!=0?.165:.104)*(1.-.30*away),ribbon)+lobe*.354;
    float alpha=1.-exp(-min(ds,s-farS)*density);
    float q=(1.-weight)*alpha;
    float a=jetDistance(p+.69*sun);
@@ -703,8 +742,9 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    float wave=smoothstep(204.,219.,tick)*smoothstep(15.,23.,p.y)*smoothstep(22.,29.,-p.x);
    tint=mix(tint,vec3(.73,.79,.83),.71*wave);
    scatter*=1.-wave*(.16+.09*smoothstep(0.,13.,block(p.xy)));
-   vec3 mist=vec3(.34,.41,.50)*(.65+.17*soft+.15*(d-edge)+.19*clamp(-d,0.,1.));
-   mist+=vec3(.122,.111,.086)*lobe*(.92+.23*soft+.49*(d-edge));
+   vec3 mist=vec3(.35,.394,.447)*(.65+.17*soft+.15*(d-edge)+.19*clamp(-d,0.,1.));
+   mist+=vec3(.091,.092,.092)*lobe*(.91+.23*soft+.49*(d-edge));
+   if(ribbon>.02)mist*=.98+.17*roll(p*.71+vec3(tick*.43,0.,0.));
    vec3 shade=mix(tint*scatter,vec3(.48,.54,.59)*(.84+.43*soft+.23*(d-edge)),head);
    light+=q*mix(shade,mist,ribbon);
    first+=s*q;
@@ -805,6 +845,7 @@ void main(){
  vec3 scatter=vec3(0.);
  float transmission=1.;
  bool insideHaze=false;
+ vec4 softEdge=vec4(0.);
  // Trace the primary ray and its lighting samples through one copy of
  // the entire distance field. This also keeps the translated shader small.
  const vec2 e=vec2(1.,-1.);
@@ -829,6 +870,35 @@ void main(){
    ds=hitDistances;
    d=min(ds.x,min(ds.y,ds.z));
   }else if(--left<0)break;
+  // The two north rolls thin into a diffuse curtain below the shoulder.
+  // Accumulate optical depth along the actual ray, including the lee side.
+  // The volume depends only on the cloud field, never on piece visibility.
+  if(!originalCloud&&j<0&&tick>195.&&tick<326.&&p.y>32.&&p.x> -13.&&
+     p.x<77.&&ds.y<1.6&&ds.y==d){
+   float spread=smoothstep(195.,227.,tick)*(1.-smoothstep(286.,326.,tick));
+   float reach=smoothstep(32.,56.,p.y);
+   float flank=smoothstep(-13.,5.,p.x)*(1.-smoothstep(54.,77.,p.x));
+   vec3 point=p-vec3(.11,.36,-1.03)*tick;
+   float height=band.y+61.+.081*(p.y-89.)-.19*(p.x-28.)+roll(point*.084)*11.9;
+   float porous=flank*reach*spread*(1.-smoothstep(height-27.,height,p.z));
+   float glow=.82+.21*roll(.123*point)+.32*roll(.35*point)+.17*noise1(.93*point);
+   glow*=1.-.22*smoothstep(.1,6.,-d);
+   vec3 haze=vec3(.62,.615,.589)*glow;
+   if(porous>.34&&d<.29+1.31*smoothstep(.34,.75,porous)){
+    float stepLen=clamp(2.31-.75*d,1.43,6.45);
+    float cover=1.-smoothstep(-3.2,1.61,d);
+    float density=.026+.027*max(0.,-d-7.6);
+    float alpha=1.-exp(-cover*stepLen*(density+.202*(1.-porous))/max(.053,1.42*porous-.455));
+    scatter+=transmission*alpha*haze;
+    transmission*=1.-alpha;
+    if(transmission<.018){
+     first=s;hit=2;gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
+     break;
+    }
+    s-=stepLen;if(s<last)break;
+    continue;
+   }else if(d<.29)softEdge=vec4(haze,smoothstep(.008,.34,porous));
+  }
   // Distant silhouettes lose contrast. Integrate the diffuse end instead of
   // using an opaque end face, including when looking back toward the tower.
   float extent=dot(p.xy,wind);
@@ -962,6 +1032,7 @@ void main(){
    }
    gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
    vec3 lit=tint*shade*(.20+.80*ao)+vec3(.026,.039,.054);
+   lit=mix(lit,softEdge.rgb,softEdge.a);
    if(gray&&extent>742.){
     float mixIn=smoothstep(742.,1340.,extent+34.*billow(p*.085));
     scatter+=transmission*(1.-mixIn)*lit;
@@ -991,12 +1062,13 @@ const hardVS=`#version 300 es
 layout(location=0) in vec3 p;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 tint;
-out vec3 N,C;
-void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;}
+out vec3 N,C,position;
+void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;position=p;}
 `;
 const hardFS=`#version 300 es
 precision highp float;
-in vec3 N,C;
+in vec3 N,C,position;
+uniform float mist;
 out vec4 color;
 uniform bool hidden;
 uniform float visibility;
@@ -1007,7 +1079,9 @@ void main(){
  vec3 l=normalize(vec3(-.43,.77,.70));
  float lum=.38+.62*max(0.,dot(a,l))+.14*pow(1.-abs(a.z),3.);
  float spec=.22*smoothstep(.19,.52,C.g)*pow(max(0.,dot(a,normalize(l+vec3(0.,0.,1.)))),18.);
- color=vec4(C*lum+spec,hidden?.81:1.);
+ vec2 d=(position.xy-vec2(25.,73.))/vec2(46.,41.);
+ float air=mist*(1.-smoothstep(.14,1.,dot(d,d)));
+ color=vec4(mix(C*lum+spec,vec3(.433,.421,.409),air),hidden?.81:1.);
 }`;
 const cloudVS=`#version 300 es
 `+common+`
@@ -1110,6 +1184,171 @@ void main(){
  float v=(128.+d*(34./2.65))/255.;
  value=vec4(clamp(v,0.,1.),0.,0.,1.);
 }`;
+// Fine airborne detail shares the solid pass's world space and depth buffer.
+// Integrate the chord through each soft sphere. A mesh can cover part of its
+// own wake and nearby volumes continue to overlap when the camera moves.
+function trailPass(gl,program,setupBuffer,data){
+ const vs=`#version 300 es
+`+common+`
+layout(location=0) in vec3 xyz;
+layout(location=1) in vec4 sizeAlpha;
+layout(location=2) in vec4 pigment;
+uniform vec2 pixel;
+out vec2 coord;
+flat out vec4 dye,params;
+void main(){
+ vec3 q=B*(xyz-target);
+ vec4 p=project(q);
+ vec2 side=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
+ float r=max(sizeAlpha.x,pixel.y*p.w/scale.y);
+ vec2 stretch=vec2(max(.1,abs(pigment.a)),1.);
+ p.xy+=side*scale*r*stretch;
+ gl_Position=p;coord=side;
+ dye=pigment;params=vec4(r,sizeAlpha.yzw);
+}
+`;
+ const fs=`#version 300 es
+precision highp float;
+in vec2 coord;
+flat in vec4 dye,params;
+out vec4 color;
+void main(){
+ float r2=dot(coord,coord);
+ if(r2>=1.)discard;
+ float h=sqrt(1.-r2);
+ gl_FragDepth=gl_FragCoord.z-params.x*h/4800.;
+ if(dye.a<0.){
+  float f=.81*exp(-10.2*r2)+.19*exp(-3.41*r2);
+  color=vec4(dye.rgb,params.y*f);
+ }else{
+  float k=params.z;
+  float t=sin(5.*coord.x+2.62*coord.y+k)+sin(8.4*coord.y-3.4*coord.x-k*1.7);
+  float air=h*max(0.,1.-r2+.097*t);
+  float opacity=1.-exp(-params.y*air);
+  color=vec4(dye.rgb*(.99+.07*t+.07*coord.y-.051*coord.x),opacity);
+ }
+}
+`;
+ const pass=program(vs,fs),[vao,buf]=setupBuffer([3,4,4]);
+ gl.bindVertexArray(vao);
+ for(let i=0;i<3;i++)gl.vertexAttribDivisor(i,1);
+ gl.bindVertexArray(null);
+ const {plus,scale,dot,unit,blend}=FieldParts;
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
+ const dust=[],points=[];
+ function seed(p,r,a,k,tint,ratio=1){
+  if(a<.002||r<.01)return;
+  (ratio<0?points:dust).push([p[0],p[1],p[2],r,a,k,0,...tint,ratio])
+ }
+ function streak(t,row,index,gain){
+  const track=data.parts.tipTrails[index-10];
+  const it=t-data.parts.spans[index][0],lo=Math.floor(it),f=it-lo;
+  const a=track[lo],b=track[lo+1]||a,tip=row[0];
+  const at=(q,l)=>q<0?l===3?1:tip[l]:a[q+l]+(b[q+l]-a[q+l])*f;
+  const short=index===11,secondary=index===12;
+  // Phase follows the material left above the moving end. Scrubbing and
+  // reverse playback sample the same wisps without accumulating particles.
+  const length=short?16:secondary?22:28;
+  for(let i=0;i<length*3;i++){
+   const h=.37+i/3,level=Math.min(13.999,h*.5),bin=Math.floor(level)*4;
+   const value=l=>at(bin-4,l)+(level%1)*(at(bin,l)-at(bin-4,l));
+   const center=[value(0),value(1),value(2)];
+   const rate=secondary?1.57:short?1.02:.94;
+   const phase=(t-h/rate)*.52+index*1.92;
+   const w=phase*1.76+.36*Math.cos(phase*2.8)+h*.096;
+   const width=(short?1.44:secondary?1.31:1.08)*(.7+.35*ease(h/2.)+.021*h);
+   const pulse=.68+.21*Math.sin(2.23*phase)+.16*Math.cos(1.29*w);
+   const flare=short?.95:secondary?.84:.69+.32*ease((t-245)/18);
+   const alpha=value(3)*gain*flare*(1.-ease((h/length-.26)/.74));
+   const glow=short?.88:secondary?.89:.97;
+   const root=ease((h-.24)/.76);
+   const r=width*(.92+.22*Math.cos(1.16*w)+.146*Math.sin(2.17*w));
+   const p=plus(center,[.24*Math.sin(w),.31*Math.sin(1.23*w),.24*Math.cos(1.32*w)],r);
+   seed(p,r,.49*alpha*root*pulse,w,[glow,.99*glow,.975*glow]);
+   if(i%2===0){
+    const q=plus(p,[.79*Math.sin(1.53*w),.97*Math.cos(w*2.1),-.25*Math.cos(w)],r);
+    seed(q,1.57*r,.15*alpha*root,w+.92,[.72,.718,.71]);
+    seed(q,.72*r,.42*alpha*root*pulse,w*2.4,[.91,.903,.899]);
+    if(!short&&!secondary){
+     const rolling=.5+.5*Math.cos(.83*phase);
+     const shear=ease(h/5.)*(.49+rolling);
+     const b=plus(center,[-1.06-.36*Math.sin(w*1.91),-.49,.87*Math.sin(w)],shear);
+     seed(b,1.5*r,.37*alpha*rolling,w*2.31,[.85,.847,.824])
+    }
+   }
+  }
+  const bright=short?.94:1.;
+  seed(plus(tip,[0,0,.98]),short?1.44:1.27,1.84*gain,3.+t*.13,[bright,.986*bright,.969*bright]);
+  if(!short&&!secondary){
+   const p=plus(tip,[.55,.22,2.16]);
+   seed(p,1.58,gain*(.56+1.32*ease((t-256)/12)),t*.31,[1.,.989,.964])
+  }
+ }
+ function sheet(t,row,gain){
+  const a=row[0],e=unit(a.slice(3,6)),up=unit(a.slice(6,9));
+  // Smoke is fed across the whole edge. The plume shears back toward
+  // the curtain while the short leading lip remains visible below it.
+  for(let j=0;j<9;j++)for(let k=0;k<32;k++){
+   const h=1.65+1.24*k+.39*Math.sin(2.21*j);
+   const w=t-.85*h;
+   const q=w*.17+j*2.62+.33*Math.cos(w*.26+j);
+   const r=(1.48+.146*h)*(1.+.23*Math.sin(2.47*q));
+   let p=plus(plus(a,e,(j-4)*1.48),up,Math.min(h,6.2));
+   p=plus(p,[-.24,.045,1.],Math.max(0.,h-6.2));
+   p=plus(p,[.62*Math.sin(3.23*q),.61*Math.cos(2.54*q),.37*Math.cos(1.6*q)],r);
+   const shade=.242+.18*ease(h/16.)+.044*Math.sin(4.31*q);
+   const air=gain*(1.-ease((h-14.)/26.));
+   seed(p,r*1.48,.53*air,q,[shade,shade*1.01,shade*1.02]);
+   const b=plus(p,[.63*Math.sin(q),.63,.23*Math.cos(q*5.2)],r);
+   seed(b,.89*r,.42*air,q*1.7,[shade*1.13,shade*1.17,shade*1.18]);
+  }
+ }
+ return function draw(opts,use,height){
+  const {t,rows,flags,axes}=opts;
+  dust.length=points.length=0;
+  if(opts.trails!==false&&!opts.original&&((flags&10)===2||opts.isolated)&&data.parts.tipTrails&&t>=211&&t<=308){
+   for(let k=9;k<=12;k++)if(rows[k]){
+    const [a,b]=data.parts.spans[k];
+    const w=ease((t-a)/6)*(1.-ease((t-b+10)/10));
+    if(k===9)sheet(t,rows[k],w);
+    else streak(t,rows[k],k,w);
+   }
+  }
+  const eye=[axes[2],axes[5],axes[8]];
+  // These are short-lived highlights in particular recordings. Only the
+  // sightline and exposure are observed. Taper them as the viewing angle
+  // departs from that direction. Do not cast a light on nearby surfaces.
+  if(opts.glints&&!opts.original)for(const sample of data.parts.glints||[]){
+   const n=sample[0],source=sample[1],dt=t-n;
+   if(n>t+2.)break;
+   if(Math.abs(dt)>=2.||opts.recording&&source!==opts.recording)continue;
+   const ray=sample.slice(5,8);
+   const angle=ease((dot(eye,ray)-.875)/.112);
+   if(!angle)continue;
+   const [radius,aspect,strength,prev,next,warm]=sample.slice(8);
+   const p=sample.slice(2,5),side=dt<0?prev:next,d=Math.abs(dt);
+   const power=angle*strength*(d<1.?1.-(1.-side)*ease(d):side*(1.-ease(d-1.)));
+   const tint=warm?[1.,.856,.53]:[1.,.989,.945];
+   seed(p,radius,power,0,tint,-aspect);
+   seed(p,radius*2.39,power*.19,0,tint,-Math.sqrt(aspect))
+  }
+  if(!dust.length&&!points.length)return;
+  const u=use(pass);
+  gl.uniform2f(u.pixel,0,2.75/height);
+  gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.depthFunc(gl.LEQUAL);gl.depthMask(false);gl.enable(gl.BLEND);
+  function send(list,mode){
+   gl.blendFunc(gl.SRC_ALPHA,mode);
+   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list.flat()),gl.DYNAMIC_DRAW);
+   gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,list.length)
+  }
+  if(dust.length){
+   dust.sort((a,b)=>dot(a,eye)-dot(b,eye));send(dust,gl.ONE_MINUS_SRC_ALPHA)
+  }
+  if(points.length)send(points,gl.ONE);
+  gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA)
+ }
+}
 function prepareWakes(scene,parts){
  scene.parts=parts;
  scene.wake=[];
@@ -1354,6 +1593,7 @@ function setup(canvas,data,invalidate=()=>{}){
   sizes.forEach((dim,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,dim,gl.FLOAT,false,sizes.reduce((a,b)=>a+b)*4,pos*4);pos+=dim});
   gl.bindVertexArray(null);return [a,b];
  };
+ const accents=trailPass(gl,program,setupBuffer,data);
  const drift=Spire.dust(gl,program,setupBuffer,common,data.spire);
  const structure=Spire.mount(gl,program,setupBuffer,common,data.spire);
  const lower=lowerField(gl,program,setupBuffer,base,data.ground);
@@ -1605,7 +1845,7 @@ function registerRim(t,u){
    // Inspection shows every sample.
    let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/6);
    for(const x of vertices)mesh.push(x);
-   draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked]);
+   draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked,k]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
   const startBars=mesh.length/9;
@@ -1614,8 +1854,11 @@ function registerRim(t,u){
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
-   const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude] of draws){
+   const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude,k] of draws){
     if(hidden&&occlude)continue;
+    const haze=!opts.marked&&!opts.isolated&&!opts.original&&(flags&10)===2;
+    const fade=haze?Math.max(0,Math.min(1,(t-195)/32,(326-t)/40)):0;
+    gl.uniform1f(u.mist,fade*(k>=10?.09:.68));
     gl.uniform1f(u.visibility,alpha);gl.drawArrays(gl.TRIANGLES,first,count)
    }};
    if(flags){
@@ -1647,6 +1890,7 @@ function registerRim(t,u){
    gl.uniform1f(u.phase,(t-h.ns[k])/2);gl.uniform1f(u.radius,Math.min(62,Math.max(2,canvas.height/span*1.57)));
    gl.depthMask(false);gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.POINTS,0,cloudCount);
   }
+  accents(opts,use,canvas.height);
   gl.bindVertexArray(null);gl.depthMask(true);gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST);
  }
  return {draw,gl,volume};

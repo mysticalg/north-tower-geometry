@@ -5,7 +5,7 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46],[.55,.80,1.]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46],[.55,.80,1.],[.98,.74,.48],[.73,.91,1.],[.98,.93,.74],[.81,.91,.64]];
  function read(data,t,i){
   let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
@@ -14,6 +14,7 @@ const FieldParts=(()=>{
  function center(r,i){
   if(!r)return;
   let p=r[0];if(i===1)return p.slice(0,3);
+  if(i>=9)return plus(p.slice(0,3),p.slice(6,9),i===9?.29:.31);
   return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0,-.22,-.18,-.022][i]),p.slice(6,9),[.53,0,.035,.51,.47,.34,.41,.27,-.24][i])
  }
  // C onward have a fitted moving basis. Construct their cross sections
@@ -207,6 +208,40 @@ const FieldParts=(()=>{
    }
    sweep([[-2.27,4.47,.42],[-1.54,4.96,.3],[.16,4.63,.54]],.63,.41,.74,.16);
    sweep([[12.17,-13.28,2.2],[14.1,-13.05,2.92],[14.34,-10.28,2.34],[15.91,-10.1,2.49]],.56,.54,.79,.15);
+  }else if(i===9){
+   // The wide edge is above and separate from F's lower end in CBS.
+   // Only the lip and its short return are clear. Hide the irregular back
+   // in the wake. The thickness and divisions behind the lip are estimates.
+   const lower=[[-7.3,1.22,-.16],[-6.43,.19,.07],[-4.7,.03,0],
+    [-1.22,-.09,0],[2.84,.12,-.17],[5.81,.18,-.31],[7.14,.57,-.5]];
+   const edge=lower.map(([x,y,z])=>[x,y+.32,z+.39]);
+   sweep(lower,.56,1.02,.88,.23);
+   sweep(edge,.18,.27,1.21,.16);
+   const top=[3.37,5.47,7.56,7.93,7.36,5.55,3.38];
+   for(let a=0;a<lower.length-1;a++){
+    const [x,y,z]=lower[a],[u,v,w]=lower[a+1];
+    const p=[x,y,z],q=[u,v,w],r=[u-.28,top[a+1],w-.72],s=[x-.28,top[a],z-.72];
+    quad(p,q,r,s,.87-.03*(a%3));
+    const back=([x,y,z])=>[x,y,z-.52];
+    quad(back(q),back(p),back(s),back(r),.74);
+    quad(q,r,back(r),back(q),.82);quad(s,p,back(p),back(s),.79);
+    quad(s,r,back(r),back(s),.89);
+    if(a)sweep([[x,y+.08,z+.19],[x-.27,top[a]+.21,z-.62]],.15,.37,1.06,.09)
+   }
+   sweep([[-6.43,.12,.14],[-7.32,1.62,-.19],[-8.17,3.95,-.5]],.42,.49,.74,.16)
+  }else if(i>=10&&i<=12){
+   // The small dark terminations occupy only a few image samples.
+   // Preserve a broken rim, with a pale face above it in the moving wake.
+   const l=i===10?.84:i===11?1.03:.99,h=i===12?3.38:i===10?1.42:1.22;
+   sweep([[-l,.04,.04],[0,-.063,-.04],[l,.22,-.17]],.32,.56,.56,.08);
+   sweep([[-l*.82,.03,.03],[-.54*l,h*.47,-.08],[-.70*l,h,-.13]],.31,.43,.74,.13);
+   sweep([[l,.23,-.15],[l*.62,h*.96,-.44]],.28,.4,.83,.11);
+   if(i===12){
+    quad([-.54*l,.18,.02],[.79*l,.31,-.11],[.56*l,h*.58,-.26],[-.64*l,h*.54,-.12],1.23);
+    quad([-.64*l,h*.54,-.12],[.56*l,h*.58,-.26],[.42*l,h*.79,-.38],[-.3*l,h,-.18],1.36);
+   }else quad([-.72*l,.12,.02],[.93*l,.26,-.11],[.58*l,h*.93,-.34],[-.72*l,h,-.14],1.68);
+   sweep([[-.84*l,.3,.2],[.67*l,.42,.027]],.23,.25,1.7,.1);
+   if(i===12)sweep([[-.79,.15,.25],[-.42,h*1.05,.16]],.19,.26,1.61);
   }
   return forms[i]=new Float32Array(out)
  }
@@ -250,7 +285,7 @@ const FieldParts=(()=>{
  function build(r,i,tinted=true){
   let vertices=[];
   if(!r)return vertices;
-  const rgb=tinted?palette[i]:i===0?[.239,.258,.287]:[.385,.407,.424];
+  const rgb=tinted?palette[i]:i===9?[.238,.256,.285]:i>=10?[.52,.54,.55]:i===0?[.239,.258,.287]:[.385,.407,.424];
   if(i>=2)return movingFrame(r[0],i,rgb,vertices);
   function face(a,b,c,d,k=1){
    let n=unit(cross(diff(b,a),diff(c,a))),color=scale(rgb,k);

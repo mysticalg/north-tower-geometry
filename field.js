@@ -45,12 +45,16 @@ function cornerProfiles(t,rows,visit){
   // replenished front. Older material mixes into the lower curtain.
   const speed=3.79+.25*Math.sin(phase);
   const launch=speed*a/(1.+.091*a);
-  const limit=17.76+.17*h+.81*Math.sin(phase*1.82+.13*h);
+  // In the CBS projection the inner boundary recedes from the rib by
+  // about five metres across the leading six storeys. Broaden the lower
+  // lobes towards the toe while keeping the feeds on fixed openings.
+  const limit=17.37-.209*h+.66*Math.sin(phase*1.82+.13*h);
   const run=launch-limit>=1.8?limit:launch-Math.max(0,launch-limit+1.8)**2/7.2;
-  const root=22.231,lean=.94*Math.sin(phase+.15*h);
+  const root=1.034*(21.5+Math.round(1.34*Math.sin(.67*i)));
+  const lean=.79*Math.sin(phase+.085*h)+.058*h;
   const x=-31.65-run,y=root+lean*ease(run/16.);
-  const depth=(.37*Math.sin(phase*2.02)-.48-.019*h)*ease(run/16.);
-  const r=(.47+.91*ease(run/15.))*(1.+.095*Math.cos(phase+h*.34))*gain;
+  const depth=(.48*Math.sin(phase*2.02)-.62-.02*h)*ease(run/16.);
+  const r=(.74+1.08*ease(run/14.4))*(1.+.095*Math.cos(phase+h*.34))*gain;
   visit(i,x,y,z+depth,r,pulse*weight,root,z,h,phase);
  }
 }
@@ -692,9 +696,9 @@ function cornerWave(n,rows){
     const s=k/18,roll=phase+.23*h-4.61*s+.81*arm;
     const u=x+(-31.61-x)*s;
     const v=y+(q-y)*s+arm*(1.034*s+.53*r*(1.-s))+.21*r*Math.sin(roll)*(1.-s);
-    const p=z+(height-z)*s+.23*r*Math.cos(roll*1.74)*(1.-s);
+    const p=z+(height-z)*s+.157*r*Math.cos(roll*1.74)*(1.-s);
     const tip=1.-smooth01(s/.39);
-    const width=r*(.175+.29*(1.-s)+.42*tip)*(1.+.124*Math.sin(roll*2.1))*(arm?.66:1.);
+    const width=r*(.329+.403*(1.-s)+.26*tip)*(1.+.124*Math.sin(roll*2.1))*(arm?.76:1.);
     puff(u,v,p,width,line);
     if(k===0||k===3)puff(u+.24*r,v+.59*width*Math.sin(roll),p-.59*width*Math.cos(roll),width*.64);
    }
@@ -719,7 +723,7 @@ function cornerWave(n,rows){
    const grow=smooth01(a/1.42);
    const drain=1.-smooth01((a-pulse)/ (life-pulse));
    const tail=Math.max(a-pulse,0.);
-   const width=strength*grow*drain*(west?1.02:.46)*(1.-.18*tr);
+   const width=strength*grow*drain*(west?1.16:.46)*(1.-.18*tr);
    const line=[];
    const tipA=1.+.19*Math.cos(phase*2.04);
    const jetCount=13;
