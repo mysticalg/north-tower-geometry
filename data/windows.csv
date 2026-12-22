@@ -1,0 +1,47 @@
+cluster,anchor_tick_30hz,start_s_est,face,estimated_centers_x_y_m,height_m_est,outward_m_per_s_est,relative_strength,contrast,contributing_recordings,angular_span_degrees,method
+1,99,3.2827,north,7.755 31.75 | 6.721 31.75,326.24,15.87,0.537,shadow,35 44 45 95,28.18,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+2,104,3.4493,north,10.857 31.75 | 9.823 31.75 | 11.891 31.75,322.43,8.88,0.801,shadow,35 108 44 69 45 146 46 95,46.92,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+3,106,3.516,north,20.163 31.75,322.43,15.57,0.403,shadow,67 151 146,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+4,107,3.5493,north,14.993 31.75 | 16.027 31.75,322.43,16.02,0.605,shadow,67 108 44 45 151 146 189 46 95,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+5,107,3.5493,north,-2.585 31.75,322.43,15.75,0.475,shadow,108 44 45 46 95,16.17,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+6,108,3.5827,north,-14.993 31.75 | -13.959 31.75 | -16.027 31.75,322.43,16.29,0.731,shadow,35 108 44 45 189 150 46 95,35.93,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+7,110,3.6493,north,7.755 31.75 | 8.789 31.75,318.62,15.93,0.567,shadow,35 108 44 45 95,29.25,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+8,111,3.6827,north,24.299 31.75 | 23.265 31.75,322.43,16.11,0.641,shadow,67 108 44 45 146 189,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+9,111,3.6827,north,-19.129 31.75,322.43,15.63,0.43,shadow,108 44 45 151 189 46 95,24.63,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+10,115,3.816,north,18.095 31.75 | 17.061 31.75,318.62,8.58,0.558,shadow,67 108 44 146,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+11,116,3.8493,north,12.925 31.75 | 11.891 31.75 | 13.959 31.75,314.81,12.42,0.853,shadow,108 44 69 45 171 189 150 46 95,35.93,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+12,117,3.8827,north,-1.551 31.75 | -0.517 31.75 | -2.585 31.75,314.81,16.44,0.795,shadow,67 108 44 45 146 189 46 95,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+13,119,3.9493,north,-19.129 31.75 | -20.163 31.75,314.81,16.08,0.627,shadow,108 44 45 171 146 150 46,53.61,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+14,119,3.9493,north,3.619 31.75,314.81,8.49,0.474,shadow,35 67 44 45 95,28.18,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+15,122,4.0493,north,16.027 31.75 | 17.061 31.75,311.0,12.15,0.676,shadow,67 44 45 146 189 150 46 95,53.61,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+16,122,4.0493,north,9.823 31.75 | 10.857 31.75,311.0,15.99,0.591,shadow,35 67 108 44 95,29.25,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+17,123,4.0827,north,27.401 31.75 | 28.435 31.75 | 26.367 31.75,314.81,16.35,0.758,shadow,67 108 44 45 171 146 189 150 95,53.61,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+18,124,4.116,north,22.231 31.75,314.81,8.46,0.45,shadow,67 108 44 146 95,35.79,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+19,126,4.1827,north,0.517 31.75 | -0.517 31.75,311.0,16.14,0.662,shadow,35 67 44 171 189 46 95,28.18,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+20,127,4.216,north,12.925 31.75 | 13.959 31.75 | 11.891 31.75,307.19,8.79,0.724,shadow,67 108 44 45 171 150 46 95,35.93,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+21,130,4.317,north,-17.061 31.75 | -16.027 31.75,307.19,8.61,0.578,shadow,44 69 45 171 146 95,33.85,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+22,132,4.3827,north,9.823 31.75,303.38,15.66,0.439,shadow,67 44 95,17.05,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+23,133,4.416,north,16.027 31.75 | 14.993 31.75,303.38,15.81,0.514,shadow,44 45 171 146 189 95,33.85,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+24,134,4.4693,north,-28.435 31.75 | -27.401 31.75,303.38,8.64,0.607,shadow,105 108 44 69 45 189 150,35.93,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+25,138,4.5827,north,12.925 31.75 | 11.891 31.75,299.57,11.91,0.528,shadow,35 67 44 189,22.26,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+26,140,4.6493,north,-4.653 31.75 | -3.619 31.75,303.38,8.55,0.518,shadow,35 44 45 171,14.99,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+27,142,4.716,north,-11.891 31.75,299.57,15.72,0.464,shadow,108 44 46 95,15.76,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+28,157,5.216,north,9.823 31.75,284.33,15.78,0.489,shadow,45 150 46,26.38,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+29,162,5.3827,north,12.925 31.75,280.52,8.46,0.432,shadow,35 150 46 109,26.38,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+30,169,5.616,north,28.435 31.75 | 27.401 31.75,280.52,11.91,0.525,shadow,67 45 171 146 189 109,49.2,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+31,170,5.6493,north,11.891 31.75 | 12.925 31.75,272.9,15.81,0.51,shadow,35 189 109,24.53,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+32,177,5.8827,north,28.435 31.75 | 27.401 31.75,272.9,16.05,0.625,shadow,35 69 45 189 109,24.53,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+33,181,6.016,north,13.959 31.75,265.28,15.63,0.432,shadow,35 45 150 109,19.76,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+34,189,6.2827,north,28.435 31.75,261.47,8.46,0.435,shadow,35 171 150 95 109,34.87,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+35,192,6.4643,north,28.435 31.75 | 27.401 31.75,253.85,11.88,0.516,shadow,35 95 109,30.45,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+36,210,6.9827,north,-12.925 31.75 | -11.891 31.75,276.71,15.9,0.556,light,35 45 171 146 109,49.2,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+37,215,7.1493,north,-16.027 31.75,272.9,15.66,0.443,light,69 171 151 16,40.69,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+38,227,7.5493,north,-20.163 31.75,265.28,8.43,0.42,light,146 16 109,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+39,242,8.0493,north,-17.061 31.75,253.85,8.37,0.37,light,146 16 109,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+40,252,8.3827,north,-19.129 31.75 | -18.095 31.75,246.23,8.64,0.587,light,35 69 45 151 146 16,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+41,261,8.6827,north,-21.197 31.75,242.42,15.75,0.486,light,69 151 146 16,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+42,265,8.8203,north,-19.129 31.75 | -20.163 31.75,234.8,16.11,0.647,light,69 45 151 146 16,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+43,267,8.8827,north,-13.959 31.75 | -12.925 31.75,234.8,8.58,0.54,light,35 11 95,28.18,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+44,268,8.916,north,-23.265 31.75 | -22.231 31.75,234.8,12.03,0.614,light,35 151 146 11 16,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+45,273,9.0827,north,-14.993 31.75 | -16.027 31.75 | -13.959 31.75,227.18,8.79,0.731,light,35 45 171 146 11 95 2,46.92,Illustrative window-scale detail from image contrast. No verified window ID or event count.
+46,274,9.1313,north,-20.163 31.75 | -21.197 31.75,227.18,16.17,0.682,light,35 45 171 146 11 16,49.91,Illustrative window-scale detail from image contrast. No verified window ID or event count.

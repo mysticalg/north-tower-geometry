@@ -9,6 +9,86 @@ function crestAt(n){
  const a=y[i],b=y[i+1],v=(b-y[Math.max(0,i-1)])*.5,w=(y[i+2]-a)*.5;
  return a+(b-a)*(3-2*f)*f*f+f*(1-f)*((1-f)*v-f*w);
 }
+// Use one trajectory for the surface, the velocity blur and local scattering.
+function westRelease(t,track){
+ if(!track||t<=track.first||t>=track.last+18)return [0,0,0,0,1];
+ const {first,last,points}=track;
+ const fade=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
+ const age=t-first,tail=Math.max(0,t-last),k=Math.min(age,last-first);
+ const i=Math.floor(k),p=points[i],b=points[Math.min(i+1,last-first)],old=points[Math.max(0,i-6)];
+ const end=p.slice(0,3).map((v,j)=>v+(k-i)*(b[j]-v)+tail*(v-old[j])*(1.-.011*tail)/6.);
+ end[2]-=.007*tail*tail;
+ end[3]=(p[3]+(k-i)*(b[3]-p[3]))*(1.+.019*tail)*(1.-fade(tail/18.));
+ end[4]=fade((age-14)/25);
+ return end;
+}
+// Arrival of the stronger lobes within the faint west-facing wave.
+// The registered comparisons at 7.80, 8.57 and 8.83 s constrain a moving
+// band. Only the projected spacing is observed. Depth and speed are inferred.
+function cornerProfiles(t,rows,visit){
+ if(!rows||t<187||t>306)return;
+ const ease=u=>u<=0?0:u>=1?1:u*u*(3.-2.*u);
+ const weight=ease((t-187)/18)*(1.-ease((t-279)/27));
+ let k=0;
+ while(k+2<rows.length&&t>rows[k+1][6])k++;
+ const a0=rows[k],a1=rows[k+1],dt=a1[6]-a0[6],f=(t-a0[6])/dt;
+ const crest=f<0.?a0[1]-a0[7]*(t-a0[6]):f>1.?a1[1]-a1[7]*(t-a1[6]):
+  a0[1]+(a1[1]-a0[1])*ease(f)-dt*f*(1.-f)*(a0[7]*(1.-f)-a1[7]*f);
+ for(let i=0;i<rows.length;i++){
+  const z=rows[i][1],h=z-crest;
+  if(h< -19||h>12.15)continue;
+  const phase=i*.843+Math.sin(i*1.31);
+  const gain=weight*ease((h+18.6)/5.8)*(1.-ease((h-8.7)/3.45));
+  const pulse=ease((h+12.2)/3.64)*(1.-ease((h-9.5)/2.65));
+  const a=Math.max(0.,h+18.6);
+  // Fast outward leading edge, then a slowly extending, continuously
+  // replenished front. Older material mixes into the lower curtain.
+  const speed=3.79+.25*Math.sin(phase);
+  const launch=speed*a/(1.+.091*a);
+  const limit=17.76+.17*h+.81*Math.sin(phase*1.82+.13*h);
+  const run=launch-limit>=1.8?limit:launch-Math.max(0,launch-limit+1.8)**2/7.2;
+  const root=22.231,lean=.94*Math.sin(phase+.15*h);
+  const x=-31.65-run,y=root+lean*ease(run/16.);
+  const depth=(.37*Math.sin(phase*2.02)-.48-.019*h)*ease(run/16.);
+  const r=(.47+.91*ease(run/15.))*(1.+.095*Math.cos(phase+h*.34))*gain;
+  visit(i,x,y,z+depth,r,pulse*weight,root,z,h,phase);
+ }
+}
+
+const folds={"inner":{"base":209,"step":12,"last":253,"samples":[[340,15.94,113.34,21.44,115.51,19.14,112.64,12.54,105.7,14.39,100.7],[350,18.95,114.51,23.18,116.26,20.39,112.88,15.62,105.81,16.5,101.38],[360,25.76,118.46,25.39,117.95,22.48,113.5,19.46,105.92,19.0,101.7],[370,29.53,119.97,27.12,118.52,23.99,114.06,21.54,106.09,21.04,102.08],[380,32.14,120.14,28.8,118.09,25.17,113.93,23.33,106.29,23.53,103.28],[390,33.94,118.99,30.16,116.94,25.98,111.89,24.38,104.01,24.81,101.52],[400,34.58,118.25,31.32,115.55,26.28,108.04,24.73,100.31,25.12,98.22],[410,34.27,117.58,33.84,114.52,28.53,106.04,25.43,97.31,25.38,95.15],[420,34.47,116.61,35.82,114.14,29.7,105.3,26.39,95.88,26.12,93.28],[424,34.58,116.42,36.13,114.07,29.8,105.16,26.6,95.73,26.3,93.04]]},"rising":{"base":213,"step":18,"last":297,"samples":[[415,50.78,12.52,49.12,15.01,45.38,15.56,43.79,18.73,43.45,20.91,43.45,23.35],[439,52.25,10.58,50.17,13.06,47.49,14.56,45.94,17.44,44.83,19.88,43.66,22.07],[463,55.9,7.6,53.86,10.42,52.08,13.13,50.76,15.06,48.03,18.39,45.98,21.06],[487,60.92,4.64,59.41,6.86,58.21,10.26,56.66,13.03,52.52,17.26,50.42,19.63],[511,66.57,0.54,65.09,2.61,64.3,6.92,62.1,10.82,57.35,15.85,55.77,17.8],[535,71.48,-4.04,70.23,-1.14,69.84,3.15,67.46,7.53,62.95,12.91,61.56,14.71],[559,78.96,-3.92,75.96,-2.55,75.86,-0.29,73.92,3.93,70.2,8.64,69.32,11.26],[583,89.23,-3.13,83.92,-1.4,81.65,-3.29,79.82,0.12,75.89,5.7,76.54,9.71],[607,94.33,-5.04,89.72,-1.74,86.8,-6.25,83.93,-3.18,79.49,3.98,83.35,8.06],[631,98.87,-7.31,94.8,-5.52,90.9,-8.9,87.08,-3.85,84.05,3.5,88.23,6.32],[655,100.53,-9.73,98.82,-7.41,95.85,-6.97,92.75,-2.23,91.04,2.56,92.52,4.39],[679,102.21,-12.18,101.4,-9.37,100.46,-6.39,99.49,-3.26,98.6,-0.12,98.19,1.68],[703,104.49,-14.47,103.99,-11.64,103.45,-8.58,102.92,-5.52,102.38,-2.46,102.06,-0.65],[727,106.85,-16.56,106.53,-13.73,106.18,-10.67,105.83,-7.61,105.48,-4.55,105.28,-2.74],[731,107.02,-16.71,106.71,-13.88,106.37,-10.82,106.03,-7.76,105.7,-4.7,105.5,-2.88]]},"return":{"base":207,"step":18,"last":279,"samples":[[459,33.62,12.52,33.79,14.22,32.29,16.43,32.26,17.46,32.21,18.71],[483,37.03,11.51,36.76,13.68,37.23,15.69,37.35,16.62,37.36,18.02],[507,44.79,10.48,45.66,13.27,46.49,14.67,45.61,15.77,50.27,18.74],[531,54.27,12.65,53.92,13.42,52.57,14.37,51.71,15.5,58.92,18.72],[555,58.6,13.69,57.93,13.35,57.06,13.9,56.53,14.0,62.81,16.7],[579,62.18,11.42,62.44,11.77,62.57,12.37,62.84,12.6,65.68,14.52],[603,69.14,2.11,68.3,6.53,68.93,9.65,69.95,11.5,71.91,12.49],[627,74.75,-3.79,74.54,0.65,74.99,7.31,76.88,11.05,78.5,11.3],[651,78.03,-1.42,79.51,0.4,81.18,6.32,83.48,10.2,84.91,10.17],[675,84.15,2.84,86.62,3.04,87.8,5.67,89.78,8.22,90.87,8.92],[699,93.9,5.88,93.25,4.33,93.61,4.33,95.89,6.13,97.27,7.04],[723,99.13,4.76,97.45,2.74,98.54,2.68,101.87,4.22,103.61,4.69],[747,102.47,0.97,101.46,0.28,102.75,1.04,106.72,3.68,108.41,3.78],[771,103.74,-3.71,104.27,-2.22,106.59,-0.33,110.16,2.51,111.33,4.75],[787,104.22,-5.13,105.28,-3.26,108.02,-0.93,111.29,1.93,112.22,5.03]]}};
+
+// Three moving folds inferred from local contrast in registered views.
+// Positions are sampled across height, then interpolated in time. The
+// centroid of illumination is a constraint on the surface, not a particle.
+function movingFolds(t){
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
+ function at(path,u){
+  const rows=path.samples;
+  let i=0;
+  while(i+2<rows.length&&rows[i+1][0]<u)i++;
+  const a=rows[i],b=rows[i+1],before=rows[Math.max(0,i-1)],after=rows[Math.min(rows.length-1,i+2)];
+  const dt=b[0]-a[0],f=Math.max(0,Math.min(1,(u-a[0])/dt)),w=f*f*(3-2*f);
+  const points=[];
+  function point(k){
+   const l=(b[k]-before[k])/(b[0]-before[0]),r=(after[k]-a[k])/(after[0]-a[0]);
+   return a[k]+w*(b[k]-a[k])+f*(1-f)*dt*((1.-f)*l-f*r);
+  }
+  for(let k=1;k<a.length;k+=2){
+   points.push([point(k),point(k+1),Math.min(path.base+(k-1)*.5*path.step,path.last)]);
+  }
+  return points;
+ }
+ const inside=ease((t-324)/36)*(1.-ease((t-390)/54));
+ const high=ease((t-391)/82)*(1.-ease((t-583)/107));
+ const low=ease((t-472)/64)*(1.-ease((t-708)/103));
+ return {
+  inside,high,low,
+  inner:inside?at(folds.inner,t):[],
+  rising:high?at(folds.rising,t):[],
+  other:low?at(folds.return,t):[]
+ };
+}
+
 function makeField(shape, ridgeFit, refinement=1, emit=null) {
 const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let volume,frameIndex=0,gridScale=1,emittingFall=false,fallingBy=0,expansion=1;
@@ -307,6 +387,82 @@ function lowerRim(n){
   }
  }
 }
+// Only the jet volume needs sub-metre roots. The falling field has
+// its own sample threshold and never receives a jet as a control point.
+let minimumRadius=.72;
+// The leading edges on opposite sides of the north face are independent.
+// Fit the *body* behind them in three dimensions. Distances and radii are
+// changed here, before construction of the volume, never in screen space.
+let narrowFront=0,upperWaist=0,freeTip=false,lipCeiling=0;
+const excess=(d,w)=>d<=-w?0:d>=w?d:(d+w)*(d+w)/(4*w);
+function rimReference(frame){
+ return knot([[272,312],[310,292],[352,272],[380,260],[420,247],[465,225],[498,212],[540,191],[570,168],[604,153],[675,122],[709,115]],frame)[0];
+}
+function adjustRoll(x,y,z,r){
+ const n=frameIndex;
+ if(narrowFront>0&&y+r>14&&z+r>105&&z-r<325){
+  const h=lipCeiling-z;
+  const fade=narrowFront*smooth01((y+r-14)/51)*smooth01((z+r-105)/72)*(1-smooth01((z-r-282)/43));
+  // Transverse supports of the two overhangs follow the opposing skylines.
+  const u=-.58335*x+.81222*y;
+  const v=.6836*x+.7298*y;
+  if(u+r>45){
+   let limit=77.+.56*h-5.1*smooth01((n-324)/60.);
+   limit-=excess(limit-105.5,12.);
+   limit-=.34*excess(8-h,11.);
+   const shift=fade*excess(u+1.09*r-limit,10.);
+   x+=.58335*shift;y-=.81222*shift;
+  }
+  if(v+r>47){
+   let limit=92.+.45*h+10.*smooth01((n-366)/65.);
+   limit-=excess(limit-106.-13.*smooth01((n-380)/65.),10.);
+   limit-=.37*excess(5.-h,10.);
+   const shift=fade*excess(.6836*x+.7298*y+1.03*r-limit,12.);
+   x-=.6836*shift;y-=.7298*shift;
+  }
+  const cap=(1.-smooth01((Math.abs(u-32.)-8)/31.))*smooth01((y-12.)/28.)*fade;
+  z-=cap*excess(z+r-lipCeiling-6.,9.);
+ }
+ if(upperWaist>0&&x+r>16&&z+r>95&&z-r<390){
+  const q=.91745*x-.39783*y;
+  const vertical=smooth01((z+r-95)/91)*(1.-smooth01((z-r-313)/77));
+  const east=upperWaist*smooth01((q+r-54.)/56.)*vertical;
+  const border=waistAt(z);
+  const d=excess(q+r*1.08-border,12.)*east;
+  const squeeze=Math.min(.29*r,.19*d);
+  const offset=d-squeeze;
+  x-=.91745*offset;y+=.39783*offset;r-=squeeze;
+ }
+ return [x,y,z,r];
+}
+// A slanted lower contour continuing into the broad upper plume.
+let waistLevel;
+function waistAt(z){
+ const h=clamp((z-180.)/35.,0,4.999);
+ const i=Math.floor(h);
+ return waistLevel[i]+(waistLevel[i+1]-waistLevel[i])*(h-i);
+}
+function prepareRolls(frame,original){
+ narrowFront=original?0:smooth01((frame-270)/49)*(1.-smooth01((frame-455)/128));
+ upperWaist=original?0:smooth01((frame-323)/91);
+ if(narrowFront)lipCeiling=rimReference(frame);
+ if(upperWaist){
+  waistLevel=knot([
+   [323,104,104,105,107,110,124],
+   [390,95,96,103,111,115,125],
+   [426,92,96,103,108,118,131],
+   [480,92,97,105,117,129,142],
+   [535,94,102,110,127,146,164],
+   [599,100,100,111,133,152,171],
+   [685,102,100,107,128,157,178],
+   [746,104,101,111,132,162,182],
+   [836,118,117,122,143,172,195],
+   [931,130,130,139,155,183,210],
+   [1042,136,141,153,172,202,233]
+  ],frame);
+ }
+}
+
 function puff(x,y,z,r,previous=null){
  // Emission is deliberately independent of all visibility tests. In
  // particular, a track or wake crossing the front must never steer or
@@ -318,9 +474,12 @@ function puff(x,y,z,r,previous=null){
   x*=expansion;y*=expansion;
   r*=1.-smooth01((t-2.96)/3.05);
  }
- if(r<.72||z+r<3||z-r>422){
+ if(r<minimumRadius||z+r<3||z-r>422){
   if(previous)previous.length=0;
   return
+ }
+ if(!freeTip&&(narrowFront>0||upperWaist>0)){
+  [x,y,z,r]=adjustRoll(x,y,z,r);
  }
  x/=gridScale;y/=gridScale;
  if(emit){
@@ -496,13 +655,193 @@ function drape(n){
 // Some tracks describe the centre of a lobe, others its outermost tip.
 // For each, advect the earlier sections into a thinner, curling wake.
 // The three-dimensional trail behind an opaque tip is inferred.
+// Window-scale relief on the observed edge. The camera constraints are
+// on clusters. The individual bays and short trajectories are inferred.
+// Integrate successive releases from a fixed recess. The older material
+// keeps moving as the feed weakens and separates from the façade.
+function westJet(n,track){
+ const end=westRelease(n,track);
+ if(!end[3])return;
+ const radius=end[3],stop=end[4],age=n-track.first;
+ // A west-facing release below the overhang. The bright core is fitted
+ // independently of the north puff. The flare and fading root are estimates.
+ for(let j=0;j<3;j++){
+  const line=[],arm=j===0?0:j===1?1:-1;
+  for(let k=0;k<=28;k++){
+   const u=k/28.,s=(1.-stop)*u;
+   const a=age*(1.-s);
+   const phase=a*.49+.23*age+arm*1.7;
+   const x=end[0]+s*(-31.6-end[0]);
+   const y=end[1]+s*(12.925-end[1])+arm*(s*1.034+.48*radius*(1.-s))+.164*radius*Math.sin(phase)*(1.-s);
+   const z=end[2]+s*(203.37-end[2])+.66*s*(1.-s)+(.21*arm+.13*Math.sin(phase*1.62))*radius*(1.-s);
+   const spread=(.89-.53*u+.21*Math.cos(4.8*u))*(1.-u)+.32*u;
+   const r=radius*spread*(j?.53:.91)*(1.+.105*Math.sin(phase*2.15))*(1.-stop*u);
+   puff(x,y,z,r,line);
+  }
+ }
+}
+// A travelling release along both returns of the corner. One continuous
+// arrival curve sets the order of all floors. The individual window scale
+// streams are inferred within that front, not independently timed events.
+function cornerWave(n,rows){
+ if(!rows||n<187||n>312)return;
+ cornerProfiles(n,rows,(idx,x,y,z,r,pulse,q,height,h,phase)=>{
+  for(let arm=-1;arm<=1;arm++){
+   const line=[];
+   for(let k=0;k<=18;k++){
+    const s=k/18,roll=phase+.23*h-4.61*s+.81*arm;
+    const u=x+(-31.61-x)*s;
+    const v=y+(q-y)*s+arm*(1.034*s+.53*r*(1.-s))+.21*r*Math.sin(roll)*(1.-s);
+    const p=z+(height-z)*s+.23*r*Math.cos(roll*1.74)*(1.-s);
+    const tip=1.-smooth01(s/.39);
+    const width=r*(.175+.29*(1.-s)+.42*tip)*(1.+.124*Math.sin(roll*2.1))*(arm?.66:1.);
+    puff(u,v,p,width,line);
+    if(k===0||k===3)puff(u+.24*r,v+.59*width*Math.sin(roll),p-.59*width*Math.cos(roll),width*.64);
+   }
+  }
+ });
+ for(const [onset,z,count,strength,speed] of rows){
+  const dt=n-onset;
+  if(dt< -17||dt>31)continue;
+  for(let i=-3;i<count;i++){
+   const west=i>=0,slot=west?i:-i-1;
+   const tr=slot/(west?count:4),root=1.034*(28.5-slot);
+   const phase=(z-211.94)*.248+.46*slot+(west?0.:.48);
+   const fan=.55*Math.cos(.51*slot-.913*z)+.45*Math.sin(.751*slot+1.205*z);
+   // The lower edge runs diagonally from the corner down the return.
+   // The far outlets start first and the release sweeps back to the rib.
+   const a=dt+(west?.694*slot:-.38*slot)-.42*(1.-Math.cos(phase))-(west?0.:1.38)-.38*fan;
+   if(a<=0.)continue;
+   const stream=speed*(west?1.:.26)*(1.+.114*Math.sin(phase*1.42)-.08*tr+.11*fan);
+   const pulse=12.4+1.52*Math.cos(phase*.83)-.98*tr+1.6*fan;
+   const life=pulse+7.9-1.1*tr;
+   if(a>=life)continue;
+   const grow=smooth01(a/1.42);
+   const drain=1.-smooth01((a-pulse)/ (life-pulse));
+   const tail=Math.max(a-pulse,0.);
+   const width=strength*grow*drain*(west?1.02:.46)*(1.-.18*tr);
+   const line=[];
+   const tipA=1.+.19*Math.cos(phase*2.04);
+   const jetCount=13;
+   for(let k=0;k<=jetCount;k++){
+    const s=k/jetCount,travel=a*(1.-s)+tail*s;
+    const off=travel*stream/(1.+.049*travel);
+    const next=a-travel,flow=phase+.231*travel-.37*next;
+    const lip=1.-smooth01(s/.45);
+    const flare=smooth01(off/3.4);
+    const drift=off*(.077-.149*tr+.061*Math.sin(phase))+.31*flare*Math.cos(flow);
+    const bend=smooth01(off/13.);
+    const tumble=Math.sin(.39*slot+.407*z+.21*a-.32*next);
+    const h=z+.014*off-.0098*travel*travel+flare*(.34*Math.sin(flow)+.23*Math.cos(.47*off+phase))
+     +bend*(1.06*tumble+.58*fan);
+    const u=root+drift,v=31.63+off;
+    const feed=1.-smooth01((next-pulse*.76)/(.24*pulse));
+    const rad=width*feed*(.318+.079*off+flare*(.23+.41*lip*tipA))*(1.+.14*Math.sin(2.76*flow));
+    const x=west?-v:-u,y=west?u:v;
+    puff(x,y,h,rad,line);
+    if(k===0||k===2||k===4){
+     // Roll the leading material into the next stream while retaining
+     // narrow outlets and a separate advancing toe on each floor.
+     const dx=rad*.76*Math.cos(flow),dz=rad*.93*Math.sin(flow);
+     puff(x-dx,y+dz,h+dx,rad*.72);
+     if(west){
+      const curl=rad*(.77+.38*tumble);
+      puff(x+dx,y-dx,h-curl,rad*(.72+.13*tumble));
+     }
+    }
+   }
+  }
+ }
+}
+function vents(n){
+ if(!shape.windows||n<98||n>314)return;
+ westJet(n,shape.windows.westJet);
+ if(!shape.showWindows)return;
+ cornerWave(n,shape.windows.wave);
+ for(const {t,z,bays,v,w} of shape.windows.groups){
+  if(n<t||n>t+37)continue;
+  for(let j=0;j<bays.length;j++){
+   const slot=bays[j],x=(slot+.5)*1.034;
+   const phase=slot*1.73+z*.57+t*.497,turn=Math.sin(phase);
+   const onset=t+j*1.35+.92*Math.sin(phase*.67);
+   const age=n-onset;
+   const pulse=12.9+5.7*w+2.14*Math.cos(phase);
+   const life=pulse+10.6+3.9*w;
+   if(age<=0||age>=life)continue;
+   const speed=v*(1.-.13*j+.147*turn);
+   const flow=1.-smooth01((age-pulse-1.)/(life-pulse-1.));
+   const width=flow*(1.-.13*j)*(.65+w*.7);
+   const across=.053*Math.cos(phase*.66);
+   const launch=.053*turn-.025;
+   const tail=Math.max(0.,age-pulse),dt=age-tail,line=[];
+   const count=Math.max(6,Math.min(36,Math.ceil(pulse*speed/.36)));
+   for(let k=0;k<=count;k++){
+    const u=k/count,a=age-u*dt,release=age-a;
+    const travel=speed*a*(1.-.008*a)*(1.+.044*Math.sin(phase+release*.41));
+    const swirl=phase-.33*release+.145*a;
+    const bend=.012*a*a+.0041*release*a;
+    const drop=bend+1.26*smooth01((age-pulse)/16.);
+    const flare=smooth01(travel/3.3);
+    const px=x+across*a+flare*(.22*Math.sin(swirl)+.093*Math.sin(2.2*swirl));
+    const py=31.61+travel;
+    const pz=z+.23*turn+launch*a-drop+flare*.208*Math.cos(swirl);
+    const feeding=1.-smooth01((release-pulse*.71)/(.29*pulse));
+    const gain=width*smooth01(age/3.1)*feeding;
+    // Fine throat and a broader, rolling front. Leave the ribs between
+    // outlets intact. The stems can merge several metres farther out.
+    const lip=1.-smooth01(u/.42);
+    const rad=(.236+.067*travel+flare*(.195+.19*lip))*(1.+.139*Math.sin(2.6*swirl))*gain;
+    puff(px,py,pz,rad,line);
+    if(k===0||k===3||(k%3===0&&travel>1.1)){
+     const off=rad*(.66+.19*turn);
+     puff(px+off*Math.cos(swirl),py+.22*off,pz+off*Math.sin(swirl),rad*.63);
+     puff(px-off*Math.sin(swirl),py-.16*off,pz-off*Math.cos(swirl),rad*.58)
+    }
+   }
+  }
+ }
+}
+
 function jets(n){
- if(!flow||n<88||n>212)return;
+ vents(n);
+ if(!flow)return;
+ if(n>=250){
+  const tr=flow.northJet;
+  if(!tr||n<=tr.first-2||n>=tr.last+16)return;
+  const i=clamp(n-tr.first,0,tr.last-tr.first),tail=Math.max(0,n-tr.last);
+  const a=tr.points[i],before=tr.points[Math.max(0,i-6)];
+  const tip=a.slice(0,3).map((x,k)=>x+tail*(x-before[k])/6);
+  tip[2]-=tail*tail*.009;
+  const growth=smooth01(Math.min((n-tr.first+2)/2,(tr.last+16-n)/16))*(1+tail*.02);
+  const row=tr.lobes[i];
+  // Diffuse middle of the seven overlapping supports.
+  puff(...tip,a[3]*growth*.94);
+  for(let k=0;k<row.length;k+=4){
+   const p=[tip[0]+row[k]*growth,tip[1]+row[k+1]*growth,tip[2]+row[k+2]*growth];
+   const line=[];
+   puff(...tip,a[3]*growth*.69,line);
+   puff(...p,row[k+3]*growth*1.04,line);
+  }
+  // The late puff separates. Only the leading part of this narrow
+  // connection is identifiable. Its underside and breakup are inferred.
+  const origin=[-17.061,31.57,211.72],line=[];
+  const width=a[3]*growth,release=smooth01((n-267)/18);
+  for(let k=0;k<=15;k++){
+   const s=k/15,phase=6.7*s+(n-251)*.19;
+   const p=tip.map((v,j)=>v+s*(origin[j]-v));
+   p[0]+=.17*width*Math.sin(phase)*Math.sin(s*Math.PI);
+   p[2]-=.16*width*Math.sin(phase*1.6)*Math.sin(s*Math.PI);
+   const rad=width*(.63-.32*s+.096*Math.cos(2.3*phase))*(1.-smooth01(release*(1.+s*.85)));
+   puff(...p,rad,line)
+  }
+  return
+ }
+ if(n<88||n>210)return;
  function track(key,wall,outer,base,seed,linger){
   const {points,first,last,rays,half}=flow[key],dt=n-last;
-  if(n<=first-5||dt>=linger)return;
+  if(n<first-5||dt>linger)return;
   const at=clamp(n,first,last),end=points[at-first],prev=points[Math.max(0,at-first-7)];
-  const onset=smooth01((n-first+5)/7),decay=1.-smooth01(dt/linger);
+  const onset=smooth01((n-first+5)/5),decay=1.-smooth01(dt/linger);
   const past=Math.max(0,dt),fade=onset*decay;
   const dir=wall?0:1,perp=wall?1:0,sign=wall?-1.:1.;
   // Follow the measured end into the obscured interval, then merge it
@@ -512,7 +851,7 @@ function jets(n){
   center[2]-=.0062*past*past;
   const rad=end[3]*(1.+.016*past);
   if(n<first)for(let i=0;i<3;i++)center[i]=base[i]+onset*(center[i]-base[i]);
-  if(outer)center[dir]-=sign*rad*.78;
+  if(outer)center[dir]-=sign*rad*.78*onset;
   const gap=Math.abs(base[dir]-center[dir]);
   const travel=Math.min(38.,Math.max(1,n-first+3));
   const age=(n-first)/30.;
@@ -537,12 +876,14 @@ function jets(n){
    const axis=half[at-first];
    for(let i=-5;i<=5;i++){
     const a=i*.2;
-    const q=center.map((v,k)=>v+.87*a*axis[k]);
+    const q=center.map((v,k)=>v+.87*a*axis[k]*onset);
     q[2]+=.43*rad*a*a*Math.cos(seed+age*2.4);
     puff(...q,rad*fade*(.94-.39*a*a+.09*Math.cos(a*8.-age*3.1)))
    }
   }
-  const count=Math.min(35,Math.max(12,Math.ceil(1.06*gap+7)));
+  // Fixed material samples keep the connecting thread continuous as the
+  // tip moves across the wall and the trail behind it bends.
+  const count=32,line=[];
   for(let i=0;i<=count;i++){
    const s=i/count,k=Math.sin(s*Math.PI),tip=1.-smooth01(s/.38);
    const h=clamp(at-first-s*travel,0,points.length-1),index=Math.floor(h);
@@ -550,7 +891,7 @@ function jets(n){
    const here=k=>history[k]+(next[k]-history[k])*(h-index);
    const wave=seed+age*2.4+s*7.7;
    const q=center.map((p,h)=>p+(base[h]-p)*s);
-   q[2]+=.26*k*(here(2)-q[2])+k*.35*rad*Math.sin(wave*.66);
+   q[2]+=.29*k*(here(2)-q[2])+k*.21*rad*Math.sin(wave*.66);
    q[perp]+=.64*k*(here(perp)-q[perp])+k*.28*rad*Math.cos(wave-.8);
    if(bend){
     q[2]+=bend*3.1*Math.sin(2.63*Math.min(s/.39,1.19));
@@ -558,10 +899,10 @@ function jets(n){
    }
    const roll=1.+.084*Math.sin(wave*1.89)+.067*Math.cos(wave*3.2);
    const interrupted=1.-(1.-reach)*smooth01((s-.22)/.25);
-   const width=rad*fade*roll*(.32+.28*(1.-s)+.41*tip)*interrupted;
+   const width=rad*fade*roll*(.34+.25*(1.-s)+.37*tip)*interrupted;
    const taper=rays?(key==='north'?.91:1.-.24*smooth01((n-121)/25))*(1.-.6*tip):1.;
-   const r=width*taper+.12*fade;
-   puff(...q,r);
+   const r=width*taper+.17*fade*interrupted;
+   puff(...q,r,line);
    if(!rays&&!half&&i===0&&r>.85){
     // The tips tear into a small fan at the leading edge.
     for(let h=0;h<7;h++){
@@ -574,6 +915,14 @@ function jets(n){
      puff(...lobe,r*(.48+.155*Math.sin(phi*2.7+h)));
     }
    }
+   if(i%3===0&&i>0&&i<30){
+    // A second, much finer fold tears away from the feeder.
+    const phi=seed+1.8*s+1.05*age,offset=(.55+.52*k)*r;
+    const fine=q.slice();
+    fine[2]+=offset*(Math.sin(phi)-.51*k);
+    fine[perp]+=offset*Math.cos(phi);
+    puff(...fine,r*(.39+.08*Math.cos(2.7*wave)));
+   }
    if(i%2===0){
     const b=wave*2.37+.76*Math.sin(wave);
     q[perp]+=Math.cos(b)*r*.84;
@@ -582,16 +931,18 @@ function jets(n){
    }
   }
  }
- track('eastLobe',false,false,[-9.3,31.35,319.2],1.73,25);
- track('westLobe',false,false,[-11.9,31.35,319.1],4.51,24);
- track('short',true,false,[-31.35,27.8,325.2],3.4,22);
- track('high',true,true,[-31.35,9.8,324.6],1.17,27);
- track('low',true,true,[-31.35,-4.1,285.2],4.09,22);
- track('north',false,false,[-.6,31.35,280.3],2.14,25);
+ track('eastLobe',false,false,[-8.789,31.57,319.2],1.73,25);
+ track('westLobe',false,false,[-11.891,31.57,319.1],4.51,24);
+ track('short',true,false,[-31.57,27.401,325.2],3.4,22);
+ track('high',true,true,[-31.57,9.823,324.6],1.17,27);
+ track('low',true,true,[-31.57,-4.653,285.2],4.09,22);
+ track('north',false,false,[-.517,31.57,280.3],2.14,25);
 }
 function updateCloud(frame,mode=0,sections=null,original=false){
  const n=Math.min(frame,420);
  frameIndex=frame;
+ prepareRolls(frame,original||mode===2);
+ minimumRadius=mode===2&&!original?.095:.72;
  setFront(frame);
  prepareLip(frame);
  gridWeight=shape.parts?.nearWakes?.[2]?smooth01((frame-207)/34)*(1.-smooth01((frame-316)/57)):0;
@@ -902,8 +1253,8 @@ function upperLobes(frame,original=false){
 // around it. The short trailing arc uses measured ridge sections behind
 // the tip. Later folds continue the observed descent into the lower rolls.
 function lowShoulders(frame){
- if(frame<272||frame>709)return;
- const fall=n=>knot([[272,312],[310,292],[352,272],[380,260],[420,247],[465,225],[498,212],[540,191],[570,168],[604,153],[675,122],[709,115]],n)[0];
+ if(frame<272||frame>811)return;
+ const fall=rimReference;
  const age=(frame-352)/30,entrance=smooth01((frame-272)/56);
  function chain(knots,phase,strength,ruffle,edge){
   let last=knots[0];
@@ -926,6 +1277,46 @@ function lowShoulders(frame){
    last=next;
   }
  }
+ if(frame>=324&&frame<=811){
+  const {inside,inner,high,low,rising,other}=movingFolds(frame);
+  freeTip=true;
+  if(inside){
+   const path=inner.map(([x,y,z],i)=>[x+3.12*inside,y+3.3*inside+[4.2,2.6,-.91,-1.73,-3.9][i],z,[4.3,4.64,5.4,5.2,6.8][i]]);
+   const [x0,y0]=path[0],[x1,y1]=path[4];
+   path.unshift([x0-3,y0-4,195,9.3]);
+   path.push([x1-4,y1-5,255,7.1]);
+   chain(path,2.07,inside,1.83,true);
+  }
+  // At the waist the side-lit ridges begin farther back, become
+  // exposed, then drift past one another. Keep the hollow between them.
+  if(high){
+   const lean=smooth01((frame-497)/91.);
+   const path=rising.map(([x,y,z],i)=>{
+    const dz=frame-520;
+    const drift=[-3.1,-.45,.2,-.96,.55,-1.7][i];
+    const r=[5.3,8.35,8.8,7.,5.8,3.1][i];
+    const offset=high*(10.12+1.7*lean+2.3*Math.sin(.026*dz+.74*i));
+    return [x+.398*offset-2.9+drift,y+.917*offset+.63*drift,z,r];
+   });
+   const [x,y]=path[0];
+   path.unshift([x-2,y-2,192,6.8]);
+   chain(path,13.2,high,1.54,true);
+  }
+  if(low){
+   const spread=smooth01((frame-501)/143);
+   const path=other.map(([x,y,z],i)=>{
+    const offset=low*(3.85+spread*6.8);
+    const height=smooth01((frame-439)/89.)*(1.-smooth01((z-254)/34.)*(1.-smooth01((frame-521)/94)));
+    return [x+.398*offset-5.3,y+.917*offset-4.1,z,[12.,14.9,13.4,10.7,6.1][i]*(.86+.41*spread)*height];
+   });
+   const [x,y]=path[0];
+   path.unshift([x+4,y-1,186,8.4]);
+   chain(path,7.35,low,1.45,true);
+  }
+  freeTip=false;
+ }
+
+ if(frame>709)return;
  const top=fall(frame),outside=entrance*(1-smooth01((frame-516)/157));
  if(outside>.005){
   // Near shoulder rolls over at roof height. A narrow lit edge separates
@@ -936,13 +1327,15 @@ function lowShoulders(frame){
   chain([[X+6,Y-35,top-12,13],[X+1,Y-13,top-8,9],[X,Y,top-9,10.5],[X+3,Y+6,top-14,11.5],[X+8,Y+11,top-27,14],[X+13,Y+18,top-54,15],[X+16,Y+24,top-89,13],[X+21,Y+32,top-129,7]],1,outside*size,1.1,true);
   // Second shoulder sits farther back, with its own later, brighter
   // descending tuft tracked between the two tall foreground buildings.
-  const x=knot([[273,-33],[352,-41],[380,-44],[425,-47],[500,-46],[557,-35],[616,-36],[678,-37]],frame)[0];
-  const y=knot([[273,62],[352,78],[380,82],[430,86],[510,94],[577,100],[680,109]],frame)[0];
-  const z=top+knot([[273,1],[352,2],[382,11],[436,14],[498,17],[556,22],[617,12],[680,3]],frame)[0];
+  const x=knot([[273,-33],[352,-26],[380,-24],[425,-21],[500,-31],[557,-35],[616,-36],[678,-37]],frame)[0];
+  const y=knot([[273,62],[352,67],[380,72],[430,76],[510,86],[577,100],[680,109]],frame)[0];
+  const z=top+knot([[273,1],[352,-3],[382,5],[436,7],[498,10],[556,15],[617,12],[680,3]],frame)[0];
   chain([[x+20,y-28,z-27,13],[x+7,y-10,z-14,13],[x,y,z-13,14.6],[x-6,y+9,z-23,17.3],[x-10,y+11,z-39,16],[x-19,y+21,z-66,17],[x-17,y+23,z-90,12],[x-24,y+36,z-129,6.8]],3.7,outside,1.23,true);
   const rim=outside*smooth01((frame-361)/64);
   chain([[x-1,y+3,z-14,7.8],[x-4,y+5,z-9,7.9],[x-7,y+7,z-3,5.7],[x-11,y+5,z+.7,3.4]],6,rim,1.54,true);
-  const bridging=outside*smooth01((frame-366)/66);
+  const crown=outside*smooth01((frame-292)/51.)*(1.-smooth01((frame-425)/71.));
+  chain([[x+14,y-19,top+1.,10.],[x+7,y-9,top-1.,12.3],[x+2,y,top-7.,14.5],[x-2,y+6,top-17.,14.]],1.99,crown,.83,true);
+  const bridging=outside*smooth01((frame-348)/66);
   chain([[X-1,Y-11,top-13,10],[0,Y-15,top-16,14],[-21,y+11,top-20,12],[x,y,top-20,14]],4,bridging,.82,false);
  }
  if(frame>=312&&frame<=478){
@@ -952,7 +1345,7 @@ function lowShoulders(frame){
   const ceiling=top-1.7;
   for(let i=4;i<line.length;i+=4){
    const h=line[i+2];if(h>ceiling||line[i+3]<.24)break;
-   const r=line[i+3]*(1.+.20*smooth01((frame-377)/47));
+   const r=line[i+3]*(.82+.13*smooth01((frame-382)/47));
    points.push([line[i],line[i+1],h,Math.min(r,Math.max(1.,h-z+.5))]);
   }
   if(points.length>1){
@@ -962,7 +1355,22 @@ function lowShoulders(frame){
    points.push([ex[0]+1,ex[1]-5,ex[2]-3,Math.max(ex[3],6.8)]);
    points.push([-13,ex[1]-15,ex[2]-6,11.5]);
    const ext=points.map(([a,b,c,r])=>[a+dt*.035,b+dt*.13,c-dt*.64,r]);
-   chain(ext,4.1,weight,.34,false);
+   freeTip=true;
+   chain(ext,4.1,weight,.23,false);
+   // This shaded return is farther back than the bright descending lip.
+   // Keep a continuous core below it as the two trails separate.
+   const [x0,y0,z0]=ext[0],lag=.5+smooth01((frame-309)/45.);
+   const depth=25.+3.5*Math.sin(.047*(frame-337));
+   const rim=weight*(1.-smooth01((frame-409)/54.));
+   for(let i=0;i<3;i++){
+    const a=i/2,f=12.+a*10.+1.45*lag;
+    const u=x0-.8122*(depth-12.*a)+.58335*f,v=y0-.58335*(depth-12.*a)-.8122*f;
+    chain([[u+5,v-20,z0+23,10.6],[u+2,v-8,z0+9,11.5],
+           [u,v,z0-5,11.8],[u-2,v+5,z0-19,12.3],[u-3,v+8,z0-37,11.5],[u-6,v+12,z0-56,9.8]],
+           3.9+.81*a,rim,.41,false);
+   }
+   freeTip=false;
+
    // The far oblique recordings show a continuous, darker skirt beneath
    // the bright arc. Keep its upper edge recessed behind the fitted lip.
    const toe=ext[0],f=smooth01((frame-316)/31)*(1.-smooth01((frame-435)/61));
@@ -973,6 +1381,40 @@ function lowShoulders(frame){
    }
   }
  }
+ // In oblique views the dark outer finger is separated from the bright
+ // inner arc by a strip of recessed dust. 49 ticks have multi-view tip
+ // estimates. The rounded root and the hidden continuation are inferred.
+ const measured=shape.counterArc;
+ if(measured&&frame>=measured.first&&frame<488){
+  const row=measured.samples[Math.min(frame,measured.last)-measured.first];
+  const after=Math.max(frame-measured.last,0);
+  const wt=smooth01((frame-measured.first)/16.)*(1.-smooth01((frame-425)/63.));
+  const points=[];
+  const trailTop=top+3.6;
+  for(let k=0;k<row.length;k+=4){
+   const f=k/(row.length-4);
+   const x=row[k]+.235*after,y=row[k+1]+.49*after,h=row[k+2]-after*1.23;
+   if(h>trailTop)break;
+   points.push([x,y,h+(k===0?.77:0),row[k+3]*(.55+.52*smooth01(f*2.45))]);
+  }
+  if(points.length>=2){
+   const [x,y,z]=points.at(-1);
+   const rise=Math.max(z-3.,trailTop-5.);
+   points.push([x-3,y-8,rise,7.6],[x-6,y-15,trailTop-9.,11.]);
+   freeTip=true;
+   chain(points,2.36,wt,.46,false);
+   // The dark bank initially touches the tip. It rolls under at a
+   // slower speed, leaving a small wedge of sky as the finger travels.
+   const off=smooth01((frame-395)/24.);
+   const [a,b,h]=points[0],reach=8.7+14.*off;
+   const x0=a+8.9-.684*reach,y0=b-8.3-.730*reach;
+   const f=wt*(1.-smooth01((frame-422)/40.));
+   chain([[x0-8,y0-16,h+8,10.3],[x0-2,y0-4,h-.3,11.6],
+          [x0,y0,h-10,10.8],[x0+1,y0+1,h-23,10.3],[x0+3,y0+1,h-36,9.2]],2.91,f,.63,false);
+   freeTip=false;
+  }
+ }
+
  if(frame>443){
   // Two smaller, independently descending tips are visible at the
   // handoff between the falling front and the rising western roll.

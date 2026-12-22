@@ -20,6 +20,11 @@ const Comparison=(()=>{
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
+  view===0&&chapter===16&&valid(56,Math.round(t))?56:
+  view===0&&(chapter===17||chapter===22)&&valid(35,Math.round(t))?35:
+  view===0&&chapter===19&&valid(156,Math.round(t))?156:
+  view===0&&chapter===20&&valid(129,Math.round(t))?129:
+  view===0&&chapter===21&&valid(146,Math.round(t))?146:
   view===0&&chapter===14&&valid(105,Math.round(t))?105:
   view===0&&(chapter===14||chapter===1||chapter===15)&&valid(35,Math.round(t))?35:
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
@@ -144,7 +149,7 @@ const Comparison=(()=>{
   else if(view===0&&(id===27||id===123)&&chapter!==9&&chapter!==10){
    const at=Math.round(t);preset(9);
    if(valid(id,at))seek(at);
-  }else if(view===0&&id===56&&chapter!==7&&chapter!==0){
+  }else if(view===0&&id===56&&chapter!==7&&chapter!==0&&chapter!==16){
    const at=Math.round(t);preset(at<133?0:7);
    if(valid(id,at))seek(at);
   }
@@ -317,7 +322,7 @@ const Comparison=(()=>{
   followMoment(i,prior){
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
-   if(i===14||i===1||i===15||chosen===105){chosen=fallback();return}
+   if([1,14,15,16,17,19,20,21,22].includes(i)||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
