@@ -252,7 +252,7 @@ const FieldParts=(()=>{
  }
  function movingFrame(q,i,rgb,out){
   const mesh=form(i),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
-  if(i===8)return flexGrid(mesh,q,x,y,z,rgb);
+  if(i===8)return flexGrid(mesh,q,x,y,z,rgb,out);
   for(let j=0;j<mesh.length;j+=7){
    for(let k=0;k<3;k++)out.push(q[k]+mesh[j]*x[k]+mesh[j+1]*y[k]+mesh[j+2]*z[k]);
    for(let k=0;k<3;k++)out.push(mesh[j+3]*x[k]+mesh[j+4]*y[k]+mesh[j+5]*z[k]);
@@ -263,8 +263,9 @@ const FieldParts=(()=>{
  // Three changes in curvature in inverse kilometres are interpolated
  // alongside the measured pose. Bend on circular arcs so the midlines
  // keep their lengths. Turn the surface normals with each section.
- function flexGrid(mesh,q,x,y,z,rgb){
-  const out=new Float32Array(mesh.length/7*9);
+ function flexGrid(mesh,q,x,y,z,rgb,destination){
+  const count=mesh.length/7*9;
+  const out=destination.reserve?destination.reserve(count):new Float32Array(count);
   for(let j=0,l=0;j<mesh.length;j+=7,l+=9){
    let u=mesh[j],v=mesh[j+1],w=mesh[j+2],a=mesh[j+3],b=mesh[j+4],c=mesh[j+5];
    const du=Math.max(u-2,0)+Math.min(u+3,0),dv=Math.min(v+2.8,0);
@@ -285,10 +286,9 @@ const FieldParts=(()=>{
     out[l+6+k]=rgb[k]*mesh[j+6]
    }
   }
-  return out
+  return destination.reserve?destination:out
  }
- function build(r,i,tinted=true){
-  let vertices=[];
+ function build(r,i,tinted=true,vertices=[]){
   if(!r)return vertices;
   const rgb=tinted?palette[i]:i===9?[.238,.256,.285]:i>=10?[.52,.54,.55]:i===0?[.239,.258,.287]:[.385,.407,.424];
   if(i>=2)return movingFrame(r[0],i,rgb,vertices);

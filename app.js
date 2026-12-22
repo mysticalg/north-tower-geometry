@@ -59,7 +59,7 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='native',maxCanvas=8192;
-let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,needs=true,toastTimer,motion,loaded=false;
+let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,stableWindows=0,needs=true,toastTimer,motion,loaded=false;
 let W,H,dpr,px,py,scalePx,project,rows=[],remnants=[],falling=[],featureCount=0,reticle=null;
 let picked=null,smallRows=[],priorFrame=null;
 let freeOrbit=false,fixedCamera=null,displayedCamera=null;
@@ -81,7 +81,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=['cameras.json','debris.json','light.deflate'].includes(path)?'arc22':'arc18';
+ const version=path==='windows.json'?'arc23':['cameras.json','debris.json','light.deflate'].includes(path)?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
@@ -314,7 +314,7 @@ function pause(){
 }
 function start(){
  const [a,b]=limits();if(t>=b){t=a;Comparison.resetTime()}
- running=true;epoch=performance.now();tick0=t;next=-1;paintCount=0;tStart=0;transport()
+ running=true;epoch=performance.now();tick0=t;next=-1;paintCount=0;tStart=0;stableWindows=0;transport()
 }
 function seek(s){
  pause();const [a,b]=limits();t=clamp(Math.round(s),a,b);invalidate()
@@ -336,10 +336,20 @@ function animate(now){
   }
   if(!tStart)tStart=now;
   paintCount++;
-  if(now-tStart>=850){
+  if(now-tStart>=(quality==='auto'&&!hz?400:850)){
    hz=Math.round(1000*(paintCount-(hz?0:1))/(now-tStart));
-   if(quality==='auto'&&hz<55&&resolution>.55&&view!==2)resolution=Math.max(.55,resolution*Math.max(.72,Math.sqrt(Math.max(10,hz)/62)));
-   else if(quality==='auto'&&hz>=60&&resolution<1)resolution=Math.min(1,resolution+.04);
+   // Step down promptly. Require several stable intervals before growing
+   // the drawing buffers again, particularly across the dense lower cloud.
+   if(quality==='auto'&&view!==2){
+    stableWindows=hz>=60?stableWindows+1:0;
+    // A percentage alone still leaves millions of pixels on a 4K display.
+    // Only Auto during playback may trade those pixels for frame time.
+    const floor=Math.min(.55,Math.sqrt(1048576/(W*H))/dpr);
+    if(hz<56)resolution=Math.max(floor,resolution*Math.max(.68,Math.sqrt(Math.max(10,hz)/65)));
+    else if(stableWindows>=4&&resolution<1){
+     resolution=Math.min(1,resolution+.04);stableWindows=0;
+    }
+   }
    paintCount=0;tStart=now;
   }
   invalidate();
