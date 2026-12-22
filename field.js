@@ -197,6 +197,56 @@ const splitCrest=[
  [424,43,21.5,253.3],
  [432,42.3,18.9,249.8]
 ];
+// XY centres of the narrow eastern edge at heights 225 through 351 m, every 18 m.
+const litSpine=[
+ [329,87.9,-9.0,92.1,-5.2,96.2,-1.5,100.4,1.8,104.5,4.0,106.6,4.4,104.8,2.6,101.9,-0.5],
+ [351,91.3,-11.3,95.3,-8.0,99.4,-4.7,103.5,-1.5,107.3,0.9,109.1,1.8,107.4,0.5,105.0,-2.0],
+ [373,93.7,-12.4,97.8,-9.6,102.0,-6.7,106.1,-3.7,109.8,-1.1,111.6,0.3,110.0,-0.5,108.4,-2.3],
+ [395,95.3,-13.3,99.6,-11.0,104.1,-8.5,108.5,-5.8,112.4,-3.1,114.4,-1.2,113.3,-1.2,112.5,-2.2],
+ [417,96.5,-14.7,101.3,-13.2,106.2,-11.2,111.1,-8.8,115.5,-5.9,117.8,-3.6,117.5,-2.7,118.1,-2.8],
+ [439,99.2,-16.2,104.5,-15.5,109.6,-14.1,114.9,-11.8,119.7,-8.9,122.2,-6.0,122.7,-4.2,124.3,-3.2],
+ [461,99.9,-17.7,105.8,-17.9,111.6,-17.1,117.7,-15.0,123.0,-11.8,125.7,-8.2,127.1,-5.5,129.7,-3.5],
+ [483,100.1,-19.0,106.7,-20.2,113.2,-19.9,120.1,-18.1,125.7,-14.7,128.7,-10.4,130.4,-6.8,133.2,-3.8],
+ [505,100.6,-20.2,107.7,-22.0,115.0,-22.4,122.7,-20.9,128.6,-17.3,131.8,-12.5,133.3,-8.0,135.8,-4.2],
+ [527,102.0,-20.4,109.6,-22.6,117.7,-23.5,125.9,-22.5,132.1,-18.8,135.4,-13.6,136.6,-8.5,138.4,-3.9],
+ [549,103.1,-20.0,111.4,-22.4,120.2,-23.9,128.7,-23.2,135.4,-19.6,138.9,-14.2,139.8,-8.7,140.8,-3.6],
+ [571,103.8,-19.5,112.9,-22.0,122.3,-23.8,131.1,-23.4,138.1,-20.1,142.1,-14.8,142.9,-9.0,143.2,-3.3],
+ [593,104.1,-18.7,114.1,-21.5,124.0,-23.4,133.2,-23.2,140.5,-20.2,145.0,-15.1,146.0,-9.1,145.6,-3.0],
+ [601,104.1,-18.4,114.4,-21.2,124.6,-23.1,133.9,-23.1,141.2,-20.2,146.1,-15.2,147.1,-9.1,146.4,-2.8]
+];
+function spineAt(line,z){
+ const u=Math.max(0,Math.min(7,(z-225.)/18.)),i=Math.min(6,Math.floor(u)),k=i*2,a=u-i;
+ return [line[k]+a*(line[k+2]-line[k]),line[k+1]+a*(line[k+3]-line[k+1])];
+}
+function rimPower(n){
+ const a=Math.max(0,Math.min(1,(n-328)/64.,(611-n)/75.));
+ return a*a*(3.-2.*a);
+}
+// The bright tip at de Jong 386 travels below the outer return.
+// Fit its end separately from the broad top of the crest.
+const eastSpur=[
+ [330,116.5,27.8,258.7],
+ [335,117.6,28.4,256.1],
+ [340,119.2,29.3,252.1],
+ [345,120.6,30,247.5],
+ [350,122,31,242.2],
+ [355,123.4,32.6,236.5],
+ [360,124.8,34.3,230.5],
+ [365,126.3,35.5,224.3],
+ [370,127.8,36.3,217.8],
+ [375,129.3,36.7,210.8],
+ [380,131.1,36.8,203.5],
+ [385,133.1,36.6,195.9],
+ [390,135.3,36.4,188],
+ [395,137.3,36.3,181.1]
+];
+
+function spurAt(n){
+ if(n<=330||n>=405)return [0,0,0,0];
+ const [x,y,z]=knot(eastSpur,n),d=Math.max(0,n-395);
+ const w=Math.min(1,(n-330)/14,(405-n)/26);
+ return [x+.4*d,y,z-1.58*d,w*w*(3.-2.*w)];
+}
 const highFringe=[
  [426,41.8,24.7,320.1],
  [438,43.3,24.2,318.2],
@@ -523,6 +573,9 @@ function lowerRim(n){
 // Only the jet volume needs sub-metre roots. The falling field has
 // its own sample threshold and never receives a jet as a control point.
 let minimumRadius=.72;
+// The descending sheet is sampled separately as it clears the denser
+// plume. Its old leading ridges broaden while their opacity falls.
+let suspended=false,spread=0;
 // The leading edges on opposite sides of the north face are independent.
 // Fit the *body* behind them in three dimensions. Distances and radii are
 // changed here, before construction of the volume, never in screen space.
@@ -577,10 +630,21 @@ function adjustRoll(x,y,z,r){
   const off=Math.abs(.958*x+.285*y-19.4);
   const gap=saddle*(1.-smooth01((off-.53*r)/21.))*smooth01((y+r-11.)/23.)*
    (1.-smooth01((z-lipCeiling-14.)/32.));
-  const drop=gap*Math.min(19.,excess(z+r-lipCeiling+8.8,8.));
+  const drop=gap*Math.min(22.,excess(z+r-lipCeiling+11.3,9.));
   z-=drop;
  }
 
+ // The west side falls behind the smaller, lit northern roll. Carry
+ // the top of each strand down with its underlying bank. Keep its
+ // radius intact so the visible profile remains rounded as it turns.
+ if(reachOfRoll>0&&emittingFall&&x-r< -16.){
+  const dx=x-rollCentre[0],dy=y-rollCentre[1],dz=z-rollCentre[2];
+  const west=smooth01((9.-dx+.25*r)/36.);
+  const head=smooth01((dz+.4*r+92.)/73.)*(1.-smooth01((dz-18.)/34.));
+  const far=1.-smooth01((dy-13.)/65.);
+  const depth=7.+10.*smooth01((-dx-.24*dy)/35.);
+  z-=reachOfRoll*head*west*far*depth;
+ }
  if(upperWaist>0&&x+r>16&&z+r>95&&z-r<390){
   const q=.91745*x-.39783*y;
   const vertical=smooth01((z+r-95)/91)*(1.-smooth01((z-r-313)/77));
@@ -590,17 +654,29 @@ function adjustRoll(x,y,z,r){
   const squeeze=Math.min(.29*r,.19*d);
   const offset=d-squeeze;
   x-=.91745*offset;y+=.39783*offset;r-=squeeze;
+  if(brightPower>0&&!emittingFall&&x+r>70.&&z+r>213.&&z-r<359.){
+   const [x0,y0]=spineAt(brightLine,z);
+   const v=Math.abs(y-y0);
+   const gain=brightPower*(.73+.27*smooth01((n-383)/51.))*smooth01((z+r-213.)/43.)*(1.-smooth01((z-r-310.)/49.))*
+    (1.-smooth01((v-30.)/51.));
+   // Recess the larger rolls that wrap around the bright margin.
+   const limit=x0-.34*v-3.7+smooth01((z-296)/37.)*12.;
+   const push=excess(x+1.1*r-limit,9.)*gain;
+   const edge=Math.min(.25*r,.19*push);
+   x-=push-edge;r-=edge;
+  }
  }
  return [x,y,z,r];
 }
 // A slanted lower contour continuing into the broad upper plume.
-let waistLevel;
+let waistLevel,brightLine,brightPower=0;
 function waistAt(z){
  const h=clamp((z-180.)/35.,0,4.999);
  const i=Math.floor(h);
  return waistLevel[i]+(waistLevel[i+1]-waistLevel[i])*(h-i);
 }
 let earlyRoll=0,earlyWidth=0,earlyHeight=0,saddle=0;
+let reachOfRoll=0,rollCentre;
 function prepareRolls(frame,original){
  earlyRoll=original?0:smooth01((frame-79)/30)*(1.-smooth01((frame-182)/45));
  if(earlyRoll)[earlyWidth,earlyHeight]=knot([[79,49,372],[111,55.,351.],[135,57.,339.],[157,62.,324.],[176,69.,309.],[202,78.,293],[227,93.,261]],frame);
@@ -608,6 +684,10 @@ function prepareRolls(frame,original){
  narrowFront=original?0:smooth01((frame-270)/49)*(1.-smooth01((frame-455)/128));
  upperWaist=original?0:smooth01((frame-323)/91);
  if(narrowFront)lipCeiling=rimReference(frame);
+ reachOfRoll=original?0:smooth01((frame-316)/41)*(1.-smooth01((frame-460)/95));
+ if(reachOfRoll)rollCentre=knot(rightRoll,frame);
+ brightPower=original?0:rimPower(frame);
+ if(brightPower>0)brightLine=knot(litSpine,frame);
  if(upperWaist){
   waistLevel=knot([
    [323,104,104,105,107,110,124],
@@ -658,7 +738,13 @@ function puff(x,y,z,r,previous=null){
   // Only the falling front descends. The upper lobes keep their own poses.
   z-=fallingBy;
   x*=expansion;y*=expansion;
-  r*=1.-smooth01((t-2.96)/3.05);
+  if(suspended){
+   // Retain the swept paths. A small eddy entrains proportionally more
+   // air than a large one over the same time interval.
+   r+=spread*(.098*r+3.21*smooth01(r/2.7));
+   const late=Math.max(0,t-1.1);
+   z-=.69*late*late;
+  }else r*=1.-smooth01((t-2.96)/3.05);
  }
  if(r<minimumRadius||z+r<3||z-r>422){
   if(previous)previous.length=0;
@@ -1124,7 +1210,10 @@ function jets(n){
  track('low',true,true,[-31.57,-4.653,285.2],4.09,22);
  track('north',false,false,[-.517,31.57,280.3],2.14,25);
 }
-function updateCloud(frame,mode=0,sections=null,original=false){
+function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
+ // 0 combined, 1 dense interior, 2 dispersing outer rolls.
+ suspended=layer===2;
+ spread=suspended?smooth01((frame-451)/204.):0;
  const n=Math.min(frame,420);
  frameIndex=frame;
  prepareRolls(frame,original||mode===2);
@@ -1149,7 +1238,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
   jets(frame);
   return volume
  }
- if(t>=1.22&&frame<=604){
+ if(layer!==1&&t>=1.22&&frame<=(suspended?695:604)){
   let rnd=i=>{let r=Math.sin(i*716.3+43.1)*11152.451;return r-Math.floor(r)}
   // A lofted cluster leaves a progressively wider, slowly settling trail.
   function stream(keys,ind,jet){
@@ -1236,6 +1325,16 @@ function updateCloud(frame,mode=0,sections=null,original=false){
    // Two independent curves for each finger. Never join consecutive
    // fingers or carry a previous point across a time sample.
    const body=original?null:[],strand=original?null:[],fold=original?null:[];
+   // Roll the upper part of each shoulder outwards and back under
+   // itself. Stagger the roll around the rim, clear of the tips below.
+   const curlAge=original?0:smooth01((frame-367)/128.);
+   const bulge=.59+.76*rnd(74+3*j);
+   const shoulder=Math.sin(2.37*j+ageAfter*.64);
+   // In the northeast view the 29-degree shoulder turns down below the
+   // short hook. Its crest is lower through the opening of the curl.
+   const lowLip=theta===29 ? smooth01((frame-393)/48.)*(1.-smooth01((frame-489)/58.)) : 0.;
+   const lip=.225+.159*rnd(j+27)+.045*Math.sin(.68*ageAfter+j*2.4);
+   const arc=(frame-418)*.021+4.7*j,run=.083+.06*rnd(j+12);
    for(let k=0;k<=count;k++){
     let s=k/count
     let wave=1.36*(l+1.65*(1-Math.exp(-ageAfter/1.65)))-5.1*s+j*3.11
@@ -1252,6 +1351,18 @@ function updateCloud(frame,mode=0,sections=null,original=false){
     }
     psi+=side*fac/Math.max(24,rho)
     let h=z0-dz*s*s+r*.14*Math.sin(s*8+2*j)
+    let turn=0,under=0;
+    if(curlAge>0.){
+     const v=(s-lip)/run,cap=Math.exp(-v*v);
+     turn=curlAge*cap;
+     under=curlAge*Math.exp(-1.6*(v-1.43)*(v-1.43));
+     rho+=width*(turn*bulge*(.63+.21*Math.cos(arc))-.29*under);
+     const crest=curlAge*(1.-smooth01((s-.17)/.46));
+     h+=width*(crest*(.35*shoulder-.12)+turn*(.19+.17*Math.sin(arc))-.25*under);
+     h-=lowLip*width*(.22*crest+.35*turn);
+     psi+=.08*turn*shoulder;
+     r*=1.+.14*turn-.14*under;
+    }
     let x=rho*Math.sin(psi),y=rho*Math.cos(psi)
     const narrow=original?0:smooth01((s-.38)/.62);
     const taper=1.-narrow*(.13+.095*rnd(j+341)+.13*smooth01((s-.9)/.1));
@@ -1269,6 +1380,18 @@ function updateCloud(frame,mode=0,sections=null,original=false){
      const out=sizeAt*(.87+.136*Math.sin(1.46*curl+.46*wave));
      const rr=Math.min(sizeAt*.56,3.42+.19*sizeAt)*(.94+.19*Math.sin(curl+.74*wave)-.125*Math.cos(curl*1.92));
      puff(x+out*Math.sin(b),y+out*Math.cos(b),h+.19*r*Math.sin(curl*1.15+j),rr*(1.-smooth01((s-.64)/.27)),fold)
+     if(turn>0.&&k%3===0){
+      // The rounded lobes ride over the lip. Their shadowed roots stay
+      // inside the parent as the smaller curls lift and separate.
+      for(let i=-1;i<=1;i+=2){
+       const u=arc+.87*k+i*1.2;
+       const a=psi+i*(.79+.36*Math.sin(u*.65));
+       const radial=(.905+.216*Math.cos(u))*sizeAt;
+       const cap=turn*sizeAt*(.656+.164*Math.sin(u+1.4));
+       const lift=(.27+.39*Math.sin(u))*(1.-.72*lowLip);
+       puff(x+radial*Math.sin(a),y+radial*Math.cos(a),h+sizeAt*lift,cap);
+      }
+     }
     }
     if(s>.37&&j%3!==1){
      let q=(s-.37)*1.59,ang=psi+(j%2?1:-1)*q*.12
@@ -1303,6 +1426,12 @@ function updateCloud(frame,mode=0,sections=null,original=false){
   if(frame>=60)upperLobes(frame,true);
   return volume
  }
+ if(suspended){
+  emittingFall=false;
+  lowShoulders(frame,layer);
+  eastCurtain(frame,layer);
+  return volume;
+ }
  westernTrails(frame);
  emittingFall=false;
  wideWake(frame);
@@ -1320,8 +1449,8 @@ function updateCloud(frame,mode=0,sections=null,original=false){
    }
   }
  }
- lowShoulders(frame);
- eastCurtain(frame);
+ lowShoulders(frame,layer);
+ eastCurtain(frame,layer);
  lowerRim(frame);
  if(frame>=60)upperLobes(frame)
  railTrails(frame);
@@ -1444,11 +1573,11 @@ function upperLobes(frame,original=false){
 // the northern and northeast recordings. They have separate trajectories.
 // Centre lines follow bands of local contrast. Radii, the rear surface,
 // and the continuation below roofs are estimates.
-function eastCurtain(n){
- if(n<=311||n>=632)return;
+function eastCurtain(n,layer){
+ if(n<=311||n>=(suspended?695:632))return;
  const after=Math.max(0,n-527);
  const age=(n-349)/30;
- const weight=smooth01((n-311)/37)*(1.-smooth01((n-512)/120));
+ const weight=smooth01((n-311)/37)*(suspended?1.+.18*spread:1.-smooth01((n-512)/120));
  const [level,...lip]=knot(eastRoll,n),low=knot(eastSpray,n).slice(1);
  const base=level-after*.84;
  const turn=smooth01((n-335)/105);
@@ -1474,68 +1603,93 @@ function eastCurtain(n){
   }
  }
  freeTip=true;
- const drop=[0,5,10,16,22,28,35,42,50,58];
- const rim=[],ridge=[],bridge=[],flute=[],bank=[],frill=[],outer=[];
- for(let i=0;i<drop.length;i++){
-  const [x,y]=edge(lip,i),h=drop[i],z=base-h;
-  const r=[7.5,6.9,5.3,5.9,6.7,7.7,7.3,5.6,4.3,2.8][i];
-  const dir=.33*Math.sin(i+age);
-  rim.push([x-2.1,y-2.,z-4.3,r]);
-  frill.push([x+4.7+dir,y+2.3+1.23*Math.sin(age+i*.57),z-3.6,r*.5]);
-  outer.push([x+4+.083*h+dir,y+5.+.145*h,z+1.6,[2.8,2.6,2.2,2.6,3.1,2.7,2.1,1.8,1.4,.86][i]]);
-  ridge.push([x-8.3+dir,y+4.7+1.23*Math.sin(2.4*age+i),z-3.2,r*.54]);
-  flute.push([x-17.+2.23*Math.cos(i),y+9.4,z-(i<5?2.:5.),r*.99]);
-  bank.push([x-27.,y+2.,z-9.,r*1.41+3.2]);
-  bridge.push([x-6.2,y-16.,z-7.6,r*1.55+1.2]);
+ if(layer!==1)fallingEdge();
+ if(suspended){freeTip=false;return}
+ function fallingEdge(){
+  const drop=[0,5,10,16,22,28,35,42,50,58];
+  const rim=[],ridge=[],bridge=[],flute=[],bank=[],frill=[],outer=[];
+  for(let i=0;i<drop.length;i++){
+   const [x,y]=edge(lip,i),h=drop[i],z=base-h;
+   const r=[7.5,6.9,5.3,5.9,6.7,7.7,7.3,5.6,4.3,2.8][i];
+   const dir=.33*Math.sin(i+age);
+   rim.push([x-2.1,y-2.,z-4.3,r]);
+   frill.push([x+4.7+dir,y+2.3+1.23*Math.sin(age+i*.57),z-3.6,r*.5]);
+   outer.push([x+4+.083*h+dir,y+5.+.145*h,z+1.6,[2.8,2.6,2.2,2.6,3.1,2.7,2.1,1.8,1.4,.86][i]]);
+   ridge.push([x-8.3+dir,y+4.7+1.23*Math.sin(2.4*age+i),z-3.2,r*.54]);
+   flute.push([x-17.+2.23*Math.cos(i),y+9.4,z-(i<5?2.:5.),r*.99]);
+   bank.push([x-27.,y+2.,z-9.,r*1.41+3.2]);
+   bridge.push([x-6.2,y-16.,z-7.6,r*1.55+1.2]);
+  }
+  const [x0,y0]=edge(lip,0);
+  rim.unshift([x0-15,y0-7,base-8.1,10.6]);
+  const [x1,y1]=edge(lip,drop.length-1);
+  rim.push([x1+2.5,y1+2.,base-71,2.2]);
+  strip(bank,.4,weight*rise);
+  strip(bridge,4.55,weight);
+  strip(flute,7.31,weight*rise);
+  strip(rim,1.2,weight*rise,.89);
+  strip(frill,5.3,weight,1.26);
+  strip(outer,3.75,weight*(1.-.31*turn),.64);
+  strip(ridge,2.7,weight*(.74+.24*turn));
+  // Beyond the turn the separate streaks spread down and out. A shorter
+  // forward edge leads the broader, slower cloud in the roof gap.
+  const spray=[],fringe=[],infill=[],rear=[],curl=[];
+  for(let i=0;i<low.length/2;i++){
+   const [sx,y]=edge(low,i),z=base-30.-10.*i;
+   const x=sx+[6.,10.4,9.6,4.8,2.3,1.1,.4,0,0][i]*(.6+.4*turn);
+   const r=[3.1,4.7,6.2,7.4,7.5,8.4,8.8,7.4,5.7][i];
+   const side=2.3*Math.sin(.76*i-age);
+   spray.push([x-2,y-1.3,z,r]);
+   fringe.push([x-7.2,y+9.7+side,z+1.5,r*.65]);
+   rear.push([x-14.2,y+2.1+side,z-4.4,r*1.21+2.]);
+   infill.push([x-21.,y+13.2,z-13.,r*1.48+3.]);
+   curl.push([x+.5+side,y-8.4,z+2.3,[1.8,2.9,3.45,3.9,3.6,2.9,1.9,.6,0][i]]);
+  }
+  const [sx,sy]=edge(low,0),[endX,endY]=edge(low,8);
+  infill.unshift([x0-6,y0,base-8,12],[sx-20,sy+9,base-19.,10.],[sx-16,sy+10,base-28.,9.]);
+  rear.unshift([x0,y0-9,base-8,6],[sx-26,sy+1,base-14.,7.7],[sx-15.,sy+1,base-22.,8.7]);
+  fringe.unshift([x0+3,y0-11,base-4,4.7],[sx-19,sy+9,base-10,5.],[sx-9,sy+7,base-19.,4.1],[sx-5,sy+7,base-22.,3.2]);
+  spray.unshift([sx-21,sy,base-11,5.8],[sx-11,sy+2.,base-17.,6.7],[sx-2.7,sy,base-24.,5.8]);
+  curl.unshift([sx-11,sy-2.,base-18.,2.3],[sx-1.,sy-6.,base-24.,2.7]);
+  spray.push([endX+3,endY+2,base-127.,3.5],[endX+5.,endY+3.,base-143.,1.4]);
+  infill.push([endX-15.,endY+14.,base-138.,11],[endX-10.,endY+15.,base-160.,6]);
+  rear.push([endX-9.,endY+4.,base-128.,8],[endX-1.,endY+9.,base-149.,3]);
+  strip(infill,2.8,weight*rise,1.3);
+  strip(rear,9.3,weight*rise,1.34);
+  strip(fringe,1.3,weight*rise,1.25);
+  strip(spray,6.6,weight*rise,1.31);
+  strip(curl,3.7,weight,1.08);
+  const tip=[];
+  for(let k=0;k<9;k++){
+   const [x,y,z,r]=spray[k+1],f=k/8;
+   tip.push([x+2.3+2.8*f,y+4.2+2.7*Math.sin(.43*k+.89*age),z+1.,.81+.29*r*(1.-f*f)]);
+  }
+  strip(tip,.25,weight*.93,1.23);
  }
- const [x0,y0]=edge(lip,0);
- rim.unshift([x0-15,y0-7,base-8.1,10.6]);
- const [x1,y1]=edge(lip,drop.length-1);
- rim.push([x1+2.5,y1+2.,base-71,2.2]);
- strip(bank,.4,weight*rise);
- strip(bridge,4.55,weight);
- strip(flute,7.31,weight*rise);
- strip(rim,1.2,weight*rise,.89);
- strip(frill,5.3,weight,1.26);
- strip(outer,3.75,weight*(1.-.31*turn),.64);
- strip(ridge,2.7,weight*(.74+.24*turn));
- // Beyond the turn the separate streaks spread down and out. A shorter
- // forward edge leads the broader, slower cloud in the roof gap.
- const spray=[],fringe=[],infill=[],rear=[],curl=[];
- for(let i=0;i<low.length/2;i++){
-  const [sx,y]=edge(low,i),z=base-30.-10.*i;
-  const x=sx+[6.,10.4,9.6,4.8,2.3,1.1,.4,0,0][i]*(.6+.4*turn);
-  const r=[3.1,4.7,6.2,7.4,7.5,8.4,8.8,7.4,5.7][i];
-  const side=2.3*Math.sin(.76*i-age);
-  spray.push([x-2,y-1.3,z,r]);
-  fringe.push([x-7.2,y+9.7+side,z+1.5,r*.65]);
-  rear.push([x-14.2,y+2.1+side,z-4.4,r*1.21+2.]);
-  infill.push([x-21.,y+13.2,z-13.,r*1.48+3.]);
-  curl.push([x+.5+side,y-8.4,z+2.3,[1.8,2.9,3.45,3.9,3.6,2.9,1.9,.6,0][i]]);
+ if(n>330&&n<405){
+  // The small projection curves back into the larger arc, with
+  // a slower counter-curl carrying the top of the join.
+  const [x,y,z,w]=spurAt(n);
+  const bend=1.+.32*Math.sin(age*1.63);
+  strip([[x-13.,y-12.,z+30.,8.],[x+1,y-14.,z+24.,7.],[x+7.,y-13.,z+15.,6.5],
+   [x+9.,y-14.,z+7.2,6.],[x+13.,y-15.,z-1.,6.2],[x+17.,y-14.,z-10.,6.8],
+   [x+21.,y-14.,z-24.,7.7],[x+25.,y-19.,z-37.,9.]],1.4,w,1.27);
+  strip([[x-13.,y-8.,z+34.,6.8],[x-6.,y-6.3,z+31.,5.7],[x+.8,y-2.,z+26.,3.9],
+   [x+3.2*bend,y+2.2,z+23.,2.7],[x+3.1*bend,y+1.5,z+16.,2.6],
+   [x+1.45*bend,y+.4,z+9.,2.1],[x+.42,y+.3,z+5.,2.14],[x,y,z+2.3,1.79]],2.3,w,.88);
+  strip([[x-3.8,y-11.,z+28.,7.8],[x+.3,y-6.3,z+24.,5.4],[x+1.8,y-3.8,z+19.,3.7],
+   [x+.9,y+.3,z+14.,1.5]],.71,w,1.09);
  }
- const [sx,sy]=edge(low,0),[endX,endY]=edge(low,8);
- infill.unshift([x0-6,y0,base-8,12],[sx-20,sy+9,base-19.,10.],[sx-16,sy+10,base-28.,9.]);
- rear.unshift([x0,y0-9,base-8,6],[sx-26,sy+1,base-14.,7.7],[sx-15.,sy+1,base-22.,8.7]);
- fringe.unshift([x0+3,y0-11,base-4,4.7],[sx-19,sy+9,base-10,5.],[sx-9,sy+7,base-19.,4.1],[sx-5,sy+7,base-22.,3.2]);
- spray.unshift([sx-21,sy,base-11,5.8],[sx-11,sy+2.,base-17.,6.7],[sx-2.7,sy,base-24.,5.8]);
- curl.unshift([sx-11,sy-2.,base-18.,2.3],[sx-1.,sy-6.,base-24.,2.7]);
- spray.push([endX+3,endY+2,base-127.,3.5],[endX+5.,endY+3.,base-143.,1.4]);
- infill.push([endX-15.,endY+14.,base-138.,11],[endX-10.,endY+15.,base-160.,6]);
- rear.push([endX-9.,endY+4.,base-128.,8],[endX-1.,endY+9.,base-149.,3]);
- strip(infill,2.8,weight*rise,1.3);
- strip(rear,9.3,weight*rise,1.34);
- strip(fringe,1.3,weight*rise,1.25);
- strip(spray,6.6,weight*rise,1.31);
- strip(curl,3.7,weight,1.08);
- const tip=[];
- for(let k=0;k<9;k++){
-  const [x,y,z,r]=spray[k+1],f=k/8;
-  tip.push([x+2.3+2.8*f,y+4.2+2.7*Math.sin(.43*k+.89*age),z+1.,.81+.29*r*(1.-f*f)]);
- }
- strip(tip,.25,weight*.93,1.23);
  if(n>353&&n<587){
   const [x,y,z,f]=hookAt(n);
   const l=smooth01((n-426)/73.);
+  // The outer lip turns back over the darker face. Let the tapered
+  // trailing end emerge progressively and roll down with the fold.
+  const arc=f*smooth01((n-382)/56.)*(1.-smooth01((n-495)/51.));
+  const end=9.5+8.5*l;
+  strip([[x+14,y+10,z-18,3.7],[x+14,y+15,z-10,3.4],[x+10.3,y+16.7,z-4.8,2.9],
+   [x+5.2,y+17.1,z-2.6,2.5],[x+.7,y+16.,z-3.6,2.15],[x-3,y+15.,z-6.6,1.88],
+   [x-5.7,y+13.6,z-9.1,1.75],[x-7.,y+11.2,z-end,1.2]],2.02,arc,.86);
   // Follow the lit edge that first clears the rounded shoulder, then
   // descends through the gap. Its shaded underside opens as it turns.
   strip([[x-13,y-11,z-23,14],[x-6,y-6,z-11,10.6],[x,y,z-7.,7.3],[x+5,y+4,z-11.,7.8],[x+10,y+5,z-21.,9.8],[x+10,y+6,z-38.,9.]],3.1,f,.6);
@@ -1566,26 +1720,44 @@ function eastCurtain(n){
   strip([[x+6,y+5,z-61,6.5],[x+6,y+5,z-52,6.],[x+4,y+2,z-42,6.7],[x+3,y+1,z-31,6.3],[x+4,y+2,z-19,5.8],[x+2,y+1,z-11,6.2],[x,y,z-3.,5.2],[x-3,y-3,z+3,4.3],[x-6,y-8,z+6,3.6]],1.39,a,1.37);
   strip([[x+5,y+4,z-9.,2.7],[x+4,y+6,z-4.,3.1],[x+.8,y+5.5,z+.5,3.3],[x-4.,y+2.,z+4.,2.4],[x-8.,y-5.,z+6.,1.7]],3.31,a*size,1.11);
  }
- // Carry the illuminated rim down from the higher, receding plume.
- // A faint second fold separates from it just above the shoulder.
- if(n>345&&n<553){
-  const a=smooth01((n-345)/63)*(1.-smooth01((n-474)/79.));
-  const high=[],low=[],edge=[],behind=[];
-  const drift=(n-440)*.083;
-  for(let k=0;k<11;k++){
-   const z=220+k*13.,phase=k*1.14+age*.47;
-   const q=102+.305*(z-236)+drift+.82*Math.sin(phase);
-   const y=-35.+2.6*Math.cos(.58*phase)+.09*(z-245)-.032*(n-440);
-   const x=(q+.39783*y)/.91745,r=[3.,5.,7.,6.,5.,4.,5.,6.,6.8,9.,11.][k];
-   high.push([x-3.4,y,z,r]);
-   low.push([x-11.,y+9.,z-10.,r+4.8]);
-   edge.push([x-1.,y+3.8,z+2.,.54*r]);
-   behind.push([x-14.,y+24.,z-6.,15.+.6*r]);
+ // A narrow sunlit edge peels away from the darker interior. Its
+ // inclination changes with height and time across the northern views.
+ if(brightPower>0){
+  const lip=[],fold=[],root=[],streak=[],returning=[];
+  const strength=brightPower;
+  for(let k=0;k<=18;k++){
+   const z=225.+k*7.,phase=.76*k+.56*age;
+   const [x,y]=spineAt(brightLine,z);
+   const a=Math.sin(phase),b=Math.cos(.46*phase);
+   const r=3.4+.87*a+3.6*smooth01((z-292.)/31.)+.84*b;
+   const taper=smooth01((z-217)/25.);
+   lip.push([x-.86+a*.37,y+.3*b,z,r*taper]);
+   streak.push([x+1.12+.48*b,y+2.5+a,z+.68*b,(r*.41+.96)*taper]);
+   fold.push([x-6.3-.7*a,y+2.4+b,z-1.,(r*.85+4.86)*taper]);
+   root.push([x-16.+b,y+2.4,z+1.,10.8+r]);
+   returning.push([x-13.+.9*b,y+12.+a,z-5.,r*.66+.88]);
   }
-  strip(behind,1.55,a,.86);
-  strip(low,6.2,a,1.12);
-  strip(high,2.1,a,.83);
-  strip(edge,3.6,a*1.13,.85);
+  strip(root,1.55,strength,.89);
+  strip(fold,6.2,strength,1.12);
+  strip(lip,2.1,strength,.71);
+  strip(streak,3.6,strength,.98);
+  strip(returning,3.42,strength,1.32);
+  // Rounded folds complete the back of the funnel as the front drops
+  // clear. Keep them behind the short projecting arc and the upright.
+  const h=base+6.,drift=(n-389)*.14;
+  strip([[61+drift,-19,h+97,22],[66+drift,-14,h+71,25],[66+drift,-12,h+44,24],
+   [63+drift,-12,h+21,22],[60+drift,-9,h,23],[64+drift,-2,h-28,22],[69+drift,3,h-55,19.]],3.81,strength,1.1);
+  // The bottom rolls travel more slowly than the overhanging edge.
+  const phase=smooth01((n-374)/71.),level=base+4.3*phase;
+  const centre=75.-16.*phase+.09*Math.max(0,n-440);
+  const rise=smooth01((n-328)/25.)*(1.-smooth01((n-506)/76.));
+  strip([[centre-2,1,level+57,13.],[centre,5,level+38,16.],[centre-1,12,level+21,15.3],
+   [centre,12,level+6,16.6],[centre-2,13,level-7,17.],[centre-1,11,level-20,13.]],2.7,rise,1.1);
+  strip([[centre-10,12,level+31,8.],[centre-11,14,level+15,9.],[centre-13,15,level+4,9.7],
+   [centre-14,14,level-12,13.8]],4.35,rise,1.22);
+  strip([[centre+12,12,level+17,11.6],[centre+12,13,level+3,11.7],[centre+14,14,level-10,13.2]],.92,rise,1.12);
+  strip([[39+drift,-10,h+75,21],[43+drift,-13,h+48,21],[45+drift,-12,h+29,19],
+   [43+drift,-10,h+12,16],[37+drift,-14,h-16,21],[41+drift,-12,h-39,17]],1.17,strength,.96);
  }
  // As the slope opens, the thinner side of the foreground sheet
  // hangs from the rim for a few frames, then merges into the fall.
@@ -1598,7 +1770,7 @@ function eastCurtain(n){
  freeTip=false;
 }
 
-function lowShoulders(frame){
+function lowShoulders(frame,layer){
  if(frame<272||frame>811)return;
  const fall=rimReference;
  const age=(frame-352)/30,entrance=smooth01((frame-272)/56);
@@ -1623,7 +1795,7 @@ function lowShoulders(frame){
    last=next;
   }
  }
- if(frame>=324&&frame<=811){
+ if(!suspended&&frame>=324&&frame<=811){
   const {inside,inner,high,low,rising,other}=movingFolds(frame);
   freeTip=true;
   if(inside){
@@ -1664,7 +1836,7 @@ function lowShoulders(frame){
  }
 
  if(frame>709)return;
- const top=fall(frame),outside=entrance*(1-smooth01((frame-516)/157));
+ const top=fall(frame),outside=layer===1?0:entrance*(suspended?1.+.145*spread:1.-smooth01((frame-516)/157));
  if(outside>.005){
   // Near shoulder rolls over at roof height. A narrow lit edge separates
   // it from the previously continuous curtain in the northern footage.
@@ -1685,6 +1857,7 @@ function lowShoulders(frame){
   const bridging=outside*smooth01((frame-348)/66);
   chain([[X-1,Y-11,top-13,10],[0,Y-15,top-16,14],[-21,y+11,top-20,12],[x,y,top-20,14]],4,bridging,.82,false);
  }
+ if(suspended)return;
  if(frame>=312&&frame<=478){
   const line=shape.fork.samples[Math.min(424,frame)-312],dt=Math.max(0,frame-424);
   const weight=smooth01((frame-312)/12)*(1-smooth01((frame-405)/48));
