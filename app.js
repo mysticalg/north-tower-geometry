@@ -13,6 +13,8 @@ const fragments=[
  ['tipM','Second edge','#cfea9f']
 ];
 const partID=i=>String.fromCharCode(65+i);
+// Keep the angle and scale identical when stepping between the three north views.
+const northShot=(name,n)=>[name,n,-16.65,-5.61,226,0,236,'north'];
 const pages=[
  {title:'Study moments',interval:[0,1042],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,-12,-6,122,0,294],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',785,-7.6,-14,198,0,222],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
@@ -25,10 +27,11 @@ const pages=[
    ['Corner descent',330,-44.54,-13.6,185,0,136],
    ['White trails',270,-23.48,-9.68,68,0,229],['Wide dark edge',257,-23.48,-9.68,72,0,197],
    ['Plume glints',628,23.44,-7.15,88,0,213],['Corner glint',261,-23.48,-9.68,74,0,193],
-   ['East fan',440,23.44,-7.15,172,0,222],['North crests',390,-16.65,-5.61,226,0,236],
+   ['East fan',440,23.44,-7.15,172,0,222],northShot('North crests',390),
    ['Curled tip',465,23.44,-7.15,106,0,226],['Outer rim',157,23.44,-7.15,193,0,329],
    ['Falling sections',664,23.44,-7.15,152,0,222],
-   ['Spreading crown',564,3.462,17.626,235,0,115.6]],
+   ['Spreading crown',564,3.462,17.626,235,0,115.6],
+   northShot('Left trails',231),northShot('Split crest',294)],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','Brief glints','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -64,6 +67,8 @@ const world=$('world'),canvas=$('marks'),ctx=canvas.getContext('2d'),slider=$('s
 const smallScreen=()=>matchMedia('(max-width:800px),(max-height:645px)').matches;
 const head=()=>pages[view],shot=()=>head().shots[chapter];
 const fallStudy=()=>view===2&&chapter>=7;
+const northCrests=()=>view===0&&shot()[7]==='north';
+const cloudProfile=()=>northCrests()||[28,30,31].includes(chapter);
 const earlyPieces=()=>view===1&&shot()[7]===-10;
 const northPieces=()=>view===1&&shot()[7]===-11;
 const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()||northPieces());
@@ -473,12 +478,15 @@ function fitCamera(){
     const width=layout?.half||Math.max(W-(mobile?16:313),200);
     const crownSize=shot()[4]*Math.max(1.,1.60*limit/width);
     visibleSpan=(size+(crownSize-size)*hold)*span/shot()[4];
-   }else if(chapter>=28&&chapter<=31){
+   }else if(cloudProfile()){
+    // The north clip is a fixed view. Finish approaching before the
+    // falling edges separate and hold the same scale through both crests.
+    const settled=shot()[6],followCrest=smooth((t-390)/60);
     const [x,y,height]=chapter===28?[118,27,knot(eastRoll,t)[0]-10]:
-     chapter===29?[32,72,knot(rightRoll,t)[2]-31]:
+     northCrests()?[32,72,settled+(knot(rightRoll,t)[2]-31-settled)*followCrest]:
      chapter===30?hookAt(Math.min(587,t)):[-15,9,shot()[6]];
     const hold=chapter===31?smooth((t-32)/66)*(1-smooth((t-206)/77)):
-     smooth((t-232)/82)*(1-smooth((t-534)/84));
+     (northCrests()?smooth((t-78)/124):smooth((t-232)/82))*(1-smooth((t-534)/84));
     anchor[0]=cx+(x-cx)*hold;anchor[1]=cy+(y-cy)*hold;
     h=alt+(height-(chapter===30?7:0)-alt)*hold+z-shot()[6];
     visibleSpan=(size+(shot()[4]-size)*hold)*span/shot()[4];
@@ -901,7 +909,7 @@ function updateUI(mast){
    if(prefs.features&&prefs.remains)$('readings').innerHTML=describeFall();
   }
   if(chapter===26||chapter===27)s=prefs.glints?'Brief glints  /  Estimated depth':'Brief glints off';
-  if(chapter>=28&&chapter<=31)s=shot()[0]+'  /  '+(originalCloud?'13:52 build':'Estimated cloud shape');
+  if(cloudProfile())s=shot()[0]+'  /  '+(originalCloud?'13:52 build':'Estimated cloud shape');
   if(chapter===33){
    s=!prefs.dust?'Dust off':'Spreading crown  /  '+(originalCloud?'13:52 build':'Estimated opacity');
    if(prefs.features&&prefs.dust&&!originalCloud)$('readings').innerHTML=
