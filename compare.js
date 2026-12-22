@@ -9,14 +9,15 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55,178],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55,178],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36,2,156]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
  const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
- const fallback=()=>view===2&&valid(129,Math.round(t))?129:
+ const fallback=()=>fallStudy()&&valid(146,Math.round(t))?146:
+  view===2&&valid(129,Math.round(t))?129:
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
@@ -26,7 +27,7 @@ const Comparison=(()=>{
   view===0&&chapter===19&&valid(156,Math.round(t))?156:
   view===0&&chapter===20&&valid(129,Math.round(t))?129:
   view===0&&chapter===29&&valid(51,Math.round(t))?51:
-  view===0&&[21,28,30,31].includes(chapter)&&valid(146,Math.round(t))?146:
+  view===0&&[21,28,30,31,32].includes(chapter)&&valid(146,Math.round(t))?146:
   view===0&&chapter===14&&valid(105,Math.round(t))?105:
   view===0&&(chapter===14||chapter===1||chapter===15)&&valid(35,Math.round(t))?35:
   view===0&&[10,11].includes(chapter)&&valid(2,Math.round(t))?2:
@@ -327,9 +328,10 @@ const Comparison=(()=>{
  }
  return {bind,restore,share,ensure,prepare,align,transform,advance,
   followMoment(i,prior){
+   if(enabled&&view===2&&mode===2&&(i>=7||prior>=7)){chosen=fallback();return}
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
-   if([1,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30,31].includes(i)||chosen===105){chosen=fallback();return}
+   if([1,14,15,16,17,19,20,21,22,23,24,25,26,27,28,29,30,31,32].includes(i)||chosen===105){chosen=fallback();return}
    if(i===10||i===11){chosen=2;return}
    if((prior===10||prior===11)&&chosen===2)chosen=fallback();
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();

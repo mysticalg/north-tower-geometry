@@ -1131,15 +1131,35 @@ layout(location=0) in vec3 p;
 layout(location=1) in vec3 normal;
 layout(location=2) in vec3 tint;
 out vec3 N,C;
-void main(){vec3 q=B*(p-target);gl_Position=project(q);N=B*normal;C=tint;}
+out float distanceAlong;
+uniform vec4 sectionAxis;
+uniform vec2 reach;
+void main(){
+ vec3 q=B*(p-target);
+ gl_Position=project(q);
+ gl_Position.z-=gl_Position.w*reach.x/2400.;
+ distanceAlong=dot(p,sectionAxis.xyz)+sectionAxis.w;
+ N=B*normal;C=tint;
+}
 `;
 const hardFS=`#version 300 es
 precision highp float;
 in vec3 N,C;
+in float distanceAlong;
 out vec4 color;
+uniform vec2 reach;
+uniform float sectionLight[8];
 uniform bool hidden;
 uniform float visibility;
 void main(){
+ if(reach.y>0.){
+  float u=clamp(distanceAlong,0.,6.999);
+  int i=int(u);
+  float opacity=mix(sectionLight[i],sectionLight[i+1],fract(u));
+  vec3 gray=C.g>.75?vec3(1.,.986,.919):C*.52;
+  color=vec4(gray,1.-exp(-opacity*reach.y*visibility));
+  return;
+ }
  if(visibility<1.&&fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=visibility)discard;
  if(hidden&&mod(gl_FragCoord.x-gl_FragCoord.y,5.)>2.6)discard;
  vec3 a=normalize(N);if(a.z<0.)a=-a;
@@ -1923,12 +1943,36 @@ function registerRim(t,u){
    draws.push([from,vertices.length/9,a*a*(3.-2.*a),!opts.isolated&&!opts.marked]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
+  if(opts.falling?.length)FallingSections.emit(opts.falling,mesh,draws,opts.inspection||opts.marked);
   const startBars=mesh.length/9;
   for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
   if(mesh.length/9>startBars)draws.push([startBars,mesh.length/9-startBars,1]);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   if(mesh.length){
    const u=use(solid);gl.bindVertexArray(obj[0]);gl.bindBuffer(gl.ARRAY_BUFFER,obj[1]);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mesh),gl.DYNAMIC_DRAW);
+   // The cloud has a solid render surface even where the recordings
+   // show light passing through it. Test small increments in front of the
+   // actual steel triangles. An intervening surface blocks the more distant
+   // contributions. Only the triangles receive contrast, with no alteration
+   // of the dust texture or its depth buffer.
+   if(opts.falling?.length&&(flags&6)&&!opts.marked&&!opts.original){
+    const eye=[axes[2],axes[5],axes[8]];
+    gl.depthMask(false);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.enable(gl.CULL_FACE);
+    for(const [first,count,alpha,,row] of draws){
+     if(!row)continue;
+     const light=FallingSections.contrast(row,t,eye);
+     if(!light.some(x=>x>.003))continue;
+     const d=row.tr.contrast?.spacing||6;
+     gl.uniform1fv(u['sectionLight[0]'],light);
+     gl.uniform4f(u.sectionAxis,row.x[0]/d,row.x[1]/d,row.x[2]/d,-FieldParts.dot(row.x,row.p)/d);
+     gl.uniform1f(u.visibility,alpha);
+     for(const [distance,weight] of [[55,.046],[48,.103],[42,.136],[37,.155],[32,.171],[27,.15],[22,.131],[16,.12],[9,.095]]){
+      gl.uniform2f(u.reach,distance,weight);
+      gl.drawArrays(gl.TRIANGLES,first,count)
+     }
+    }
+    gl.uniform2f(u.reach,0,0);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);gl.depthMask(true)
+   }
    const pieces=(hidden=false)=>{for(const [first,count,alpha,occlude] of draws){
     if(hidden&&occlude)continue;
     gl.uniform1f(u.visibility,alpha);gl.drawArrays(gl.TRIANGLES,first,count)

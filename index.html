@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=arc16">
+<link rel="stylesheet" href="style.css?v=arc17">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -128,6 +128,7 @@
   <p><b>G and H.</b> Follow the turning crossbars G below a narrow trail, or switch to the curved panel H to see its bright edge turn toward horizontal. Their fitted paths use five and eight recordings respectively. At times with limited viewpoints, neighboring samples constrain depth. The bend, rib count, connections, thickness and hidden ends are estimates. Switch off <b>Motion paths</b> to inspect the edges.</p>
   <p><b>Broad grid I.</b> Watch the rectangular opening and the broken corner as the grid turns from 7.83 to 11.23 seconds. Switch to <b>North face</b> to see it alongside G and H. Seven recordings contribute to the path across this interval. The curve, the extent of the grid under the dust and the final second of depth are estimates.</p>
   <p><b>Western edge.</b> Two overlapping dark features move at different rates. The multi-view fit ends at 7.87 s for E and 8.87 s for F. The last visible projections guide short continuations to 8.17 s and 9.80 s. Depth is particularly uncertain there. The count, material, connections, thickness and hidden shapes of the pieces are estimates. Losing a feature can mean the view was blocked.</p>
+  <p><b>Falling sections.</b> In Remnants, choose <b>Earlier pieces</b> to follow the bright and dark marks at different speeds. <b>Plume glints</b> brings the two brief highlights into view. Choose <b>Falling sections</b> to see the two long edges turn and descend independently. Compare opens Onno de Jong’s view. Rick Siegel’s view from Hoboken shows the upper section from the other side. The coloured ends follow the estimated paths. Hidden lengths, small attachments and surface detail are illustrative. The recordings leave the identity of each piece unresolved.</p>
   <p><b>Remnants.</b> Choose <b>Inner branches</b> to see the smaller uprights separate. The animated frame follows five estimated edges. Braces, torn strips and the continuation beneath the dust are inferred. Switch off <b>Reconstructed frame</b> to inspect the shorter sections supported by the tracks. Labels and paths disappear during gaps. The silhouettes may include dust. The imagery cannot establish the number or identity of the columns.</p>
   <p><b>Playback.</b> The common timeline uses 30 samples per second. At 0.25× the viewer targets 60 display frames per second by interpolating geometry. Pause or use the arrow keys to return to a whole sample. The original cameras have different frame rates and some repeat frames.</p>
   <p><b>Resolution.</b> Auto supersamples still frames and adapts during playback. Native keeps the screen's pixel density. 2× detail draws a larger image for inspection and may lower the frame rate. The readout shows the actual drawing buffer. The device and browser limit its size. A sharper render cannot recover hidden details.</p>
@@ -139,16 +140,17 @@
   <p><b>Camera.</b> Choose <b>Free orbit</b> or press O to hold the current center and zoom through playback. Drag to rotate the model, even with Compare open. Shift and drag to move the pivot. Pinch or scroll to zoom. Choose <b>Follow</b> to resume tracking and align the model to the recording. C switches Compare on and off.</p>
   <input id="search" type="search" placeholder="Find a recording" aria-label="Find a recording">
   <ol id="credits"></ol>
-  <p class="links"><a href="data/tip-trails.csv" download>Fine trails (CSV)</a> · <a href="data/glints.csv" download>Brief glints (CSV)</a> · <a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/jets.csv" download>Façade jets (CSV)</a> · <a href="data/windows.csv" download>Window groups (CSV)</a> · <a href="data/corner-wave.csv" download>Corner wave (CSV)</a> · <a href="data/second-tip.csv" download>Outer tip (CSV)</a> · <a href="data/fold-tracks.csv" download>Fold estimates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/spire.csv" download>Remnant tips (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a href="data/fragments.csv" download>Small fragments (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="data/streaks.csv" download>Trailing edges (CSV)</a> · <a href="data/wake-sections.csv" download>Wake sections (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
+  <p class="links"><a href="data/tip-trails.csv" download>Fine trails (CSV)</a> · <a href="data/glints.csv" download>Brief glints (CSV)</a> · <a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/jets.csv" download>Façade jets (CSV)</a> · <a href="data/windows.csv" download>Window groups (CSV)</a> · <a href="data/corner-wave.csv" download>Corner wave (CSV)</a> · <a href="data/second-tip.csv" download>Outer tip (CSV)</a> · <a href="data/fold-tracks.csv" download>Fold estimates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/falling-sections.csv" download>Falling sections (CSV)</a> · <a href="data/spire.csv" download>Remnant tips (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a href="data/fragments.csv" download>Small fragments (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="data/streaks.csv" download>Trailing edges (CSV)</a> · <a href="data/wake-sections.csv" download>Wake sections (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
  </article>
 </dialog>
-<script defer src="objects.js?v=arc16"></script>
-<script defer src="fragments.js?v=arc16"></script>
-<script defer src="field.js?v=arc16"></script>
-<script defer src="fronts.js?v=arc16"></script>
-<script defer src="spire.js?v=arc16"></script>
-<script defer src="render.js?v=arc16"></script>
-<script defer src="compare.js?v=arc16"></script>
-<script defer src="app.js?v=arc16"></script>
+<script defer src="objects.js?v=arc17"></script>
+<script defer src="falling.js?v=arc17"></script>
+<script defer src="fragments.js?v=arc17"></script>
+<script defer src="field.js?v=arc17"></script>
+<script defer src="fronts.js?v=arc17"></script>
+<script defer src="spire.js?v=arc17"></script>
+<script defer src="render.js?v=arc17"></script>
+<script defer src="compare.js?v=arc17"></script>
+<script defer src="app.js?v=arc17"></script>
 </body>
 </html>
