@@ -1919,20 +1919,39 @@ function blocks(gl,program,setupBuffer,geometry){
 }
 
 
-function setup(canvas,data,invalidate=()=>{}){
+function prepare(canvas){
  const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
  if(!gl)throw Error('WebGL 2 is required. Turn on hardware acceleration and reload.');
  const shader=(t,s)=>{const a=gl.createShader(t);gl.shaderSource(a,s);gl.compileShader(a);return a};
- const program=(vs,fs)=>{
+ const link=(vs,fs)=>{
   const vert=shader(gl.VERTEX_SHADER,vs),frag=shader(gl.FRAGMENT_SHADER,fs);
   const p=gl.createProgram();gl.attachShader(p,vert);gl.attachShader(p,frag);gl.linkProgram(p);
+  return {p,vert,frag};
+ };
+ const finish=({p,vert,frag})=>{
   if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error([gl.getShaderInfoLog(vert),gl.getShaderInfoLog(frag),gl.getProgramInfoLog(p)].join(' '));
   const loc={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){
    const name=gl.getActiveUniform(p,i).name;loc[name]=gl.getUniformLocation(p,name);
   }
   return {p,loc};
  };
- const base=program(screenVS,surfaceFS),solid=program(hardVS,hardFS),cloud=program(cloudVS,cloudFS);
+ // Submit the expensive surface shader while the geometry is loading.
+ // Reading LINK_STATUS or uniforms before completion stalls the page.
+ const parallel=gl.getExtension('KHR_parallel_shader_compile');
+ const surface=link(screenVS,surfaceFS);
+ gl.flush();
+ async function wait(){
+  if(!parallel)return;
+  while(!gl.getProgramParameter(surface.p,parallel.COMPLETION_STATUS_KHR)){
+   if(gl.isContextLost())throw Error('The graphics context was lost. Reload the study to retry.');
+   await new Promise(resolve=>setTimeout(resolve,32));
+  }
+ }
+ return {gl,wait,base:()=>finish(surface),program:(vs,fs)=>finish(link(vs,fs))};
+}
+function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
+ const {gl,program}=job;
+ const base=job.base(),solid=program(hardVS,hardFS),cloud=program(cloudVS,cloudFS);
  const setupBuffer=(sizes)=>{
   const a=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,b);
   let pos=0;
@@ -2339,5 +2358,5 @@ function registerRim(t,u){
  }
  return {draw,gl,volume};
 }
-return {setup,mastPose};
+return {prepare,setup,mastPose};
 })();

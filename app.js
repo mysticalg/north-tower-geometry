@@ -99,6 +99,7 @@ function parseMotion(bytes){
 }
 async function boot(){
  try{
+  const prepared=Graphics.prepare(world);
   const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire,smallParts,light,windows]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true),asset('fragments.json',true),asset('light.deflate'),asset('windows.json',true)]);
   scene.fork=ground.fork;scene.counterArc=ground.counterArc;
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
@@ -107,8 +108,13 @@ async function boot(){
   const northSpan=[Math.min(...north.map(p=>p.start)),Math.max(...north.map(p=>p.end))];
   const earlySpan=[Math.min(...earlyPieces.map(p=>p.start)),Math.max(...earlyPieces.map(p=>p.end))];
   d={scene,parts,smallParts,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,light,windows,spire:Spire.decode(spire)};credits();
-  $('loadText').textContent='Preparing 3D geometry…';
-  graphics=Graphics.setup(world,d,invalidate);
+  // Fetch optional layers while the GPU works. A missing layer must
+  // neither block the first frame nor switch off a preference too early.
+  const tracks=asset('motion.deflate').then(parseMotion).catch(()=>null);
+  const shell=asset('profiles.deflate').catch(()=>null);
+  $('loadText').textContent='Preparing cloud lighting… This may take a moment on the first visit.';
+  await prepared.wait();
+  graphics=Graphics.setup(world,d,invalidate,prepared);
   const g=graphics.gl;maxCanvas=Math.min(g.getParameter(g.MAX_RENDERBUFFER_SIZE),...g.getParameter(g.MAX_VIEWPORT_DIMS));
   try{let q=localStorage.getItem('wtc.geometry.quality');if(['native','fine'].includes(q))quality=q}catch(e){}
   $('quality').value=quality;
@@ -116,8 +122,8 @@ async function boot(){
   loaded=true;render();$('loader').hidden=true;
   window.study={get time(){return t},get mode(){return view},get ready(){return loaded&&!!motion&&!!d.shell},get fps(){return hz},get count(){return frames},get camera(){return [az,elev,span,pan,z]},get scale(){return resolution},get error(){return graphics.gl.getError()}};
   requestAnimationFrame(animate);
-  asset('motion.deflate').then(b=>{motion=parseMotion(b);if(prefs.features&&view!==2)invalidate()}).catch(()=>disable('features'));
-  asset('profiles.deflate').then(b=>{d.shell=b;if((view===2&&prefs.veil)||(view===0&&prefs.remains&&t>=493))invalidate()}).catch(()=>disable('veil'));
+  tracks.then(rows=>{if(!rows)return disable('features');motion=rows;if(prefs.features&&view!==2)invalidate()});
+  shell.then(b=>{if(!b)return disable('veil');d.shell=b;if((view===2&&prefs.veil)||(view===0&&prefs.remains&&t>=493))invalidate()});
  }catch(e){console.error(e);$('loadText').textContent='Unable to start the viewer. '+String(e.message).slice(0,192);document.querySelector('.loaderMark').hidden=true}
 }
 function disable(key){prefs[key]=false;document.querySelector('[data-key="'+key+'"]')?.setAttribute('disabled','');toast('One optional geometry layer could not load.');invalidate()}
