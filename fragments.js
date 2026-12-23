@@ -10,20 +10,82 @@ const SmallParts=(()=>{
   const p=at(0),x=unit(at(3)),z=unit(cross(x,at(6))),y=cross(z,x);
   return {track,p,x,y,z,mask:a[9]}
  }
- function sample(list,t,west,east,multi,inferred,selected){
+ // Long playback follows the steel beyond a short detection. Keep this
+ // separate from pose(), which supplies the inspection and CSV intervals.
+ const extrapolations=new WeakMap();
+ function flight(a){
+  let cache=extrapolations.get(a);
+  if(cache)return cache;
+  const head=pose(a,a.start),last=pose(a,a.end);
+  const span=Math.min(6,a.end-a.start);
+  const velocity=(p,q)=>diff(p,q).map(d=>d*30/span);
+  const lead=velocity(a.poses[span],head.p);
+  const v=velocity(last.p,a.poses[a.poses.length-1-span]);
+  // Return the inferred start to the correct face at depth, carrying
+  // the measured velocity continuously through the first clear sample.
+  const reach=Math.max(Math.abs(head.p[0]),Math.abs(head.p[1]));
+  const duration=Math.min((a.start-68)/30,.47+Math.max(0,reach-29)/26);
+  const launch=a.start-duration*30;
+  const origin=head.p.map((d,k)=>k===2?Math.min(365,d-.67*duration*lead[2]):
+   d*(29.-.35*a.length)/Math.max(1,reach));
+  // Estimate spin about the measured normal change. Rotation slows
+  // before the section settles on its broad face.
+  const prior=pose(a,a.end-span);
+  const spin=plus(plus(cross(prior.x,last.x),cross(prior.y,last.y)),cross(prior.z,last.z));
+  const rot=unit(spin),speed=Math.min(4.5,.5*Math.hypot(...spin)*30/span);
+  const thickness=a.depth||a.width*(a.length/a.width>4?.55:.44);
+  const hang=(v[2]+Math.sqrt(v[2]*v[2]+19.62*(last.p[2]-.5*thickness)))/9.81;
+  const hit=a.end+30*hang;
+  cache={head,lead,last,v,origin,launch,duration,hang,hit,rot,speed,thickness};
+  extrapolations.set(a,cache);
+  return cache;
+ }
+ function carry(a,t){
+  if(t>=a.start&&t<=a.end)return pose(a,t);
+  const f=flight(a);
+  if(t<f.launch)return;
+  if(t<a.start){
+   const u=(a.start-t)/(30*f.duration),s=u*u*(3.-2.*u);
+   const p=f.head.p.map((d,k)=>d+s*(f.origin[k]-d)-f.lead[k]*f.duration*u*(1.-u)*(1.-u));
+   return {...f.head,p,mask:0}
+  }
+  if(f.rest&&t>=f.hit)return f.rest;
+  const dt=Math.min(f.hang,(t-a.end)/30),travel=-3.8*Math.expm1(-dt/3.8);
+  const p=f.last.p.map((d,k)=>d+(k===2?dt*(f.v[2]-4.905*dt):travel*f.v[k]));
+  const turn=f.speed*travel,rot=f.rot,c=Math.cos(turn),s=Math.sin(turn);
+  function twist(u){
+   const a=cross(rot,u),b=cross(rot,a);
+   return plus(plus(u,a,s),b,1-c);
+  }
+  let x=twist(f.last.x),y=twist(f.last.y);
+  if(f.hang-dt<.38){
+   const u=Math.min(1,Math.max(0,(f.hang-dt)/.38)),k=u*u*(3.-2.*u);
+   const azimuth=Math.atan2(x[1],x[0]);
+   const x1=[Math.cos(azimuth),Math.sin(azimuth),0];
+   const sign=cross(x,y)[2]<0?-1:1,y1=[-sign*x1[1],sign*x1[0],0];
+   x=unit(plus(x1,diff(x,x1),k));y=plus(y1,diff(y,y1),k)
+  }
+  const z=unit(cross(x,y));
+  const row={track:a,p,x,y:cross(z,x),z,mask:0};
+  if(t>=f.hit)f.rest=row;
+  return row
+ }
+ function sample(list,t,west,east,multi,inferred,selected,persist=false){
   if(selected){const row=pose(selected,t);return row?[row]:[]}
   const rows=[];
   if(multi||inferred)for(const a of list){
-   if((a.side===1?!west:!east)||(a.ids.length>1?!multi:!inferred)||t<a.start||t>a.end)continue;
-   rows.push(pose(a,t))
+   if((a.side===1?!west:!east)||(a.ids.length>1?!multi:!inferred))continue;
+   const row=persist?carry(a,t):pose(a,t);
+   if(row)rows.push(row)
   }
   return rows
  }
  // A tapered, chamfered prism gives the measured major axis a solid section.
  // The depth of the section, end cuts and narrow edge highlights are inferred.
- const shapes=new WeakMap();
- function shape(track){
-  if(shapes.has(track))return shapes.get(track);
+ const shapes=new WeakMap(),distant=new WeakMap();
+ function shape(track,small){
+  const cache=small?distant:shapes;
+  if(cache.has(track))return cache.get(track);
   const L=track.length,w=.5*track.width,h=track.depth ? .5*track.depth : w*(L/track.width>4?.55:.44);
   const out=[],stations=[-.49,-.41,-.28,-.14,0,.14,.28,.41,.49];
   const rings=track.profile.map(([mid,r],i)=>{
@@ -35,7 +97,16 @@ const SmallParts=(()=>{
    const N=unit(cross(diff(b,a),diff(c,a)));
    for(const p of [a,b,c])out.push(...p,...N,shade)
   }
-  for(let i=0;i<8;i++){
+  if(small){
+   // Sub-pixel bevels can use the four corners of each measured end.
+   const a=[0,2,4,6].map(i=>rings[0][i]),b=[0,2,4,6].map(i=>rings[8][i]);
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4,f=[1.11,.82,1.13,.86][i];
+    tri(a[i],a[j],b[j],f);tri(b[j],b[i],a[i],f)
+   }
+   tri(a[0],a[2],a[1],.77);tri(a[0],a[3],a[2],.77);
+   tri(b[0],b[1],b[2],.92);tri(b[0],b[2],b[3],.92)
+  }else for(let i=0;i<8;i++){
    const j=(i+1)%8,f=[1.11,.83,1.06,.71,1.24,.97,1.16,.64][i];
    for(let t=1;t<rings.length;t++){
     const a=rings[t-1],b=rings[t];
@@ -46,22 +117,22 @@ const SmallParts=(()=>{
     tri(a[0],a[j],a[i],.77);tri(b[0],b[i],b[j],.92)
    }
   }
-  const g=new Float32Array(out);shapes.set(track,g);return g
+  const g=new Float32Array(out);cache.set(track,g);return g
  }
- function emit(rows,t,mesh,draws,marked,focus){
+ function emit(rows,t,mesh,draws,marked,focus,persist=false,small=false){
   // Group equal fade weights. Keep fragments behind the reconstructed
   // surface occluded. The selected piece is also drawn in the hidden pass.
   const buckets=new Map();
   for(const r of rows){
-   const m=r.track,f=focus?1:Math.min(1,(t-m.start+.5)/3.5,(m.end-t+.5)/3.5);
+   const m=r.track,f=persist||focus||m.continuous?1:Math.min(1,(t-m.start+.5)/3.5,(m.end-t+.5)/3.5);
    if(!buckets.has(f))buckets.set(f,[]);
    buckets.get(f).push(r)
   }
   for(const [f,list] of buckets){
    const begin=mesh.length/9;
    for(const {track,p,x,y,z} of list){
-    const g=shape(track),rgb=marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):
-     track.depth?[.206,.231,.256]:track.start<195?[.452,.48,.507]:[.68,.72,.75];
+    const g=shape(track,small),rgb=marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):
+     track.continuous?[.322,.339,.358]:persist?(track.side===1?[.31,.326,.36]:[.38,.392,.41]):track.depth?[.206,.231,.256]:track.start<195?[.452,.48,.507]:[.68,.72,.75];
     for(let j=0;j<g.length;j+=7){
      for(let k=0;k<3;k++)mesh.push(p[k]+x[k]*g[j]+y[k]*g[j+1]+z[k]*g[j+2]);
      for(let k=0;k<3;k++)mesh.push(x[k]*g[j+3]+y[k]*g[j+4]+z[k]*g[j+5]);
@@ -99,5 +170,5 @@ const SmallParts=(()=>{
   const f=a===b?0:(t-a[0])/(b[0]-a[0]),s=lens[3]+FieldParts.dot(lens,target);
   return [1,2,3].map(i=>s*(a[i]+(b[i]-a[i])*f))
  }
- return {sample,pose,emit,pick,registration}
+ return {sample,pose,carry,flight,emit,pick,registration}
 })();

@@ -69,7 +69,7 @@ const GroundFront=(()=>{
   const spread=1.-Math.exp(-dt/61),billow=1.-Math.exp(-dt/11);
   const lift=1.-Math.exp(-dt/44),settle=ease((dt-44)/56);
   const originX=-16*spread,originY=-19*spread;
-  collect(fronts,1042,(x,y,z,u,v,w)=>{
+  seed(fronts,1042,(x,y,z,u,v,w)=>{
    const r=Math.hypot(x,y),angle=Math.atan2(y,x);
    const west=ease((.5-Math.cos(angle))*.86);
    const flank=ease((r-35)/244),low=1.-ease(z/153);
@@ -95,11 +95,48 @@ const GroundFront=(()=>{
    // Normalise the expanding footprint into the existing atlas. Undo
    // the change of units on the ray, preserving the spatial detail.
    const sz=1.+.48*lift;
-   add(px/scale,py/scale,pz/sz,u*size/scale,v*size/scale,w*depth/sz);
+   route(add,n,px,py,pz,u*size,v*size,w*depth,x,y,scale,sz);
   });
+ }
+ // The windward ridge and the lower street front separate in the
+ // Hoboken view. In projection the two lanes nearly coincide from
+ // NewsCopter 7. Route their centres before depositing the density.
+ function route(add,n,x,y,z,u,v,w,x0,y0,scale,sz){
+  const dt=Math.max(0,(n-1042)/30);
+  const t=ease((n-560)/605),travel=1-Math.exp(-dt/34);
+  // Track each parcel by its initial bearing. The high return stays
+  // inland of the WFC row. The lower one feeds north through the gap.
+  const west=ease((-x0-20)/117);
+  const outside=ease((-x0-129)/52)*ease((y0-37)/54);
+  const turn=t*outside;
+  const lift=ease((z+w-32)/114);
+  const inland=west*(1-outside)*ease((155-y0)/73);
+  const head=turn*(.51+.49*lift);
+  x+=head*(8+84*travel);
+  y+=head*(23+116*travel);
+  u*=1-head*(.064+.08*travel);
+  v*=1+turn*.08;
+  const level=1+turn*travel*(.11+.17*lift);
+  z*=level;w*=level;
+  // The roof peak is still distinct after ninety seconds. A thin
+  // low tongue reaches the water first, with taller rolls behind it.
+  const back=inland*travel;
+  x+=back*(16+33*travel)*lift;
+  y-=back*(14+33*travel)*lift;
+  const high=t*west*ease((z+w-112)/79)*(1-outside);
+  u*=1-high*(.08+.18*travel);
+  v*=1-high*.12*travel;
+  const heel=west*(1-turn)*ease((-x-131)/109)*ease((107-y)/59);
+  const shelter=1-heel*t*.66;
+  z*=shelter;w*=shelter;
+  add(x/scale,y/scale,z/sz,u/scale,v/scale,w/sz);
  }
  function collect(fronts,n,add){
   if(n>1042)return continueFront(fronts,n,add);
+  if(n<=560)return seed(fronts,n,add);
+  return seed(fronts,n,(x,y,z,u,v,w)=>route(add,n,x,y,z,u,v,w,x,y,1,1));
+ }
+ function seed(fronts,n,add){
   if(n<304)return;
   const seconds=n/30;
   const nodes=fronts.map((group,k)=>describe(group,k,n));

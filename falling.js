@@ -10,21 +10,56 @@ const FallingSections=(()=>{
   dark:['Dark piece','#c7b2fa',[.75,.66,.93]]
  };
  const ease=v=>{const x=Math.min(1,Math.max(0,v));return x*x*(3-2*x)};
- function sample(tracks,t){
+ // Track the same rigid geometry beyond the final exposure. The
+ // continuation uses the outgoing velocity and angular rate. Contact,
+ // friction and the final resting attitude are illustrative.
+ const landings=new WeakMap();
+ function landing(tr){
+  if(landings.has(tr))return landings.get(tr);
+  const a=tr.poses.at(-1),b=tr.poses.at(-8),dt=7/30;
+  const [vx,vy,vz]=diff(a,b).map(x=>x/dt);
+  const yaw=Math.atan2(a[4],a[3]),pitch=Math.asin(a[5]);
+  const turn=Math.atan2(a[4]*b[3]-a[3]*b[4],a[3]*b[3]+a[4]*b[4])/dt;
+  const tilt=(pitch-Math.asin(b[5]))/dt;
+  const impact=(vz+Math.sqrt(vz*vz+19.62*(a[2]-.65)))/9.81;
+  const state={vx,vy,vz,yaw,pitch,turn,tilt,impact};
+  landings.set(tr,state);
+  return state;
+ }
+ function sample(tracks,t,carry=false){
   const rows=[];
   for(const tr of tracks){
    const {id,poses,first}=tr,u=t-first,end=poses.length-1;
-   if(u<0||u>end)continue;
-   const i=Math.floor(u),a=poses[i],b=poses[Math.min(end,i+1)],f=u-i;
-   const p=blend(a,b,f),x=unit(blend(a.slice(3,6),b.slice(3,6),f));
+   if(u<0||(!carry&&u>end))continue;
+   const i=Math.min(end,Math.floor(u)),a=poses[i],b=poses[Math.min(end,i+1)],f=Math.min(end,u)-i;
+   const p=blend(a,b,f);
+   let x=unit(blend(a.slice(3,6),b.slice(3,6),f)),tick=t,settled=0;
+   if(u>end){
+    const {vx,vy,vz,yaw,pitch,turn,tilt,impact}=landing(tr);
+    const age=(u-end)/30,dt=Math.min(age,impact),elapsed=Math.max(0,age-impact);
+    const slide=Math.min(1,elapsed/.42),travel=dt+.42*slide*(1-.5*slide);
+    p[0]+=vx*travel;p[1]+=vy*travel;p[2]+=dt*(vz-4.905*dt);
+    tick=first+end+30*travel;
+    const phi=yaw+turn*travel,theta=(pitch+tilt*travel)*(1-ease(elapsed/.48));
+    x=[Math.cos(phi)*Math.cos(theta),Math.sin(phi)*Math.cos(theta),Math.sin(theta)];
+    settled=ease(elapsed/.48);
+   }
    const vertical=unit(cross([0,1,0],x)),normal=cross(x,vertical);
    const long=id==='upper'||id==='lower';
-   const spin=id==='upper'?-.24+.006*(t-665):id==='lower'?.17-.009*(t-665):
-    id==='bright'?.05*(t-590):-.041*(t-629);
+   const spin=id==='upper'?-.24+.006*(tick-665):id==='lower'?.17-.009*(tick-665):
+    id==='bright'?.05*(tick-590):-.041*(tick-629);
    const y=plus(scale(vertical,Math.cos(spin)),normal,Math.sin(spin));
+   const z=cross(x,y);
+   if(u>end&&p[2]<(long?49:5)){
+    if(!meshes.has(id))meshes.set(id,geometry(id));
+    const m=meshes.get(id);
+    let contact=0;
+    for(let j=0;j<m.length;j+=7)contact=Math.max(contact,-(m[j]*x[2]+m[j+1]*y[2]+m[j+2]*z[2]));
+    p[2]=Math.max(contact,p[2]+settled*(contact-p[2]));
+   }
    const [name,ink]=names[id],fade=long?12:8;
-   const alpha=ease(u/fade)*ease((end-u)/fade);
-   rows.push({id,name,ink,p,x,y,z:cross(x,y),alpha,tr,i,views:poses[Math.round(u)][6],long});
+   const alpha=carry?1:ease(u/fade)*ease((end-u)/fade);
+   rows.push({id,name,ink,p,x,y,z,alpha,tr,i,views:poses[Math.round(u)]?.[6]||0,long});
   }
   return rows
  }
@@ -59,6 +94,9 @@ const FallingSections=(()=>{
   }
   if(id==='upper'){
    section(43.6,.63,.58);
+   // The outer break is appreciably broader than the long trailing line.
+   bar([.06,-.05,-.09],[4.8,.23,.01],1.07,.64,.74,.18);
+   bar([.28,.52,.04],[2.84,.73,-.26],.21,.41,.98,.12);
    // Irregular projecting ends along the dark, interrupted upper edge.
    for(const [s,h,q] of [[.7,1.08,.16],[3.9,-.87,-.05],[7.55,1.76,.48],
      [11.41,-1.41,-.17],[15.05,.71,.05],[22.48,-.99,.23],[26.21,.88,.17],[37.35,-1.8,.49]]){
@@ -73,7 +111,8 @@ const FallingSections=(()=>{
    section(35.9,.52,.51);
    // A heavier middle stretch and a second, shorter seam below it.
    bar([4.6,-.17,0],[6.2,-1.64,-.21],.4,.35,.81);
-   bar([5.65,-1.6,-.2],[17.23,-1.73,-.48],.46,.57,.91,.29);
+   bar([5.65,-1.6,-.2],[17.23,-1.73,-.48],.53,.6,.91,.29);
+   bar([6.,-.41,-.13],[12.55,-.73,-.18],.91,.65,.72,.22);
    for(const u of [5.97,9.63,13.41,17.08]){
     bar([u,.26,0],[u+.11,-1.78,-.22-(u-6)*.023],u<7?.66:.29,.35,.97,.09)
    }
@@ -115,6 +154,7 @@ const FallingSections=(()=>{
  // value may indicate a roof, a gap in coverage or an obscured edge.
  function contrast({id,tr},t,eye){
   const c=tr.contrast,v=new Float32Array(8);
+  if(t>tr.first+tr.poses.length-1)return v;
   if(!c){
    if(id==='bright')v.fill(ease((eye[1]-.21)/.63)*ease((t-579)/9)*ease((628-t)/9));
    return v
@@ -122,14 +162,20 @@ const FallingSections=(()=>{
   const u=(t-c.first)/c.step,i=Math.floor(u),f=u-i;
   let total=0;
   for(const {axis,samples} of c.sightlines){
-   const w=Math.exp(37*(dot(axis,eye)-1));
+   const w=Math.exp(64*(dot(axis,eye)-1));
    if(w<.00001)continue;
    const a=samples[i],b=samples[i+1];
    for(let k=0;k<8;k++)v[k]+=w*((1-f)*(a?.[k]||0)+f*(b?.[k]||0));
    total+=w
   }
   const gain=1/(255*Math.max(total,.23));
-  for(let k=0;k<8;k++)v[k]*=gain;
+  for(let k=0;k<8;k++){
+   const sample=v[k]*gain;
+   // The upper section resolves as a broad end leading a very faint
+   // ridge. The lower one is strongest several metres inside its end.
+   v[k]=id==='upper'?sample*(.51+.49*sample)/(1+.64*k*k):
+    id==='lower'?Math.min(1.06,sample*2.15):sample;
+  }
   return v
  }
  return {sample,emit,contrast}

@@ -5,7 +5,71 @@ const FieldParts=(()=>{
  diff=(a,b)=>plus(a,b,-1),scale=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
  blend=(a,b,s)=>plus(a,diff(b,a),s),unit=a=>scale(a,1/(Math.hypot(...a)||1)),
  cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
- const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46],[.55,.80,1.],[.98,.74,.48],[.73,.91,1.],[.98,.93,.74],[.81,.91,.64]];
+ const palette=[[.33,.82,.79],[.80,.65,1],[1.,.54,.40],[.40,.76,1.],[.98,.83,.34],[.95,.54,.77],[.57,.89,.41],[.99,.71,.46],[.55,.80,1.],[.98,.74,.48],[.73,.91,1.],[.98,.93,.74],[.81,.91,.64],[.99,.69,.35]];
+ // N. The wide turning edge above the western tips in ABC Dub 2 and
+ // 5 Penn Plaza. The BBC and the oblique northwest view constrain depth
+ // over the overlap. Endpoints disappear behind different parts of the
+ // dust, so use the central break to move a constant-length assembly.
+ // Tick, centre (m), plan yaw, left and right rise per metre, inward tilt.
+ // The approach to the first visible edge and travel past the roof are estimates.
+ const lipKeys=[
+  [149,-28,7,352,1.57,0,0,1.53],
+  [207,-51,20,335,.94,-.13,.06,.89],
+  [248,-73.8,29,309,.53,-.12,-.02,.49],
+  [285,-88.1,34.2,282.4,.21,-.04,-.16,.27],
+  [300,-95,36.8,268.6,.12,-.07,-.17,.22],
+  [312,-99.6,38.3,257.9,.054,-.17,-.14,.21],
+  [321,-103,39.1,249.3,.038,-.27,-.07,.24],
+  [332,-105.6,39.3,237.2,-.01,-.36,.032,.22],
+  [344,-109.5,39.6,223.6,-.017,-.398,.067,.17],
+  [354,-112.8,40.1,211.3,.014,-.368,.062,.137],
+  [363,-115.1,40.8,199.4,.067,-.264,.051,.12],
+  [374,-117.8,41.9,184.2,.21,-.117,-.011,.104],
+  [384,-119.9,43.1,170.4,.325,-.033,-.065,.09],
+  [393,-122.3,44.5,157.2,.38,.017,-.089,.09],
+  [404,-126.9,46.1,142,.46,.134,-.121,.14],
+  [416,-132.9,47.9,125.1,.52,.248,-.196,.182]
+ ];
+ const lipPace=43.4;
+ const lipHit=416+30*(Math.sqrt(lipPace*lipPace+19.62*(125.1-.49))-lipPace)/9.81;
+ function lipPose(n){
+  let v;
+  if(n>=416){
+   const age=(Math.min(lipHit,n)-416)/30,c=-2.3*Math.expm1(-age/2.3);
+   const a=Math.min(1,(lipHit-Math.min(n,lipHit))/27),s=a*a*(3.-2.*a);
+   v=[n,-132.9-14.6*c,47.9+4.5*c,Math.max(.49,125.1-age*(lipPace+4.905*age)),
+    .52+.15*c,(.248+.076*c)*s,(-.196-.056*c)*s,(.182+.26*c)*s];
+  }else if(n<=lipKeys[0][0])v=lipKeys[0];
+  else {
+   const j=lipKeys.findIndex(q=>q[0]>n);
+   const a=lipKeys[j-1],b=lipKeys[j],lo=lipKeys[Math.max(0,j-2)],hi=lipKeys[Math.min(lipKeys.length-1,j+1)];
+   const dt=b[0]-a[0],u=(n-a[0])/dt;
+   v=a.map((x,i)=>x+(b[i]-x)*u*u*(3-2*u)+dt*u*(1-u)*(
+     (j===1?0:(b[i]-lo[i])/(b[0]-lo[0]))*(1-u)-(hi[i]-a[i])/(hi[0]-a[0])*u));
+  }
+  const [,X,Y,Z,a,l,r,b]=v,c=Math.cos(a),s=Math.sin(a),u=Math.cos(b),h=Math.sin(b);
+  return [X,Y,Z,-c,s,0,-s*u,-c*u,h,l,r]
+ }
+ function addLip(data){
+  const first=285,last=416;
+  if(data.spans.length>13)return;
+  data.spans.push([first,last]);data.depthUntil[13]=380;
+  for(let n=data.lo;n<=last;n++){
+   const row=data.frames[n-data.lo]??=Array(13).fill(null);
+   const ids=n<303||n>404?[206]:n<309?[202,206,178]:n<=380?[202,206,16,178]:[202,206];
+   const span=ids.length===1?0:ids.length===2?2.1:34.9;
+   row[13]=n<first?null:[lipPose(n),ids,[span,null],ids.length<3?'limited':'rim'];
+  }
+  data.hi=last;
+ }
+ // Each side folds about the observed break. Preserve the distance
+ // along the rail as it turns. Emission and solid geometry share this map.
+ function lipPoint(q,u,v,w){
+  const slope=u<0?-q[9]:q[10],c=1/Math.hypot(1,slope),s=c*slope;
+  const i=u*c-w*s,j=u*s+w*c;
+  const p=q.slice(0,3),x=q.slice(3,6),y=q.slice(6,9);
+  return plus(plus(plus(p,x,i),y,v),cross(x,y),j);
+ }
  function read(data,t,i){
   let n=Math.floor(t),a=data.frames[n-data.lo]?.[i];if(!a||t>data.spans[i][1])return;
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
@@ -13,8 +77,42 @@ const FieldParts=(()=>{
  }
  // Outside the observed spans keep a separate estimated pose. Never
  // mutate a sampled basis or extend measurements in the inspection UI.
+ // At 30 fps the centre of the narrow falling piece in CBS Dub 4
+ // and WPIX Air 11 agrees closely from 197 to the first fitted rigid
+ // pose at 229. The earlier orientation and emergence are estimates.
+ // Keep this approach out of the measured intervals and CSV.
+ const approach=[
+  [140,5.17,30.62,299.57,5.33,0,0],
+  [154,4.56,34.2,291.22,5.32,-.24,-.12],
+  [172,3.98,40.1,277.27,5.24,-.68,.74],
+  [184,4.66,43.47,266.03,5.3,-.67,1.14],
+  [192,5.98,45.34,258.46,5.31,-.71,.66],
+  [197,6.49,46.34,252.97,5.32,-.42,-.11],
+  [202,6.74,47.11,247.04,5.18,-.2,.94],
+  [207,6.95,48.2,240.68,4.12,.08,3.34],
+  [212,7.46,48.67,233.97,2.37,.36,4.73],
+  [217,8.87,49.14,226.88,1.28,.08,5.16],
+  [222,10.36,49.38,219.55,.69,-.2,5.33]
+ ];
+ function approachB(data,t){
+  const sample=n=>[n,...data.frames[n-data.lo][1][0]];
+  const j=approach.findIndex(a=>a[0]>t);
+  if(j===0)return [approach[0].slice(1),[],[0,0],'continued'];
+  const k=j<0?approach.length:j,a=approach[k-1],b=approach[k]||sample(229);
+  const lo=approach[k-2]||a,hi=approach[k+1]||sample(k===approach.length?231:229);
+  const dt=b[0]-a[0],u=(t-a[0])/dt;
+  const q=a.slice(1).map((x,i)=>{
+   i++;
+   const start=k===1?0:(b[i]-lo[i])/(b[0]-lo[0]);
+   const end=k===approach.length?(hi[i]-b[i])/2:(hi[i]-a[i])/(hi[0]-a[0]);
+   return x+(b[i]-x)*u*u*(3.-2.*u)+dt*u*(1.-u)*((1.-u)*start-u*end);
+  });
+  return [q,[],[0,0],'continued']
+ }
  const endpoints=new WeakMap();
  function continued(data,t,i){
+  if(i===1&&t<229)return approachB(data,t);
+  if(i===13)return [lipPose(t),[],[0,0],'continued'];
   const [start,end]=data.spans[i],before=t<start;
   if(!before&&t<=end)return read(data,t,i);
   let cache=endpoints.get(data);
@@ -22,7 +120,7 @@ const FieldParts=(()=>{
   const index=2*i+Number(before);
   if(!cache[index]){
    const n=before?start:end,row=read(data,n,i);
-   const pose=row[0],verts=build(row,i,false),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+   const pose=row[0],verts=build(row,i,false,[],true),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
    for(let j=0;j<verts.length;j+=9)for(let k=0;k<3;k++){
     lo[k]=Math.min(lo[k],verts[j+k]);
     hi[k]=Math.max(hi[k],verts[j+k]);
@@ -45,17 +143,32 @@ const FieldParts=(()=>{
   }
   return [q,row[1],row[2],row[3]];
  }
+ // The narrow reference chord is close to the low corner rather than
+ // the middle of the long grille. The northern photograph and the two
+ // side views show the far end higher until the grille rolls over.
+ // Use the same pivot for both steel and every point it sheds.
+ function panelPose(data,t,i){
+  const r=continued(data,t,i);
+  if(i!==9||t>=260)return r;
+  const roll=Math.max(0,(t-222)/38),angle=.558*(1.-roll*roll*(3.-2.*roll));
+  const q=r[0],x=unit(q.slice(3,6)),y=unit(cross(cross(x,q.slice(6,9)),x));
+  const a=Math.cos(angle),b=Math.sin(angle);
+  const u=plus(scale(x,a),y,b),v=plus(scale(y,a),x,-b);
+  const p=plus(q.slice(0,3),diff(u,x),9.3);
+  return [[...p,...u,...v,...q.slice(9)],r[1],r[2],r[3]]
+ }
  function center(r,i){
   if(!r)return;
-  let p=r[0];if(i===1)return p.slice(0,3);
+  let p=r[0];if(i===1||i===13)return p.slice(0,3);
   if(i>=9)return plus(p.slice(0,3),p.slice(6,9),i===9?.29:.31);
   return plus(plus(p.slice(0,3),p.slice(3,6),[.46,0,.54,.47,0,0,-.22,-.18,-.022][i]),p.slice(6,9),[.53,0,.035,.51,.47,.34,.41,.27,-.24][i])
  }
  // C onward have a fitted moving basis. Construct their cross sections
  // once in metres, keeping the gaps open even when seen from the side.
  const forms=[];
- function form(i){
-  if(forms[i])return forms[i];
+ function form(i,detail=false){
+  const key=i===9&&detail?14:i;
+  if(forms[key])return forms[key];
   const out=[];
   function quad(a,b,c,d,k){
    const n=unit(cross(diff(b,a),diff(c,a)));
@@ -88,7 +201,22 @@ const FieldParts=(()=>{
    }
    quad(...rings[rings.length-1],k*.85)
   }
-  if(i===2){
+  if(i===13){
+   // The long lower rim is visible. The depth, short ties and rear
+   // return are illustrative. Split the rails at the moving knuckle.
+   for(const side of [-1,1]){
+    const a=side*17.9;
+    member(0,0,a,0,.59,.83,0,.76,.045);
+    member(0,-.19,a,-.19,.47,.13,.4,1.38,.08);
+    member(0,3.77,a*.97,3.77,.49,.56,.03,.86,.07);
+    member(0,6.25,a*.83,6.25,.44,.39,.08,.94,.03);
+    for(let j=0;j<17;j++){
+     const at=(j+.5)*1.034*side;
+     const end=j<14?6.45+.36*Math.sin(j*8.+side):4.16-.4*Math.cos(j*7.3);
+     member(at,.04,at+.15*side,end,.34,.43,0,.93,.04);
+    }
+   }
+  }else if(i===2){
    // The NY1 view separates three long rails. The short return edges
    // and the depth of the connecting pieces are less certain.
    for(const [j,y,x0,x1] of [[0,-4.52,.46,10.2],[1,.08,.04,10.8],[2,4.45,1.1,9.7]]){
@@ -242,6 +370,34 @@ const FieldParts=(()=>{
    }
    sweep([[-2.27,4.47,.42],[-1.54,4.96,.3],[.16,4.63,.54]],.63,.41,.74,.16);
    sweep([[12.17,-13.28,2.2],[14.1,-13.05,2.92],[14.34,-10.28,2.34],[15.91,-10.1,2.49]],.56,.54,.79,.15);
+  }else if(i===9&&detail){
+   // The close view constrains the lower chord. The longer broken
+   // parallel rails are also visible in the street and Memorial views.
+   // Hold the chord in the fitted basis and fold the inner end upward.
+   const along=(u,v,d=0)=>{
+    const a=Math.max(0,-u-7.3),b=Math.max(0,u-9.1);
+    return [u+.014*a*a-.039*v,v+.11+.106*a*a+.008*b*b+.11*Math.sin(.64*u),
+     d-.17-.018*u-.018*v+.018*a*a-.011*b*b+.14*Math.cos(u*.37+v*.29)];
+   };
+   function rail(lo,hi,v,w,k,lip=false){
+    const steps=Math.ceil((hi-lo)/2.4),q=[];
+    for(let s=0;s<=steps;s++){
+     const u=lo+(hi-lo)*s/steps;
+     q.push(along(u,v+.071*Math.sin(.49*u+v*1.24),.06*Math.sin(2.63*v)));
+    }
+    sweep(q,w,lip?.82:.51,k,.16);
+    sweep(q.map(([x,y,z])=>[x,y+.14,z-.29]),w+.08,.087,k*1.25,.065)
+   }
+   rail(-8.7,19.85,0,.58,.95,true);
+   [[-12.7,21.7],[-16.5,20.63],[-18.44,22.6],[-18.1,21.62],
+    [-18.83,20.8],[-17.6,16.72],[-18.37,14.25],[-17.61,10.25],
+    [-15.81,5.83],[-15.28,-4.1]].forEach(([a,b],i)=>rail(a,b,1.06*(i+1),.38,.98+.1*Math.cos(i*2.4)));
+   for(const [x,y0,y1] of [[-16.91,2.7,9.2],[-13.22,1.72,10.71],[-9.55,.6,10.78],[-5.75,.3,10.96],
+    [-1.97,-.17,9.64],[1.76,.04,9.67],[5.63,-.33,9.74],[9.45,-.25,8.91],[13.18,-.29,7.65],[16.97,-.23,6.64],[20.58,1.02,6.04]]){
+    sweep([along(x,y0,.21),along(x-.09,.5*(y0+y1),.14),along(x+.07,y1,.15)],.77,.43,.76,.11)
+   }
+   sweep([along(20.9,1),along(22.6,1.38,.49),along(23.5,1.76,1.05)],.35,.38,.82,.19);
+   sweep([along(-9.2,.51),along(-11.44,1.09,.2),along(-13.69,1.48,.17)],.35,.39,1,.17)
   }else if(i===9){
    // The wide edge is above and separate from F's lower end in CBS.
    // Only the lip and its short return are clear. Hide the irregular back
@@ -282,11 +438,22 @@ const FieldParts=(()=>{
    sweep([[-.84*l,.3,.2],[.67*l,.42,.027]],.23,.25,1.7,.1);
    if(i===12)sweep([[-.79,.15,.25],[-.42,h*1.05,.16]],.19,.26,1.61);
   }
-  return forms[i]=new Float32Array(out)
+  return forms[key]=new Float32Array(out)
  }
- function movingFrame(q,i,rgb,out){
-  const mesh=form(i),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
+ function movingFrame(q,i,rgb,out,detail){
+  const mesh=form(i,detail),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
   if(i===8)return flexGrid(mesh,q,x,y,z,rgb,out);
+  if(i===13){
+   for(let j=0;j<mesh.length;j+=7){
+    const u=mesh[j],m=u<0?-q[9]:q[10],c=1/Math.hypot(1,m),s=c*m;
+    for(let a=0;a<=3;a+=3){
+     const i=mesh[j+a]*c-mesh[j+a+2]*s,k=mesh[j+a]*s+mesh[j+a+2]*c;
+     for(let t=0;t<3;t++)out.push((a?0:q[t])+i*x[t]+mesh[j+a+1]*y[t]+k*z[t]);
+    }
+    for(let t=0;t<3;t++)out.push(rgb[t]*mesh[j+6]);
+   }
+   return out;
+  }
   for(let j=0;j<mesh.length;j+=7){
    for(let k=0;k<3;k++)out.push(q[k]+mesh[j]*x[k]+mesh[j+1]*y[k]+mesh[j+2]*z[k]);
    for(let k=0;k<3;k++)out.push(mesh[j+3]*x[k]+mesh[j+4]*y[k]+mesh[j+5]*z[k]);
@@ -322,10 +489,10 @@ const FieldParts=(()=>{
   }
   return destination.reserve?destination:out
  }
- function build(r,i,tinted=true,vertices=[]){
+ function build(r,i,tinted=true,vertices=[],detail=false){
   if(!r)return vertices;
-  const rgb=tinted?palette[i]:i===9?[.238,.256,.285]:i>=10?[.52,.54,.55]:i===0?[.239,.258,.287]:[.385,.407,.424];
-  if(i>=2)return movingFrame(r[0],i,rgb,vertices);
+  const rgb=tinted?palette[i]:i===13?[.244,.259,.281]:i===9?[.238,.256,.285]:i>=10?[.52,.54,.55]:i===0?[.239,.258,.287]:[.385,.407,.424];
+  if(i>=2)return movingFrame(r[0],i,rgb,vertices,detail);
   function face(a,b,c,d,k=1){
    let n=unit(cross(diff(b,a),diff(c,a))),color=scale(rgb,k);
    for(let p of [a,b,c,c,d,a])vertices.push(...p,...n,...color)
@@ -368,5 +535,12 @@ const FieldParts=(()=>{
   }
   return vertices
  }
- return {plus,dot,diff,unit,cross,blend,scale,read,continued,center,build}
+ // Sample the actual support plane at release, including after a track
+ // disappears behind dust. Local coordinates here are expressed in metres.
+ function basis(data,t,i){
+  const q=panelPose(data,t,i)[0],x=unit(q.slice(3,6)),z=unit(cross(x,i===1?[0,1,0]:q.slice(6,9)));
+  // The two measured edges of A are skew to each other.
+  return {p:q.slice(0,3),x,y:i===0?unit(q.slice(6,9)):cross(z,x),z};
+ }
+ return {plus,dot,diff,unit,cross,blend,scale,read,continued,panelPose,center,build,basis,addLip,lipPoint,lipPose,lipHit}
 })();

@@ -16,8 +16,12 @@ const Comparison=(()=>{
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
  const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
- const fallback=()=>fallStudy()&&valid(146,Math.round(t))?146:
+ const fallback=()=>view===0&&(t<0||t>1042||chapter>=39)&&valid(208,Math.round(t))?208:
+  view===2&&chapter>=12&&valid(207,Math.round(t))?207:
+  view===2&&chapter>=10&&valid(205,Math.round(t))?205:
+  fallStudy()&&valid(146,Math.round(t))?146:
   view===2&&valid(129,Math.round(t))?129:
+  view===1&&shot()[7]===13?(valid(206,Math.round(t))?206:2):
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
   view===1?(chapter<3?156:chapter===4?146:2):
@@ -131,7 +135,14 @@ const Comparison=(()=>{
  }
  // A moment can suggest a recording until the viewer picks one. The
  // selected file stays fixed, even when scrubbing outside its coverage.
+ function continuous(){
+  if(available(chosen)&&valid(chosen,Math.round(t)))return true;
+  if(!available(208))return false;
+  if(chosen!==208){chosen=selected=208;resetTime()}
+  return true;
+ }
  function preferred(){
+  if(view===0&&(t<0||t>1042)&&!valid(selected,Math.round(t))&&available(208))return 208;
   return available(selected)?selected:fallback();
  }
  function syncChoice(){
@@ -243,7 +254,7 @@ const Comparison=(()=>{
    const run=serial;
    // A full-resolution first draw can take longer than a video frame.
    // Anchor the model before playback starts so that interval is counted.
-   clock={origin:t,start:video.currentTime,speed:rate};
+   clock={origin:t,start:video.currentTime};
    awaiting=true;
    video.play().catch(err=>{
     if(run===serial&&running&&err.name!=='AbortError')problem('Playback unavailable. Retry or choose another view.')
@@ -297,8 +308,10 @@ const Comparison=(()=>{
    return t;
   }
   const seconds=video.currentTime;
-  if(!clock||clock.speed!==rate){
-   clock={origin:t,start:seconds,speed:rate};
+  // Keep the same anchor as speed changes. Media seconds already
+  // advance at the selected rate, including between display frames.
+  if(!clock){
+   clock={origin:t,start:seconds};
   }
   const next=clock.origin+(seconds-clock.start)*30;
   return Math.max(t,next)
@@ -410,8 +423,16 @@ const Comparison=(()=>{
   };
  }
  function resetTime(){clock=null;wanted=-1;ready=false;preroll=-1}
- return {close:()=>set(0),bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
+ return {close:()=>set(0),continuous,bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
   followMoment(i,prior){
+   if(!enabled)return;
+   // A time-only preset preserves the active camera. The close-ups on
+   // these specific rails use the clip in which they are resolved.
+   if(view===2&&i>=10&&i<=13&&available(i<12?205:207)){
+    chosen=selected=i<12?205:207;resetTime();return
+   }
+   if(view===2&&i===14){set(0);return}
+   if(view===0&&(i>=39||t>1042)&&continuous())return;
    if(selected&&chosen===selected)return;
    if(enabled&&view===2&&mode===2&&(i>=7||prior>=7)){chosen=fallback();return}
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
