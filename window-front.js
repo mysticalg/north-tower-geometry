@@ -1,0 +1,228 @@
+'use strict';
+// Detail between the fitted outlets. Time is in 30 Hz ticks, geometry in
+// metres. Nothing generated here is an additional spot in the review data.
+function windowFront(windows){
+ const {plus,diff,unit,cross}=FieldParts;
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
+ const mix=(a,b,u)=>a+(b-a)*u;
+ const directions=[[0,1,0],[1,0,0],[0,-1,0],[-1,0,0]];
+ const vertical=[0,0,1];
+ // Approximate elevations along four strips of each face, sampled left to
+ // right looking at that face, from the moving edge of the model. Invert
+ // them once at the actual storey levels. Do not sample a camera at runtime.
+ const ticks=[89,111,125,137,161,191,209,227,245,263,287,311,330,350,376];
+ const fronts=[
+  [[344,342,343,344],[330,326,326,331],[320,317,312,318],[313,309,298,309],[293,288,282,294],
+   [274,270,263,271],[260,254,250,264],[244,239,237,251],[217,218,222,232],[197,192,205,212],
+   [167,164,175,183],[117,132,134,149],[81,97,100,115],[45,43,47,50],[0,0,0,0]],
+  [[346,343,342,342],[332,327,325,326],[320,316,315,318],[309,302,306,310],[286,285,287,295],
+   [263,261,264,268],[246,247,246,255],[228,229,227,233],[204,203,204,211],[178,176,183,189],
+   [147,147,150,160],[110,112,114,128],[79,80,82,91],[40,40,42,44],[0,0,0,0]],
+  [[344,341,341,343],[327,324,325,327],[313,310,315,316],[300,298,302,303],[281,280,283,285],
+   [263,256,262,262],[249,240,247,246],[232,224,229,223],[208,202,204,202],[186,178,183,180],
+   [153,148,152,152],[118,113,116,115],[90,83,83,84],[41,39,40,42],[0,0,0,0]],
+  [[342,342,344,345],[327,326,326,329],[316,312,314,317],[304,302,301,307],[286,284,281,284],
+   [271,266,262,265],[251,244,246,250],[228,232,233,232],[206,211,211,209],[183,181,185,190],
+   [155,146,149,136],[116,104,105,119],[83,72,71,86],[42,42,42,45],[0,0,0,0]]
+ ];
+ function arrival(face,z,k){
+  const u=Math.min(3,Math.max(0,(k-6.75)/14.5)),i=Math.min(2,Math.floor(u));
+  const at=row=>mix(row[i],row[i+1],u-i);
+  let last=at(fronts[face][0]);
+  for(let j=1;j<ticks.length;j++){
+   const now=at(fronts[face][j]);
+   if(z>=now)return mix(ticks[j-1],ticks[j],(last-z)/(last-now));
+   last=now;
+  }
+  return ticks.at(-1)
+ }
+ // Ordinary bays use the 12 ft pitch. Service and transfer levels break
+ // that rhythm, so use the column schedule there instead of a fixed comb.
+ const levels=[0,6.86,13.26,14.86,18.36,21.87,24.59,29.64,32.04];
+ for(let i=0;i<=30;i++)levels.push(36.03+i*3.6576);
+ levels.push(150.1,154.61,157.96,162.67,166.94);
+ for(let i=0;i<=21;i++)levels.push(170.75+i*3.6576);
+ for(let i=0;i<=6;i++)levels.push(252.44+i*3.6576);
+ levels.push(278.73,283.24,286.59,290.84,294.96);
+ for(let i=0;i<=12;i++)levels.push(298.77+i*3.6576);
+ const roots=[],loose=[];
+ // One impulse at a bay. Use the existing north groups and west sweep
+ // directly where present, and only add the intervening edge elsewhere.
+ const direct=new Map();
+ for(const {t,z,bays} of windows.groups){
+  bays.forEach((slot,j)=>{
+   const {onset}=northFeed(t,z,slot,j);
+   direct.set('0/'+Math.round(z)+'/'+(28-slot),onset)
+  })
+ }
+ for(const [onset,z,count] of windows.wave){
+  for(let i=0;i<count;i++){
+   const {start}=westFeed(onset,z,i);
+   direct.set('3/'+Math.round(z)+'/'+(57-i),start)
+  }
+ }
+ let key=27413;
+ const pick=()=>((key=Math.imul(1664525,key)+1013904223|0)>>>0)/4294967296;
+ for(let face=0;face<4;face++){
+  const normal=directions[face],along=[-normal[1],normal[0],0];
+  for(let f=levels.length-1;f>=1;f--){
+   const height=levels[f]-levels[f-1],z=levels[f]-.49*height;
+   const service=(f>=40&&f<=42)||(f>=74&&f<=76);
+   const levelPhase=face*7.32+f*.69,drift=Math.sin(levelPhase)*1.9+2.1*(pick()-.5);
+   for(let k=0;k<58;){
+    const count=Math.min(58-k,3+Math.floor(8*pick()));
+    const a=pick(),weight=.08+1.31*a*a,delay=6.7*pick(),crossing=(pick()-.5)*1.32;
+    const from=k;
+    for(let j=0;j<count;j++,k++){
+     const u=(k-28.5)*1.034;
+     const edge=arrival(face,z,k);
+     const sector=Math.sin(.257*k+.45*levelPhase)+.64*Math.cos(.54*k-.317*levelPhase);
+     const sweep=(1.-ease((edge-215)/113))*.38+.62;
+     const lead=(.77*delay+1.76*sector+(j-count*.5)*crossing+2.25*weight-1.35)*sweep;
+     const lookup=v=>direct.get(face+'/'+Math.round(v)+'/'+k);
+     const known=lookup(z)??lookup(z-1)??lookup(z+1);
+     // The primary stream from these openings is already resolved in
+     // the local jet volume. Keep only a small, dense collar here.
+     const start=known??edge-lead+drift+4.3*(pick()-.5)+5.6*(1.-ease((edge-113)/24));
+     const scale=(.15+.86*weight)*(.41+1.04*pick())*(service?.39:1.)*(known==null?ease((edge-99)/27):.41);
+     const speed=7.29+7.7*weight+2.38*sector+7.2*pick();
+     const pos=plus(plus([0,0,z+1.33*(pick()-.5)],normal,31.59),along,u);
+     const seed=pick()*237,side=(pick()-.5)*.64,up=(pick()-.69)*.63;
+     const axis=unit(plus(plus(normal,along,side),vertical,up));
+     roots.push({start,pos,axis,normal,along,face,seed,scale,speed,duration:.24+.38*Math.min(1.55,scale)})
+    }
+    // Several adjacent ribs sometimes separate as a coherent piece.
+    // These continuations are illustrative and use their own trajectories.
+    if(!service&&f>=5&&f<87&&a>.81&&count>=4&&pick()<.054){
+     const src=roots[roots.length-count+Math.floor(count/2)];
+     const width=2+Math.floor(pick()*Math.min(4,count-2));
+     const x=(from+.5*count-29)*1.034;
+     const base=plus(plus([0,0,levels[f-1]],normal,31.7),along,x);
+     loose.push({...src,start:src.start+1.2,width,base,height:height*(1.1+.81*pick()),
+       spin:(pick()-.5)*2.41,twist:(pick()-.5)*2.2})
+    }
+   }
+  }
+ }
+ function ordered(list){
+  list.sort((a,b)=>a.start-b.start);
+  return function active(t,span,visit){
+   let i=0,j=list.length;
+   while(i<j){const m=(i+j)>>>1;if(list[m].start<t-span)i=m+1;else j=m}
+   for(;i<list.length&&list[i].start<t;i++)visit(list[i],(t-list[i].start)/30)
+  }
+ }
+ const openings=ordered(roots),sections=ordered(loose);
+ // A strip tips about its foot, then the centre continues in free flight.
+ // Integrate the outward velocity with drag. Transfer the hinge velocity to
+ // the centre at release so a spinning tip doesn't pull the foot backwards.
+ function pose(s,t){
+  const {normal,along,base,height,spin,twist}=s;
+  const release=.22,dt=Math.max(0,t-release),a=Math.min(1,t/release);
+  const tip=.64+.17*Math.sin(s.seed),angle=tip*a*a*(2.-a);
+  const flip=tip/release,fall=angle+flip*dt/(1.+dt*.39);
+  const h=height*.5,x=tip*Math.cos(tip)*h/release;
+  const drift=(1.-Math.exp(-dt*.35))/.35;
+  const carry=(1.-Math.exp(-dt*1.17))/1.17;
+  const out=h*Math.sin(angle)+x*carry+s.speed*.58*(drift-carry);
+  const down=h*Math.cos(angle)-flip*h*Math.sin(tip)*carry-4.905*dt*dt;
+  const center=plus(plus(plus(base,normal,out),vertical,down),along,spin*drift*2.8);
+  const tipAxis=plus(plus([0,0,0],vertical,Math.cos(fall)),normal,Math.sin(fall));
+  const tilt=twist*dt/(1.+.22*dt);
+  const axis=unit(plus(tipAxis,along,Math.sin(spin*dt)*.43));
+  const w=unit(cross(axis,cross(along,axis)));
+  const across=plus(plus([0,0,0],w,Math.cos(tilt)),cross(axis,w),Math.sin(tilt));
+  return {center,axis,across,outward:cross(across,axis)}
+ }
+ function steel(t,mesh,draws){
+  if(t<=88||t>500)return;
+  const first=mesh.length/9;
+  const rib=[.4,.43,.448],join=[.31,.32,.33];
+  function box(center,x,y,z,a,b,c,col){
+   // x cross y = z. Closed rectangular members have straight visible
+   // edges and a thin side even when the panel turns away from the lens.
+   const v=[];
+   for(let i=0;i<8;i++)v.push(plus(plus(plus(center,x,i&1?a:-a),y,i&2?b:-b),z,i&4?c:-c));
+   for(const [normal,corner,du,dv] of [[x,1,2,4],[y,2,4,1],[z,4,1,2]]){
+    for(let d=0;d<2;d++){
+     const k=d?0:corner,n=d?normal.map(u=>-u):normal;
+     const i=k+(d?dv:du),j=k+(d?du:dv),m=k+du+dv;
+     for(const a of [k,i,m,k,m,j])mesh.push(...v[a],...n,...col)
+    }
+   }
+  }
+  sections(t,330,(s,age)=>{
+   const {center,axis,across,outward}=pose(s,age),r=.5*s.height;
+   if(center[2]+r+s.width<0)return;
+   for(let k=0;k<=s.width;k++){
+    const u=(k-.5*s.width)*1.034;
+    const tip=r*(1.-.13*Math.sin(k*2.4+s.seed));
+    box(plus(plus(center,across,u),axis,.5*(tip-r)),across,axis,outward,.152,.5*(r+tip),.168,rib);
+   }
+   box(plus(plus(center,axis,.67*r),outward,-.04),across,axis,outward,s.width*.517+.08,.302,.156,join)
+  });
+  if(mesh.length/9>first)draws.push([first,mesh.length/9-first,1,true])
+ }
+ function breathe(t,deposit){
+  if(t<=78||t>420)return;
+  openings(t,26,(s,age)=>{
+   const {along,axis,pos,seed,scale,speed}=s;
+   if(age>s.duration)return;
+   const d=age*speed/(1.+1.28*age);
+   const run=ease(age/.102),power=scale*run*ease((s.duration-age)/.26);
+   if(power<.026)return;
+   const r=.18+(.64+.289*d+.73*ease(age/.19))*(.47+.76*scale)*run;
+   const light=[.334,.58,.44,.274][s.face]*(.94+.14*Math.sin(seed));
+   // The edge of the larger volume overtakes the collar. A parcel
+   // already outside keeps moving as the narrow source closes behind it.
+   const head=plus(plus(pos,axis,d),vertical,-3.1*age*age);
+   const flow=unit(plus(axis,vertical,-.47*age));
+   const amount=power*2.64/(1.+2.4*age*age);
+   deposit(head,flow,r,r*1.16,amount,age,seed,light);
+   if(power>.38){
+    const phase=seed+age*4.;
+    const side=plus(plus(head,along,.69*r*Math.sin(phase)),vertical,r*(.78*Math.cos(phase)+.36));
+    deposit(side,flow,r*.72,r*.84,amount*.86*ease((power-.38)/.32),age,seed+.76,light*1.19)
+   }
+   const tail=age-.16-.14*scale;
+   if(tail>.31||power<.22)return;
+   const low=tail>0?tail*speed/(1.+1.28*tail):0;
+   const middle=plus(plus(pos,axis,(.93*d+low)*.5),vertical,-1.12*age*age);
+   deposit(middle,flow,.24+.53*r,(d-low)*.61,power*1.47*ease((power-.22)/.27)*ease((.31-tail)/.22)/(1.+8*Math.max(0,tail)),age*.59,seed+4.8,.74*light)
+  })
+ }
+ function trail(t,deposit){
+  if(t<=88||t>=510)return;
+  sections(t,330,(s,age)=>{
+   const now=pose(s,age);
+   if(now.center[2]< -70)return;
+   const light=[.343,.72,.436,.314][s.face],width=s.width*.517;
+   const gap=.102,until=Math.floor(age/gap),first=Math.max(1,until-13);
+   const poses=[];
+   for(let k=first;k<=until;k++)poses.push(pose(s,k*gap));
+   // Fixed release times keep old eddies in place if the viewer scrubs.
+   for(let j=0;j<=s.width;j++){
+    const u=j*1.034-width;
+    const seed=.49*j+s.seed;
+    const a=s.height*(.31+.07*Math.sin(seed*3.1));
+    const speed=s.speed*(.45+.26*Math.sin(1.61*seed));
+    const lane=pose=>plus(plus(pose.center,pose.across,u),pose.axis,a);
+    const tip=lane(now);
+    let last=tip;
+    for(let k=until;k>=first;k--){
+     const ts=k*gap,dt=age-ts,prev=poses[k-first];
+     const p=lane(prev);
+     if(p[2]<0){last=p;continue}
+     const drag=dt/(1.+dt*5.1);
+     const off=plus(plus(p,s.normal,speed*drag),vertical,-Math.max(0,ts-.3)*5.7*drag-1.39*dt*dt);
+     const v=diff(off,last),len=Math.hypot(...v);
+     const mass=3.31*s.scale*ease(ts/.16)/(1.+dt*4.4+.37*ts*ts);
+     const r=.48+1.99*dt+.163*Math.sin(k+seed);
+     if(len>.002)deposit(plus(last,v,.5),unit(v),r,r*.76+len*.62,mass,dt,seed+k*.41,light);
+     last=off;
+    }
+   }
+  })
+ }
+ return {breathe,trail,steel}
+}

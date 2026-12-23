@@ -124,6 +124,14 @@ void main(){
  // The calibrated sections give a spatial falloff, never a visible
  // intersection. They are converted into optical depth on the view ray.
  float d=rolledBank(p,curtain(p),true);
+ // Around the projecting west corner the outer lobe reaches below
+ // the fire strip earlier than the gap on the north face closes.
+ if(tick>68.&&tick<163.&&p.x< -19.){
+  float grow=smoothstep(68.,108.,tick)*(1.-smoothstep(130.,163.,tick));
+  vec3 box=p-vec3(-34.-.107*(tick-90.),26.,348.-.38*(tick-90.));
+  float corner=length(box*vec3(1.26,.82,.72))-13.8*grow;
+  d=unionD(d,corner+6.*(1.-grow),1.65);
+ }
  if(d>9.7){color=vec4(1.,1.,1.,1.);return;}
  float sx=1.+.30*smoothstep(431.,900.,tick);
  float a=shelter(p+sun*3.,sx);
@@ -178,7 +186,7 @@ vec4 optical(vec3 p){
 `;
 const transportGL=`
 `+latticeGL+sampleVolume+`
-uniform bool followSteel;
+uniform bool followSteel,windowEdge;
 uniform vec3 brightTip;
 uniform float metresPerPixel;
 // Front-to-back integration. Steel, the antenna, the building and any
@@ -209,6 +217,12 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
  float upperTime=smoothstep(117.,169.,tick)*(1.-smoothstep(319.,422.,tick));
  stride*=1.-max(.39*attached,.15*upperTime);
 
+ // The skirt moves faster than the broad cap. Densify the outward
+ // curls near the window outlets without roughening the upper plume.
+ float turn=smoothstep(78.,106.,tick)*(1.-smoothstep(121.,148.,tick));
+ float lateFall=max(0.,tick-234.);
+ float skirt=band.y-21.-.52*max(tick-200.,0.)-.00175*lateFall*lateFall;
+ float windowTime=windowEdge?smoothstep(110.,145.,tick)*(1.-smoothstep(359.,393.,tick)):0.;
  for(int k=0;k<168;k++){
   if(s<=end||remain<.003)break;
   vec3 p=plane+front*s;
@@ -216,6 +230,19 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
   float d=(cell.r-.5)*20.;
   // Thin dust carried over the illuminated eastern return. It spreads
   // and settles in front of the curl, leaving the upper smoke distinct.
+  if(turn>.001&&p.x>13.&&p.z>284.&&p.z<365.&&p.y>17.&&d>-.9){
+   vec3 u=p-vec3(37.+.13*(tick-106.),39.,331.-.33*(tick-106.));
+   vec3 h=u/vec3(21.,16.,29.);
+   float mist=1.-smoothstep(.07,1.,dot(h,h));
+   if(mist>.001){
+    vec3 local=u+vec3(-3.9,-1.87,2.74)*t;
+    float grit=.72*roll(local*.51)+.37*noise1(local*1.14)+.96*noise1(local*.192);
+    float opticalLength=d>6.5?max(1.9,(d-3.6)*.85):stride;
+    float energy=remain*(1.-exp(-.13*min(s-end,opticalLength)*mist*turn*max(.08,.69+grit)));
+    photons+=energy*vec3(.305,.284,.264)*(.81+.43*grit);
+    remain-=energy;
+   }
+  }
   if(upperTime+attached>0.&&p.x>17.&&p.z>295.&&p.z<407.&&p.y>0.&&d>-.9){
    float lift=smoothstep(91.,181.,tick);
    vec3 u=p-vec3(45.+23.*lift,49.+2.*lift,352.+19.*lift);
@@ -278,14 +305,24 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
    edgeRelief=roll(b*.46)*2.47+noise1(b*.94)*.72;
    edge-=up*(.38+edgeRelief);
   }
+  float wallRadius=max(abs(p.x),abs(p.y));
+  float collar=windowTime*(1.-smoothstep(54.,92.,wallRadius))*(1.-smoothstep(13.,37.,abs(p.z-skirt)));
+  float fleck=0.;
+  if(collar>.01){
+   // Shear initially follows the flow out of each face, then curls
+   // down. The exposed lips and the shadows use this same displacement.
+   vec3 jet=vec3(p.xy-4.2*radial*t,p.z+.36*(329.-skirt));
+   fleck=1.41*roll(jet*.48)+.88*billow(jet*1.24)+.43*noise1(jet*2.54);
+   edge-=collar*(.61+2.74*fleck);
+  }
   float ds=min(s-end,stride+.21*clamp(edge-1.7,0.,4.));
   if(edge<3.9){
    float grain=mix(noise1(loc*1.94)+.48*noise1(loc.yzx*4.14),
                    noise1(wake*1.94)+.48*noise1(wake.yzx*4.14),running);
-   float softness=1.-.77*crest;
+   float softness=1.-max(.77*crest,.62*collar);
    float fill=1.-smoothstep(-1.9*softness,2.35*softness,edge-1.66*softness*grain);
    float concentration=max(.1,.92+.87*ridge+.83*grain+.33*body);
-   float tau=ds*concentration*fill*(.48+.18*(1.-running)+1.58*crest);
+   float tau=ds*concentration*fill*(.48+.18*(1.-running)+1.58*crest+.96*collar);
    float energy=remain*(1.-exp(-tau));
    float light=cell.g*cell.g;
    float open=cell.b;
@@ -375,6 +412,20 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
     early+=vec3(.01,.018,.033)*smoothstep(.32,.79,early.g);
     lit=mix(lit,early,crest);
    }
+   if(collar>.01){
+    vec4 facing=optical(p+sunDir*2.03);
+    float nose=clamp(.28+6.81*(facing.r-cell.r)+.74*fleck,0.,1.);
+    float forward=light*(.31+.81*nose)*(.38+.57*rim);
+    vec3 tint=sky*(.59+.25*rim+.13*nose)+vec3(.67,.568,.48)*forward;
+    lit=mix(lit,tint*(.79+.26*nose+.21*fleck+.48*grain),collar);
+   }
+   // Skylight falls off underneath the eastern shoulder while it still
+   // overlaps the facade. The lit upper bank stays above this shadow.
+   float shade=attached*smoothstep(22.,31.,p.x)*(1.-smoothstep(44.,57.,p.x));
+   shade*=1.-smoothstep(325.,344.,p.z);
+   lit=mix(lit,vec3(.087,.092,.098)+lit*vec3(.295,.30,.307),shade);
+   float wrap=turn*smoothstep(25.,35.,-p.x)*(1.-smoothstep(49.,66.,-p.x));
+   lit=mix(lit,vec3(.085,.114,.141)+lit*.29,wrap*(1.-smoothstep(336.,368.,p.z)));
    // Warm reflected light from the surrounding dust. Restrict it to
    // this material and roll it off on highlights close to white.
    float bounce=clamp(1.-abs(lit.g-.41)*1.93,.0,1.);
@@ -2750,7 +2801,7 @@ function releaseField(gl,program){
  };
 }
 
-function fineWakePass(gl,program,setupBuffer,data){
+function fineWakePass(gl,program,setupBuffer,data,facade){
  const vs=`#version 300 es
 `+common+`
 uniform vec4 lattice;
@@ -2853,7 +2904,7 @@ void main(){
  const sections=[
   // part, onset, lanes, x bounds, y bounds, relative density, width
   [0,121,10,.32,14.1,1.1,7.5,.86,1.07],
-  [1,174,6,-2.5,2.5,-.51,.53,1.14,.81],
+  [1,174,6,-2.5,2.5,-.51,.53,.88,.91],
   [2,153,9,.44,9.8,-4.32,4.33,.83,.96],
   [3,185,6,.29,7.32,4.9,14.,.73,1.13],
   [4,153,3,-.17,.18,1.8,6.9,.46,.68],
@@ -2929,9 +2980,15 @@ void main(){
    const pulse=.27*stamp+.87*Math.sin(stamp*.078+s);
    const phase=s+pulse*.65;
    const gain=smooth01((stamp-track.start)/13)*smooth01((a[2]-.3)/7);
-   const strength=gain*flow*lane.power*(.93+.37*Math.sin(phase)+.1*Math.cos(phase*2.5));
+   // The narrow B strip turns almost edge-on. Dust leaves its two
+   // shoulders unevenly. Once detached, these packets turn much more
+   // slowly than the front edge of the steel.
+   const breadth=i===1?Math.abs(face.x[2]):0;
+   const pulseB=i===1?.47*Math.sin(.39*stamp+lane.side)+.31*Math.cos(.67*stamp+.28*s)+.22*Math.sin(.23*stamp+s):0;
+   const rate=i===1?(.32+1.16*smooth01(.34+1.21*pulseB))*(1.+.2*breadth*lane.side):1.;
+   const strength=gain*flow*rate*lane.power*(.93+.37*Math.sin(phase)+.1*Math.cos(phase*2.5));
    const light=(i===13?.356:.355)+.124*Math.max(-.54,.84*radial[0]+.53*radial[1])+.082*Math.cos(s+phase*.51);
-   parcels.push({a,v,flow,strength,light,lane,radial,fall,
+   parcels.push({a,v,flow,strength,light,lane,radial,fall,pulseB,breadth,
      seed:s+stamp*.732,baseAngle:s+.25*Math.sin(pulse),turn:.47+.38*Math.cos(phase),
      size:lane.size*(.91+.27*Math.sin(phase)+.13*Math.cos(pulse*1.46+s)),
      length:.79+.22*Math.sin(phase*2.14),gust:1.31+4.57*Math.sin(.81*s),
@@ -2974,6 +3031,22 @@ void main(){
     const dx=-v[0]+.27*spin*arc,dy=-v[1]+.31*spin*roll;
     const norm=1/Math.sqrt(dx*dx+dy*dy+fall*fall);
     direction[0]=dx*norm;direction[1]=dy*norm;direction[2]=fall*norm;
+    if(track.i===1){
+     const join=spin*(.68+.39*b.breadth);
+     const puff=r*(1.13+.47*b.pulseB);
+     center[0]+=.94*side*join+1.15*spin*b.lift;
+     center[2]+=spin*.83*b.pulseB;
+     const lightB=(.673+.217*arc+.194*b.pulseB)*light;
+     const density=tau/(1.+.36*dt);
+     deposit(center,direction,puff,.65*l,density,dt,b.seed,lightB);
+     if(b.pulseB>-.28){
+      center[0]+=puff*side*(.61+.29*roll);
+      center[1]+=puff*(.64+.28*b.lift);
+      center[2]+=puff*arc*.64;
+      deposit(center,direction,puff*.54,.64*l,density*.8,dt,lane.s+.33*stamp,lightB+.094);
+     }
+     continue;
+    }
     deposit(center,direction,r,l,tau,dt,b.seed,light);
     if(fragment)continue;
     const reach=spin*lane.size*(6.31+4.78*dt);
@@ -2991,9 +3064,13 @@ void main(){
  }
  return function draw(opts,use,depthBuffer,pitch,dim,tiles,origin){
   const {axes,t}=opts;
-  if(!opts.trails||opts.isolated||opts.original||!opts.showHeads||t<=121||t>=675)return;
+  if(opts.isolated||opts.original||t<=78||t>=675)return;
   count=0;eye=[axes[2],axes[5],axes[8]];
-  for(const track of tracks)shed(t,track);
+  if(opts.trails&&opts.showHeads){
+   if(t>121)for(const track of tracks)shed(t,track);
+   if(opts.windows&&!opts.hideJets)facade.trail(t,deposit)
+  }
+  if(opts.windows&&!opts.hideJets)facade.breathe(t,deposit);
   if(!count)return;
   order.length=count;
   order.sort((a,b)=>depth[a]-depth[b]);
@@ -3724,7 +3801,8 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
   bw=bh=0;gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   return false;
  }
- const fineWakes=fineWakePass(gl,program,setupBuffer,data);
+ const facade=windowFront(data.windows);
+ const fineWakes=fineWakePass(gl,program,setupBuffer,data,facade);
  const accents=trailPass(gl,program,setupBuffer,data);
  const drift=Spire.dust(gl,program,setupBuffer,common,data.spire);
  const structure=Spire.mount(gl,program,setupBuffer,common,data.spire);
@@ -4164,6 +4242,7 @@ function registerRim(t,u){
    let a=opts.isolated||opts.persistent?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/loss);
    draws.push([from,mesh.length/9-from,a*a*(3.-2.*a),!opts.isolated&&(!opts.marked||!rows[k])]);
   });
+  if(opts.showHeads&&!opts.original&&opts.windows&&!opts.hideJets)facade.steel(t,mesh,draws);
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected,opts.persistent,opts.persistent&&span/canvas.height>.105);
   if(opts.showHeads&&!opts.original&&t>=firstPlate){
    if(banksVisible)plates.add(mesh.length/9);
@@ -4265,6 +4344,7 @@ function registerRim(t,u){
    gl.uniform4f(u.lattice,resolution,tiles,pitch,origin);
    gl.uniform1f(u.metresPerPixel,span/canvas.height);
    gl.uniform1i(u.followSteel,opts.through?1:0);
+   gl.uniform1i(u.windowEdge,opts.windows&&!opts.hideJets?1:0);
    composite();
    fineWakes(opts,use,back[1],pitch,resolution,tiles,origin);
    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,planes[0]);
