@@ -1510,12 +1510,8 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
   // Directions and lengths follow the separable ribs in the northern and oblique records.
   // The occluded arc interpolates the silhouette, not an identification of individual pieces.
   const branches=[[-10,1.01,.82],[4,1.01,.49],[18,1.08,.86],[29,.94,.68],[42,.98,.45],[57,1.04,.57],[73,1.07,.31],[86,1.10,.24],[103,.95,.38],[119,.88,.52],[138,.92,.43],[155,.99,.83],[172,1.01,.58],[190,.95,.7],[209,1.0,.44],[226,.96,.63],[241,.95,.95],[260,1.03,.50],[275,1.05,.38],[292,1.02,.74],[302,1.05,.91],[318,.97,.56],[333,1.02,.8]]
-  // The continuous bank follows the receding façade. Only the
-  // separately tracked wakes run far below it at the start of the fall.
-  const bank=original?0:smooth01((frame-143)/74)*(1.-smooth01((frame-357)/75));
-  const foot=rimCorner(n)-19.*(1.-smooth01((frame-214)/113));
   const leading=original?0:smooth01((frame-268)/61)*(1.-smooth01((frame-395)/57));
-  const retraction=bank*(1.-smooth01((frame-305)/89));
+  const retraction=original?0:smooth01((frame-143)/74)*(1.-smooth01((frame-305)/89));
   for(let j=0;j<branches.length;j++){
    let [theta,size,fall]=branches[j],a=theta*rad,l=age-.06-.94*rnd(j+20)
    if(l<=0)continue
@@ -1527,20 +1523,17 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
    const rim0=knot([[0,0],[4.5,0],[6.3,4],[8.4,6],[10.33,4],[11.53,13.2]],t)[0]
    const rim=rim0+(crestAt(n)-top-rim0)*smooth01((n-310)/28)
    const arch=.25+.75*smooth01((t-5.75)/3.1)
-   let z0=top+rim-(.11+.13*rnd(j+9))*(top-mid)*(1-.84*arch)-width*.79+fac*(rnd(j+83)-.5)*18
+   const z0=top+rim-(.11+.13*rnd(j+9))*(top-mid)*(1-.84*arch)-width*.79+fac*(rnd(j+83)-.5)*18
    const cutback=retraction*(1.-smooth01((Math.abs(theta-8.)-7.)/27.));
    const westSide=smooth01((-Math.sin(a)-.63)/.34);
    const xWest=westSide*smooth01((n-76)/34)*(1.-smooth01((n-169)/72))*7.2;
-   z0-=cutback*width*(.74+.27*Math.sin(j*2.7));
-   let drop=fall+(1-fall)*.51*smooth01((t-8.65)/4.55)
-   let dz=Math.max(6,z0-mid+(mid-bottom)*drop-width*.64)
-   if(bank>0){
+   // Both builds use the 13:52 descent. The corner highlight locates
+   // one opening, not the ends of all 23 independently moving branches.
+   const drop=fall+(1-fall)*.51*smooth01((t-8.65)/4.55)
+   const dz=Math.max(6,z0-mid+(mid-bottom)*drop-width*.64)
+   const inset=cutback*width*(.74+.27*Math.sin(j*2.7));
+   if(retraction>0){
     const east=.5+.5*Math.sin(a),north=.5+.5*Math.cos(a);
-    const end=foot+width*.34+26.*(.58-fall)+5.*Math.sin(4*a+.3)-7.*(1.-north);
-    // Stay on the same falling path through contact. Blending back to
-    // the interior depth before then pulled neighbouring tips together.
-    const follow=Math.max(bank,leading);
-    dz+=follow*(Math.max(7.,z0-end)-dz);
     reach-=retraction*(.94+.18*east)*(.61+.39*north)*(.17*main+2.);
    }
    let u0=31.8/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))
@@ -1564,7 +1557,6 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
     let s=k/count
     let wave=1.36*(l+1.65*(1-Math.exp(-ageAfter/1.65)))-5.1*s+j*3.11
     let r=width*(.92+.18*Math.sin(4.4*s+.31*j)+.084*Math.cos(wave))*(1-.69*s*s*s*s)
-    r*=1.+bank*s*s*(.10+.83*s*s);
     r*=1.-cutback*.27*(1.-s*s);
 
     let rho=f0+(reach-f0)*Math.sin((.01+s*.94)*1.54)+r*.17*Math.sin(9*s+j)
@@ -1585,7 +1577,7 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
      const roll=smooth01((s-.08)/.41)*(1.-smooth01((s-.72)/.28));
      rho-=xWest*(.35+.65*roll);
     }
-    let h=z0-dz*s*s+r*.14*Math.sin(s*8+2*j)
+    let h=z0-dz*s*s+r*.14*Math.sin(s*8+2*j)-inset*(1.-s*s)
     let turn=0,under=0;
     if(curlAge>0.){
      const v=(s-lip)/run,cap=Math.exp(-v*v);
@@ -1598,14 +1590,16 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
      psi+=.08*turn*shoulder;
      r*=1.+.14*turn-.14*under;
     }
-    const narrow=original?0:(1.-.83*bank)*smooth01((s-.38)/.62);
+    const narrow=original?0:smooth01((s-.38)/.62);
     const taper=1.-narrow*(.13+.095*rnd(j+341)+.13*smooth01((s-.9)/.1));
     let sizeAt=r*(taper+.063*narrow*Math.sin(j*2.4+17.*s+.91*wave));
+    // Anchor the narrowing underside on the shared path (h - r).
+    h+=sizeAt-r;
     if(leading>0&&s>.68){
      // Sharpen along the swept curve. Move the centre into the space
      // vacated by the rounded end, keeping the leading height intact.
      const u=Math.max(0,1.-(1.-s)/(.24+.08*rnd(j+67)));
-     const trim=leading*u*u*(.91-.12*rnd(j+327));
+     const trim=leading*u*u*(.42-.12*rnd(j+327));
      const lead=sizeAt*trim;
      h-=lead;
      rho+=lead*(.13+.25*fall);
@@ -1650,9 +1644,9 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
       const streak=Math.min(r*.55,2.25+.127*r)*(.9+.25*rnd(111+j));
       rad0+=(streak*(1.+.18*Math.sin(curl)+.083*Math.cos(2.26*curl))*(1.-.23*q*q)-rad0)*smooth01(q/.42);
       ang=psi+(ang-psi)*(.45+.34*rnd(j+79))+.014*q*Math.cos(.83*curl);
-      ang+=.57*bank*(psi-ang);
+      ang+=.57*retraction*(psi-ang);
       dist=rho+sizeAt*(.55+.53*q+.113*Math.sin(curl))+
-       q*q*(1.+3.6*rnd(j+120))*fac-bank*q*(.38*sizeAt+3.)
+       q*q*(1.+3.6*rnd(j+120))*fac-retraction*q*(.38*sizeAt+3.)
      }
      let X=dist*Math.sin(ang),Y=dist*Math.cos(ang),H=h+q*9
      puff(X,Y,H,rad0,strand)

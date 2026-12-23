@@ -57,7 +57,7 @@ uniform float westTail,westDensity;
 
 uniform vec4 frameRidges[30];
 uniform vec3 plumeTip,shadowTip;
-uniform float earlyRim,bankWeight;
+uniform float earlyRim;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
 uniform float joinZ;
@@ -322,7 +322,12 @@ float rimHeight(vec3 p,float d,float relief){
   float edge=(255.*textureLod(openingEdge,uv,0.).r-128.)*openingScale.w;
   float prev=-21.3+clamp(u,-31.,31.)*.156;
   float z=(band.y+mix(prev,edge,smoothstep(161.,218.,tick)))*w-openProjection.y*v;
-  float flank=smoothstep(-80.,-30.,u)*(1.-smoothstep(54.,119.,u));
+  // The visible flutes constrain the opening between the two rolls.
+  // Outside the face let the curtain descend on its own track.
+  vec2 span=vec2(25.,33.);
+  vec2 phase=clamp(vec2(u+54.,86.-u)/span,0.,1.);
+  vec2 weights=phase*phase*(3.-2.*phase);
+  float flank=weights.x*weights.y;
   float chamfer=smoothstep(20.,34.,u)*smoothstep(157.,206.,tick);
   float deep=smoothstep(-28.-40.*chamfer,12.-38.*chamfer,p.y)*(1.-smoothstep(118.,166.,p.y));
   float enter=smoothstep(111.,161.,tick);
@@ -348,8 +353,8 @@ float rimHeight(vec3 p,float d,float relief){
   // On the far return a metre of horizontal motion can cross
   // several metres of the lower envelope. Convert its vertical gap
   // to distance along the normal before stepping through the fold.
-  float phase=clamp((u+80.)*.02,0.,1.);
-  float slope=.12*phase*(1.-phase)*deep*enter*(gap+ripple-below);
+  vec2 derivative=6.*phase*(1.-phase)/span;
+  float slope=(derivative.x-derivative.y)*deep*enter*(gap+ripple-below);
   normalScale=inversesqrt(1.+.64*slope*slope);
   low=max(low,mix(below,gap+ripple,flank*deep*enter));
   if(tick>249.&&p.x<5.&&p.y>0.){
@@ -625,19 +630,8 @@ float curtain(vec3 p){
   float f=smoothstep(1.8,6.,t);
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
-  if(!originalCloud){
-   // The interior descends with the lower edge. Round only the outside
-   // of its foot, leaving the deep, rolling layer behind the fingers.
-   float reach=max(0.,length(q)-21.);
-   float interior=smoothstep(4.7,7.25,t)*(1.-smoothstep(15.,20.,t));
-   float rise=interior*(.12+.23*smoothstep(24.,78.,reach))*(band.y-band.z);
-   float toe=band.z+mix(4.,14.,f)+rise+.007*reach*reach;
-   // Keep the broad infill above the two separate folds around A and C.
-   float bank=earlyRim-36.+.29*(p.x-42.)-.143*p.y;
-   float east=smoothstep(10.,39.,p.x)*(1.-smoothstep(22.,63.,p.y));
-   float lift=max(0.,bank-toe)*east*bankWeight;
-   core=both(core,toe+lift-p.z,7.+6.*interior);
-  }
+  // Keep the 13:52 lower band on the walls. Only rimHeight opens
+  // the local recesses where the recordings still show the façade.
   if(core<18.){
    // Where the descending infill meets the hollow, keep the same
    // grain moving over the outside. The strongest coarse displacement
@@ -3008,11 +3002,7 @@ function registerRim(t,u){
   }
   const weight=Math.min(1,Math.max(0,rise),Math.max(0,(479-t)/65));
   gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
-  if(!opts.original){
-   gl.uniform1f(u.earlyRim,rimCorner(t));
-   const w=Math.max(0,Math.min(1,(t-151)/55,(379-t)/52));
-   gl.uniform1f(u.bankWeight,w*w*(3-2*w));
-  }
+  if(!opts.original)gl.uniform1f(u.earlyRim,rimCorner(t));
   const arc2=data.scene.counterArc;
   const loc=Math.max(0,Math.min(arc2.last-arc2.first,t-arc2.first)),ix=Math.floor(loc);
   const edge=FieldParts.blend(arc2.samples[ix],arc2.samples[Math.min(arc2.samples.length-1,ix+1)],loc-ix);

@@ -65,7 +65,9 @@ Use **B** or the **Cloud model** buttons in Overview to switch models at the cur
 
 In the street-level view, separate streams cross the north and west walls beneath the roof. The upper streams move with the roof, while the lower ones originate along the shaft. The orange patch on the west face is a brightness feature. Its depth in the smoke is an estimate.
 
-The main curtain follows 23 branches. At each sample, 39 positions on each branch describe the arc from the high shoulder to the falling end. Detailed sweeps a changing radius between consecutive positions in three dimensions, including the thinner side streaks. The rounded caps curl outward at different rates, leaving recesses between the lit edges. The branches move independently of the visibility of individual pieces.
+The two builds share the 13:52 descent of the dense interior and the individual vertical paths of 23 falling branches. Each branch has 39 samples from the high shoulder to the falling end. Detailed sweeps a changing radius between them and keeps the leading edge on its path as the tip narrows. The rounded caps curl outward at different rates. The visible edge can still differ between builds, especially where the recordings show exposed ribs at the northwest corner.
+
+To compare their progress, [start at 8.50 seconds with a fixed camera](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=2&t=255&speed=0.5&quality=native&az=55&el=-4&orbit=1&focus=0,0,174,470,0,0,0&roofs=0&footage=0). Press **B** to switch builds without changing the time or viewpoint.
 
 In the [west view at 9.50 seconds](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=22&t=285&speed=0.25&quality=native&source=35&layout=side), look for the narrow trail above G and the light catching the bend in H. The dust around the ribs shares their motion. The gaps, shading and amount of obscuring dust are estimates.
 
