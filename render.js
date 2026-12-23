@@ -2535,20 +2535,22 @@ void main(){
  vec3 q=B*(xyz-target);
  vec4 p=project(q);
  vec2 side=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
- // Give only the short exposure highlights a readable core at wide zoom.
- float minimum=pigment.a<0.?max(1.95*pixel.y,pixel.x*(sizeAlpha.z>0.?3.7:2.)):pixel.y;
- float r=max(sizeAlpha.x,minimum*p.w/scale.y);
- // A subpixel streak stays a small point at wide scales. Stretch only
- // the resolved portion, otherwise an elongated glint spans city blocks.
- float aspect=max(.1,abs(pigment.a));
+ // Keep the distant signal inside a two-CSS-pixel square. A physical
+ // radius by itself can disappear at skyline scale, and stretching a
+ // minimum-sized sprite by the source aspect can make it much too large.
+ float aspect=max(.1,abs(pigment.a)),detail=1.;
+ float r=max(sizeAlpha.x,(pigment.a<0.?1.95:1.)*pixel.y*p.w/scale.y);
  if(pigment.a<0.&&pixel.x>0.){
-  float fill=smoothstep(.24,1.1,sizeAlpha.x/r);
-  aspect=mix(clamp(aspect,.91,1.23),aspect,fill);
+  float metre=pixel.x*p.w/scale.y;
+  detail=smoothstep(1.85,6.2,1./metre);
+  float large=max(sizeAlpha.x,(sizeAlpha.z>0.?17.575:9.5)*metre);
+  r=mix(metre,large,detail);
+  aspect=mix(1.,aspect,detail*smoothstep(.24,1.1,sizeAlpha.x/large));
  }
  vec2 stretch=vec2(aspect,1.);
  p.xy+=side*scale*r*stretch;
  gl_Position=p;coord=side;
- dye=pigment;params=vec4(r,sizeAlpha.yzw);
+ dye=pigment;params=vec4(r,sizeAlpha.yz,detail);
 }
 `;
  const fs=`#version 300 es
@@ -2559,14 +2561,22 @@ out vec4 color;
 uniform vec2 optical;
 void main(){
  float r2=dot(coord,coord);
+ if(dye.a<0.&&params.w<=.001){
+  // Both triangles together cover just the core. No halo or rim here.
+  if(params.z>0.||optical.y<0.)discard;
+  gl_FragDepth=gl_FragCoord.z;
+  color=vec4(dye.rgb,params.y);
+  return;
+ }
  if(r2>=1.)discard;
  float h=sqrt(1.-r2);
  gl_FragDepth=gl_FragCoord.z-(params.x*h+optical.x)/4800.;
  if(dye.a<0.){
   float f=.81*exp(-10.2*r2)+.19*exp(-3.41*r2);
+  f=params.z>0.?f*params.w:mix(1.,f,smoothstep(0.,.21,params.w));
   if(optical.y<0.){
    float rim=smoothstep(.034,.155,r2)*(1.-smoothstep(.16,.49,r2));
-   color=vec4(.105,.132,.16,.73*rim*params.y);
+   color=vec4(.105,.132,.16,.73*rim*params.y*params.w);
   }else color=vec4(dye.rgb,params.y*f);
  }else{
   float k=params.z;
@@ -2592,7 +2602,7 @@ void main(){
  // Two early peaks are the same moving highlight in different views.
  // Interpolate its centre and principal direction in 3D. The apparent
  // contrast differs between exposures, including where the mark fades.
- function turningHighlight(track,t,eye,recording,allAngles){
+ function turningHighlight(track,t,eye,recording,allAngles,pixelsPerMetre){
   const u=t-track.first,k=Math.floor(u);
   if(k<0||k+1>=track.rows.length)return;
   const view=track.views.indexOf(recording);
@@ -2606,11 +2616,14 @@ void main(){
   const left=a[6]+f*(b[6]-a[6]),right=a[7]+f*(b[7]-a[7]);
   const power=allAngles?Math.max(left,right):gain*((1.-toward)*left+toward*right);
   const tint=[.964,.982,1.];
+  const resolve=allAngles?ease((pixelsPerMetre-1.85)/4.35):1;
+  if(resolve<1)seed(center,1.36,power*(1.-resolve),0,tint,-1);
+  if(!resolve)return;
   for(let j=-3;j<=3;j++){
    const pos=plus(center,arm,j*.56);
-   seed(pos,1.36,power*(.56-.021*j*j),0,tint,-1);
+   seed(pos,1.36,power*resolve*(.56-.021*j*j),0,tint,-1);
   }
-  seed(center,3.12,power*.145,0,tint,-1)
+  seed(center,3.12,power*.145,1,tint,-1)
  }
  function streak(t,row,index,gain){
   const track=data.parts.tipTrails[index-10];
@@ -2714,7 +2727,7 @@ void main(){
   const clock=t+30*(opts.leadTime||0),overlay=opts.allAngles;
   const glints=opts.glints&&(!opts.original||overlay);
   const turn=glints&&data.parts.turningGlint;
-  if(turn)turningHighlight(turn,clock,eye,opts.recording,overlay);
+  if(turn)turningHighlight(turn,clock,eye,opts.recording,overlay,height/(opts.span*(opts.pixelRatio||1)));
   if(glints)for(const sample of data.parts.glints||[]){
    const n=sample[0],source=sample[1],dt=clock-n;
    if(n>clock+2.)break;
@@ -2761,7 +2774,7 @@ void main(){
   if(points.length){
    // The marker floor is in CSS pixels so changing resolution or backing
    // away cannot erase a peak. Parent and halo keep distinct diameters.
-   gl.uniform2f(u.pixel,overlay?9.5*(opts.pixelRatio||1)/height:0,2.75/height);
+   gl.uniform2f(u.pixel,overlay?2*(opts.pixelRatio||1)/height:0,2.75/height);
    if(overlay){
     gl.disable(gl.DEPTH_TEST);
     // Subtle contrast on pale skies and sunlit dust. Draw all backings
