@@ -33,7 +33,8 @@ const cameraRay=`
  float depthScale=dot(front,vec3(0.,0.,1.)*B);
  vec3 plane=target+vec3(xy,0.)*B;
 `;
-const surfaceFS=`#version 300 es
+const surfaceFS=trace=>`#version 300 es
+${trace?'#define TRACE':''}
 `+common+`
 precision highp sampler3D;
 uniform float tick,t,blendN,stepSize,crest;
@@ -41,10 +42,7 @@ uniform vec2 res;
 uniform vec3 band;
 uniform sampler2D jetsA,jetsB;
 uniform vec4 jetGrid,jetBox;
-uniform bool fineJets,dispersing,joined;
-uniform vec4 sweepBox;
-uniform sampler2D sceneColor;
-uniform highp sampler2D sceneDepth;
+uniform bool fineJets;
 uniform bool warm;
 uniform sampler3D lightA,lightB;
 uniform float jetExposure;
@@ -58,8 +56,8 @@ uniform vec4 frameRidges[30];
 uniform vec3 plumeTip,shadowTip,capCenter;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
-uniform float joinZ,cornerZ;
-uniform float wallRim[13];
+uniform float joinZ;
+uniform float cornerZ;
 uniform vec4 cornerMark,westRoll;
 uniform int flags,probeCount;
 uniform bool originalCloud;
@@ -84,7 +82,16 @@ float field(vec3 coord,vec4 grid,sampler2D before,sampler2D after){
  }
  return mix(d.x,d.y,fract(z));
 }
+// Keep the ray search independent of the material shader. WebGL 2
+// integer attachments preserve full precision without float extensions.
+uniform int rowOffset;
+#ifdef TRACE
+layout(location=0) out highp uvec4 surfaceData;
+layout(location=1) out highp uvec4 lightingData;
+#else
+uniform highp usampler2D surfaceTex,lightingTex;
 out vec4 color;
+#endif
 const vec3 sun=vec3(.557,.296,.776);
 `+cloudNoise+`
 float detail(vec3 p){
@@ -259,7 +266,33 @@ float downwind(vec3 p,vec2 w,vec3 fast){
  }
  return d*.54;
 }
+// A common rising flow carries the crown and the chimney after the
+// final calibrated section. Upper material travels farther downwind.
+vec3 chimneySample(vec3 p){
+ float elapsed=(tick-1042.)/30.;
+ if(elapsed<=0.)return p;
+ float age=1.-exp(-elapsed/62.);
+ float height=smoothstep(130.,750.,p.z);
+ float transport=age*height;
+ p.xy-=vec2(170.,-112.)*transport;
+ // The lower portion of the column broadens above the roofs.
+  float base=smoothstep(76.,215.,p.z)*(1.-smoothstep(360.,633.,p.z));
+  p.xy/=1.+age*(1.1+.25*height+.97*base);
+ p.z=(p.z-100.)/(1.+age*.49)+100.;
+ vec3 q=p*.022+vec3(.093,-.057,-.065)*elapsed;
+ return p+transport*vec3(21.*noise1(q),19.*noise1(q.yzx),26.*noise1(q.zxy));
+}
+// The far end is ray-integrated while the dense end uses a surface
+// normal. They share a late colour response across that boundary.
+vec3 weather(vec3 lit,float z,bool gray){
+ if(tick<=1042.)return lit;
+ float age=1.-exp(-(tick-1042.)/1380.);
+ float low=1.-smoothstep(140.,580.,z);
+ vec3 muted=mix(vec3(.56,.56,.55),vec3(.69,.68,.65),low);
+ return mix(lit,mix(vec3(dot(lit,vec3(.27,.58,.15))),muted,.27),age*(gray?.96:.82));
+}
 float plume(vec3 p){
+ p=chimneySample(p);
  vec2 w=windFrame(p.xy);
  vec3 slow=p-vec3(2.04,-1.42,-1.21)*t;
  vec3 fast=p-vec3(6.17,-4.18,.23)*t;
@@ -311,7 +344,7 @@ float tipDistance(vec3 p,float d,float relief){
   float h=clamp(dot(q,axis),1.83,24.);
   vec3 local=q-axis*h;
   local.x+=.34*noise1(q*.33);
-  float shell=length(local*vec3(1.,.65,.74))-(1.09+.129*h+.32*noise1(q*.84));
+  float shell=length(local*vec3(1.,.65,.74))-(.78+.105*h+.48*noise1(q*.84));
   float edge=-lowerLip(p)+.044*dot(local.xy,local.xy);
   float shape=both(shell-.26*relief,edge,.72);
   float connect=innerEdge.w*(1.-smoothstep(15.,24.,length(q)));
@@ -413,34 +446,32 @@ vec3 eastSection(vec3 p){
 
 // Reuse the window field for the late outer branches. The sampling
 // pitch is the same as the solid dust. Only the number of slices differs.
-float sheet(vec3 uvw){
- uvw.z*=grid.y/jetGrid.y;
- if(uvw.z>.996)return 9.88;
- return (field(uvw,jetGrid,jetsA,jetsB)*255.-128.)*(2.65/34.);
-}
 float curtain(vec3 p){
+ p=chimneySample(p);
  float sx=1.+.30*smoothstep(431.,900.,t*30.);
  float outside=max(length(p.xy)-max(89.,min(t,14.)*11.+68.)*sx,max(p.z-426.,band.z-61.-p.z));
  if(outside>14.)return outside;
  vec2 sampleXY=(!originalCloud&&tick>391.&&tick<690.)?foldSample(p):p.xy;
  vec3 uvw=clamp((vec3(sampleXY/sx,p.z)/2.65+vec3(78.,78.,3.))/vec3(156.,156.,164.),vec3(.0035),vec3(.9965));
- float d=dispersing?sheet(uvw):(field(uvw,grid,sliceA,sliceB)*255.-128.)*(2.65/34.);
- // Preserve the combined surface and its shadow at the handoff. The
- // independent layer is still opaque when the duplicate leaves the field.
- if(joined){
-  float bias=.41*smoothstep(448.,455.,tick)+21.*smoothstep(468.,494.,tick);
-  d=min(d,sheet(uvw)+bias);
- }
+ float d=(field(uvw,grid,sliceA,sliceB)*255.-128.)*(2.65/34.);
  d=max(d,outside);
  float descent=max(246.94-crest,0.);
  float zcut=max(p.z-band.x+descent,band.z-p.z);
- if(!dispersing&&t>1.77&&t<21.&&zcut<17.&&(flags&8)==0){
+ if(t>1.77&&t<21.&&zcut<17.&&(flags&8)==0){
   vec4 width=textureLod(profile,vec2((clamp(p.z+descent,0.,450.)*.5+.5)/226.,(min(tick,420.)+.5)/421.),0.)*255.;
   vec2 q=p.xy+vec2(1.,1.4)*min(5.,max(0.,t-2.));
   vec4 planes=abs(vec4(dot(q,vec2(-.956,-.292)),dot(q,vec2(-.588,.809)),dot(q,vec2(.253,.967)),dot(q,vec2(.682,.731))))-width;
   float l=max(max(planes.x,planes.y),max(planes.z,planes.w));
   float f=smoothstep(1.8,6.,t);
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
+  // In the west and north cameras the falling rolls separate below
+  // the interior. The continuous bank ends several floors higher.
+  if(!originalCloud){
+   float spread=smoothstep(139.,230.,tick)*(1.-smoothstep(277.,383.,tick));
+   float face=.69+.31*smoothstep(4.,35.,max(p.y,-p.x));
+   float bank=band.z+(band.y-band.z)*spread*face*(.51+.052*sin(.18*p.x+.13*p.y+t));
+   zcut=max(zcut,bank-p.z);
+  }
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
   // Both builds carry the lower edge down the wall with the same band.
   // Resolve opaque dust first. A visible jet or an exposed rib in one
@@ -531,6 +562,24 @@ float curtain(vec3 p){
   }
  }
  d=lowerStrands(p,d);
+ // Follow the visible northwest corner with a rolled, opaque underside.
+ // The recess joins the lower edge of the parent curtain as it descends.
+ if(!originalCloud&&tick>134.&&tick<383.){
+  float reach=smoothstep(134.,202.,tick)*(1.-smoothstep(322.,383.,tick));
+  float run=p.y-31.;
+  float lateral=p.x+30.7+.405*run;
+  float across=length(vec2(lateral,.23*run));
+  float curl=smoothstep(1.3,10.,across);
+  float eddy=3.9*sin(lateral*.41+run*.15+t)+2.6*sin(run*.6-.9*t);
+  float slope=.29*run+1.08*(sqrt(lateral*lateral+13.)-3.606)+curl*eddy;
+  float arch=cornerZ+3.*smoothstep(247.,273.,tick)-slope-1.35*max(0.,-run);
+  float limit=mix(band.z-59.,min(joinZ-4.,arch),reach);
+  if(limit>p.z-18.){
+   vec3 q=vec3(p.xy,p.z-band.y);
+   limit+=reach*smoothstep(1.,11.,across)*(12.8*roll(.29*q)+4.7*noise1(q*.92)+2.*detail(q*1.78));
+   d=both(d,(limit-p.z)*.42,5.6);
+  }
+ }
  if(!originalCloud&&tick>180.&&tick<363.&&p.y>31.&&p.x<0.){
   // The upper grid turns out of the bank before the lower trail
   // reaches the roofs. The space under its lip is open on both sides.
@@ -564,7 +613,9 @@ float curtain(vec3 p){
 float nearSample(sampler2D atlas,vec2 u,vec2 v,float f){
  return mix(textureLod(atlas,u,0.).r,textureLod(atlas,v,0.).r,f);
 }
+uniform vec2 groundScale;
 float groundCloud(vec3 p){
+ p/=groundScale.xxy;
  vec3 box=vec3(abs(p.xy),p.z)-lowBound;
  float outer=max(max(box.x,box.y),max(box.z,-p.z-4.));
  if(outer>19.)return outer;
@@ -575,7 +626,7 @@ float groundCloud(vec3 p){
  vec2 v=(uv+vec2(mod(k+1.,8.),floor((k+1.)/8.)))/vec2(8.,lowGrid.z);
  float a=nearSample(lowA,u,v,fract(h));
  if(lowGrid.w>.00001)a=mix(a,nearSample(lowB,u,v,fract(h)),lowGrid.w);
- float d=max((a-.5)*56.,outer);
+ float d=max((a-.5)*56.,outer)*groundScale.y;
  if(d<20.){
   float age=max(0.,t-10.13);
   float rise=smoothstep(10.15,14.,t);
@@ -590,8 +641,15 @@ float groundCloud(vec3 p){
   flow=mix(flow,vec3(1.,-.35,3.1),nearWall);
   float toe=1.-smoothstep(14.,112.,p.z);
   vec3 foot=vec3(radial*(13.3-.35*min(age,22.)),1.2);
-  vec3 move=p-flow*(t-23.8);
-  vec3 trail=p-foot*(t-21.2);
+  float then=min(t,1042./30.);
+  float elapsed=t-then;
+  // Advect all heights of a roll together. A velocity gradient through
+  // the toe accumulates into horizontal streaks during the long view.
+  vec3 drift=vec3(radial*.74,1.39)*elapsed;
+  float late=smoothstep(34.73,97.,t);
+  p.xy*=1.+.52*late;
+  vec3 move=p-flow*(then-23.8)-drift;
+  vec3 trail=p-foot*(then-21.2)-drift;
   // Cross-fade independently transported roughness at the base.
   // Warping a single noise field can stretch the grooves into long streaks.
   float body=roll(move*.19)*12.1+roll(move*.53)*4.6+detail(move*.93)*3.7;
@@ -599,7 +657,7 @@ float groundCloud(vec3 p){
   float folds=mix(body,ground,toe);
   float fine=detail((p-vec3(.58,-.93,2.79)*(t-20.))*1.91)*1.04;
   float warp=rise*(folds+fine+1.23);
-  d-=warp;
+  d-=warp+smoothstep(34.73,66.,t)*roll(move*.061)*11.;
  }
  return d*.79;
 }
@@ -631,7 +689,7 @@ float dust(vec3 p){
   if(t>11.)d=unionD(d,originalGround(p),9.+smoothstep(14.,19.,t)*11.);
   return max(d,1.8-p.z);
  }
- if(!dispersing&&(flags&8)==0&&t>10.13334)d=unionD(d,groundCloud(p),4.5+smoothstep(11.,17.,t)*6.);
+ if((flags&8)==0&&t>10.13334)d=unionD(d,groundCloud(p),4.5+smoothstep(11.,17.,t)*6.);
  return max(d,1.8-p.z);
 }
 vec3 scene(vec3 p){
@@ -728,7 +786,7 @@ float shutter(vec3 p,vec3 front,float center,float feather){
  }
 // A short volume march bounded by the actual moving geometry. Accumulate
 // lighting and opacity continuously so a narrow stem can be translucent.
-vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,float bankS,vec4 bank,out float surface){
+vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
  float s=nearS,weight=0.,first=0.;
  vec3 light=vec3(0.);
  float feather=.16+min(.49,stepSize*.84);
@@ -823,11 +881,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,float bankS,vec4 ba
    mist+=.077*dustFill*lobe*(.81+.23*soft+.53*(d-edge));
    if(ribbon>.02)mist*=1.04+.73*roll(p*.71+vec3(tick*.43,0.,0.))+.51*noise1(p*1.85+vec3(.88*tick,0.,0.));
    vec3 shade=mix(tint*scatter,.44*dustFill*(.71+.44*soft+.31*(d-edge)+.13*head+.41*eddy),plume);
-   // Apply the same foreground attenuation to a puff as to the wall
-   // behind it. Material closer than the bank remains fully visible.
-   vec3 sampleLight=mix(shade,mist,ribbon);
-   if(s<bankS)sampleLight=mix(bank.rgb,sampleLight,bank.a);
-   light+=q*sampleLight;
+   light+=q*mix(shade,mist,ribbon);
    first+=s*q;
    weight+=q;
   }
@@ -837,7 +891,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,float bankS,vec4 ba
  surface=mix(surface,first/weight,.29);
  return vec4(light/weight,weight);
 }
-void localDust(vec3 plane,vec3 eye,float first,float bankS,vec4 bank,int hit,float zScale,inout vec3 rgb,inout float depth){
+void localDust(vec3 plane,vec3 eye,float first,int hit,float zScale,inout vec3 rgb,inout float depth){
  // Stop at the first opaque surface, even under a partially visible bank.
  vec3 inv=sign(eye+vec3(.0000001))/max(abs(eye),vec3(.000001));
  vec3 a=(sprayMin-plane)*inv,b=(sprayMax-plane)*inv;
@@ -859,7 +913,7 @@ void localDust(vec3 plane,vec3 eye,float first,float bankS,vec4 bank,int hit,flo
  }
  if(nearS<=farS)return;
  float surface;
- vec4 jet=integrateJet(plane,eye,nearS,farS,bankS,bank,surface);
+ vec4 jet=integrateJet(plane,eye,nearS,farS,surface);
  if(jet.a<.001)return;
  rgb=mix(rgb,jet.rgb,jet.a);
  // The bank shader uses the dense surface's position and light. Keep
@@ -913,65 +967,6 @@ void warmLight(vec3 plane,vec3 eye,float first,int hit,inout vec3 rgb){
  rgb=mix(rgb,light,v*strength);
 }
 
-// Sample both sides of each expanding roll along the ray. The depth
-// buffer ends the integration at the first dense surface, including
-// narrow pieces of steel visible through gaps in the nearer folds.
-vec4 scatterSheet(vec3 p,vec3 front,float depth,vec3 background,float jitter){
- float sx=1.+.30*smoothstep(431.,900.,tick);
- vec3 inv=1./vec3(sx*413.4,sx*413.4,434.6);
- vec3 origin=vec3(.5,.5,3./164.);
- vec3 flow=vec3(0.,0.,t*3.+.47*(321.-band.y+1.48*max(246.94-crest,0.)));
- float travel=0.,transmit=1.;
- float age=tick-483.;
- // The rim clears more slowly at first. Match the later thin haze by 20.7 s.
- float dilution=mix(.045,.0475,smoothstep(563.,621.,tick));
- float k=exp(-dilution*age)*(1.-smoothstep(630.,693.,tick));
- float width=mix(1.71,3.29,smoothstep(518.,607.,tick));
- vec3 scattered=vec3(0.);
- for(int i=0;i<98;i++){
-  if(travel>=depth-.01||transmit<.006)break;
-  float ds=min(depth-travel,width);
-  vec3 at=p-(travel+ds*(.5+.53*jitter))*front;
-  vec3 uv=at*inv+origin;
-  float d=sheet(uv);
-  d=max(d,max(abs(at.x),abs(at.y))-204.*sx);
-  if(d>6.){
-   travel+=max(ds,d-3.3);
-   continue;
-  }
-  vec3 v=at+vec3(-.052*at.z,-.038*at.x,0.)+flow;
-  float relief=detail(v*1.24)+.118*noise1(v*1.67);
-  float grain=relief+.89*billow(v*.079);
-  float skin=d-grain*6.6;
-  float fill=1.-smoothstep(-3.3,1.5,skin);
-  if(fill>.001){
-   // The slow shoulder retains more contrast than the exposed ends.
-   float shoulder=smoothstep(86.,133.,at.y)*(1.-smoothstep(36.,79.,abs(at.x)));
-   float local=fill*(.92+.38*shoulder)*(1.-.24*smoothstep(139.,190.,length(at.xy)));
-   float exposed=clamp(.73+1.31*noise1(v*.049)+1.1*grain,.045,1.84);
-   // Light catches the uneven outer roll. Keep its shadow on the
-   // inside as it opens, without making the outer boundary opaque.
-   float fringe=smoothstep(-8.,-1.5,skin);
-   float alpha=1.-exp(-local*k*ds*exposed*(.78+1.26*fringe));
-   float light=sheet(uv+9.6*sun*inv);
-   float above=sheet(uv+21.5*sun*inv);
-   float eddy=grain-.74*noise1(v*.103+sun*.39);
-   float litFace=relief-detail((v+sun*2.8)*1.24);
-   float bright=smoothstep(-4.4,4.3,.66*light+.34*above+eddy*7.6+litFace*5.8);
-   float face=clamp((light-d)*.104+litFace*.65,0.,1.);
-   float cap=smoothstep(.05,.91,face)*fringe;
-   bright*=.68+.28*face;
-   vec3 tint=mix(vec3(.206,.204,.201),vec3(1.,.918,.785),bright);
-   tint+=vec3(.21,.193,.154)*cap;
-   tint*=clamp(.975+.23*eddy+.14*litFace,.81,1.18);
-   tint*=clamp(1.+.47*relief+.88*litFace+.224*noise1(v*1.14),.235,1.67);
-   scattered+=transmit*alpha*tint;
-   transmit*=1.-alpha;
-  }
-  travel+=ds;
- }
- return vec4(scattered+background*transmit,1.-transmit);
-}
 // Local smoke is clipped against the nearest wall, plume or dust surface.
 // The top two streams tilt with the roof. Lower outlets stay on the shaft.
 uniform bool westGlow;
@@ -1050,60 +1045,39 @@ vec3 surfaceLight(vec3 n,vec3 front,float light,float shadow){
  return shade+vec3(.075+.06*n.z+.112*rim*rim);
 }
 void main(){
-`+cameraRay+`
+#ifdef TRACE
+ vec2 pixel=gl_FragCoord.xy+vec2(0.,float(rowOffset));
+ surfaceData=uvec4(0);
+ lightingData=uvec4(0);
+ float rayDepth=1.;
+ vec4 color;
+#else
+#define rayDepth gl_FragDepth
+ vec2 pixel=gl_FragCoord.xy;
+#endif
+`+cameraRay.replace('gl_FragCoord.xy','pixel')+`
  vec3 bg=mix(vec3(.159,.207,.242),vec3(.035,.068,.092),smoothstep(0.,1.44,length((screen-offset)*vec2(.89,1.))));
- float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
- gl_FragDepth=1.;
+ float grain=fract(52.982*fract(dot(pixel,vec2(.06711056,.00583715))))-.5;
+ rayDepth=1.;
  color=vec4(bg+grain*.004,1.);
  if(flags==0)return;
  float first=-5000.;int hit=0;
- float backS=-5000.;
- vec3 through=vec3(0.);
- if(dispersing){
-  ivec2 uv=ivec2(gl_FragCoord.xy);
-  through=texelFetch(sceneColor,uv,0).rgb;
-  color.rgb=through;
-  gl_FragDepth=texelFetch(sceneDepth,uv,0).x;
-  backS=(.5-gl_FragDepth)*4800./depthScale;
- }
  // Clip the ray to the whole scene in plume coordinates. The old fixed
  // near/far slab clipped the long plume when orbiting or following the crown.
  vec3 org=vec3(windFrame(plane.xy),plane.z);
  vec3 ray=vec3(windFrame(front.xy),front.z);
  vec3 invRay=sign(ray+vec3(.0000001))/max(abs(ray),vec3(.000001));
- vec3 low=(vec3(-480.,-480.,-14.)-org)*invRay;
- vec3 high=(((flags&4)!=0?vec3(1680.,480.,1160.):vec3(480.,480.,554.))-org)*invRay;
+ float advance=1.-exp(-max(0.,t-1042./30.)/62.);
+ float rangeXY=480.+advance*557.;
+ vec3 low=(vec3(-rangeXY,-rangeXY,-14.)-org)*invRay;
+ vec3 high=(((flags&4)!=0?vec3(1680.,rangeXY,1160.+advance*561.):vec3(rangeXY,rangeXY,554.+advance*226.))-org)*invRay;
  vec3 a=min(low,high),b=max(low,high);
  float s=min(b.x,min(b.y,b.z));
  float last=max(a.x,max(a.y,a.z));
- if(dispersing){
-  vec3 inv=sign(front+vec3(.0000001))/max(abs(front),vec3(.000001));
-  float sx=1.+.30*smoothstep(431.,900.,tick);
-  vec3 start=(vec3(vec2(-sweepBox.x*sx),1.8)-plane)*inv;
-  vec3 stop=(vec3(vec2(sweepBox.x*sx),sweepBox.y)-plane)*inv;
-  vec3 lo=min(start,stop),hi=max(start,stop);
-  s=min(hi.x,min(hi.y,hi.z));
-  last=max(backS,max(lo.x,max(lo.y,lo.z)));
-  // Intersect two nested conical bounds before sampling the atlas.
-  // All times and camera angles use the same three-dimensional bounds.
-  for(int j=0;j<3;j++){
-   vec3 q=plane+s*front;
-   float r=length(q.xy)/sx;
-   float d=max(r-sweepBox.x,max(.868*(q.z+.57*r-sweepBox.z),.60*(q.z+1.32*r-sweepBox.w)));
-   if(d<.3)break;
-   s-=d;
-  }
- }
  if(s<last)return;
- float dissolve=smoothstep(500.,581.,tick);
- vec4 veil=vec4(through,0.);
- if(dispersing&&dissolve>0.){
-  veil=scatterSheet(plane+s*front,front,s-last,through,grain);
-  color.rgb=mix(through,veil.rgb,dissolve);
-  if(dissolve>=1.)return;
- }
  vec3 scatter=vec3(0.);
  float transmission=1.;
+#ifdef TRACE
  bool insideHaze=false;
  // Trace the primary ray and its lighting samples through one copy of
  // the entire distance field. This also keeps the translated shader small.
@@ -1140,7 +1114,7 @@ void main(){
    float alpha=1.-exp(-a*.0068/(.15+fade));
    vec3 local=p-vec3(6.17,-4.18,.23)*t;
    float light=.85+.36*billow(local*.061)+.18*noise1(local*.085)+.52*clamp(.002*(p.z-756.),-.56,.47);
-   scatter+=transmission*alpha*vec3(.303,.379,.434)*light;
+   scatter+=transmission*alpha*weather(vec3(.303,.379,.434)*light,p.z,true);
    transmission*=1.-alpha;
    if(transmission<.009)break;
    s-=thick;
@@ -1164,10 +1138,10 @@ void main(){
     vec3 shade=surfaceLight(n,front,max(0.,dot(n,sun)),shadow);
     vec3 tint=vec3(.58,.70,.797);
     vec3 lit=tint*shade*(.20+.80*ao)+vec3(.026,.039,.054);
-    gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
+    rayDepth=clamp(.5-s*depthScale/4800.,0.,1.);
 
     float mixIn=smoothstep(742.,1340.,extent+34.*billow(p*.085));
-    scatter+=transmission*(1.-mixIn)*lit;
+    scatter+=transmission*(1.-mixIn)*weather(lit,p.z,true);
     transmission*=mixIn;
     if(transmission<.009)break;
     insideHaze=true;
@@ -1181,12 +1155,29 @@ void main(){
   s-=max(d*.765,.29);
   if(s<last)break;
  }
- // Shade the nearest opaque hit once, after the distance and normal
- // samples have finished. The point and distances are from the same ray.
- if(surfaceFound){
+ // Positive AO and shadow leave two sign bits for the material.
+ // Only the distant translucent plume needs a scattering term.
+ float nearest=min(hitDistances.x,min(hitDistances.y,hitDistances.z));
+ uint material=!surfaceFound?0u:hitDistances.x==nearest?1u:hitDistances.z==nearest?3u:2u;
+ surfaceData=floatBitsToUint(vec4(n,surfaceFound?s:rayDepth));
+ lightingData=uvec4(floatBitsToUint(abs(ao))|((material&1u)<<31),
+                    floatBitsToUint(abs(shadow))|((material>>1)<<31),
+                    packHalf2x16(scatter.xy),packHalf2x16(vec2(scatter.z,transmission)));
+#else
+ ivec2 coord=ivec2(pixel)-ivec2(0,rowOffset);
+ vec4 point=uintBitsToFloat(texelFetch(surfaceTex,coord,0));
+ uvec4 lighting=texelFetch(lightingTex,coord,0);
+ int material=int((lighting.x>>31)|((lighting.y>>31)<<1));
+ vec2 ambient=abs(uintBitsToFloat(lighting.xy));
+ float ao=ambient.x,shadow=ambient.y;
+ vec3 n=point.xyz;
+ scatter=vec3(unpackHalf2x16(lighting.z),unpackHalf2x16(lighting.w).x);
+ transmission=unpackHalf2x16(lighting.w).y;
+ gl_FragDepth=material==0?point.w:gl_FragDepth;
+ if(material!=0){
+  s=point.w;
   vec3 p=plane+front*s;
-  float d=min(hitDistances.x,min(hitDistances.y,hitDistances.z));
-  bool clad=hitDistances.x==d,gray=hitDistances.z==d;
+  bool clad=material==1,gray=material==3;
 
   float light=max(0.,dot(n,sun));
   vec3 shade=surfaceLight(n,front,light,shadow);
@@ -1407,7 +1398,7 @@ void main(){
     shade+=vec3(.315,.301,.252)*side*(crest+edge)*(.63+.82*light);
    }
 
-   shade+=vec3(.22,.213,.194)*fold*forkTip.w;
+   shade+=vec3(.085,.08,.067)*fold*forkTip.w;
    if(northRoll.w>0.){
     vec3 q=p-northRoll.xyz;
     float along=smoothstep(3.,24.,q.x)*(1.-smoothstep(36.,55.,q.x));
@@ -1424,7 +1415,7 @@ void main(){
     // leaves a narrow dark underside visible against the skirt.
     float bright=fold*innerEdge.w*(1.-smoothstep(9.,26.,at));
     float wrap=bright*(.41+.51*smoothstep(-.71,.68,n.x+.29*n.y)+.18*light);
-    shade+=vec3(.97,.86,.69)*wrap*(1.-smoothstep(.46,1.23,shade.g));
+    shade+=vec3(.35,.32,.27)*wrap*(1.-smoothstep(.46,1.23,shade.g));
     ao+=bright*.81*(1.-ao);
     shade*=1.-.77*edge*innerEdge.w;
     vec3 a=p-outerEdge.xyz;
@@ -1433,8 +1424,12 @@ void main(){
     float flank=(1.-smoothstep(2.8,6.4+.12*v,thin))*outerEdge.w;
     float narrow=smoothstep(-.08,2.6,v)*(1.-smoothstep(15.,31.,v));
     float glancing=narrow*flank*(.51+.49*smoothstep(-.37,.69,.67*n.x+n.z));
-    shade+=vec3(.54,.508,.44)*glancing;
-    ao+=glancing*.77*(1.-ao);
+    // The exterior of the shorter wake catches the same light.
+    // Its leading fragment remains dark against the folded rim.
+    float lip=smoothstep(-1.,3.,a.z)*(1.-smoothstep(10.,18.,a.z));
+    float lining=lip*flank*(.51+.49*light);
+    shade+=dustFill*(.57*glancing+.39*lining);
+    ao+=min(1.,glancing*.81+lining*.65)*(1.-ao);
     shade*=1.-flank*.56*(1.-smoothstep(.87,3.7,v));
     float under=length(vec2(p.x+19.,p.y-forkTip.y+21.)*vec2(.69,1.));
     float rollBack=(1.-smoothstep(9.,26.,under))*(1.-smoothstep(-4.,23.,at))*forkTip.w;
@@ -1478,22 +1473,6 @@ void main(){
      shade*=1.-breaking*(.44-.29*hit.y);
     }
    }
-  }
-  if(dispersing){
-   // Larger-scale light and occlusion follow the moving rolls. Preserve
-   // the finer normal and its contrast on either side of the lip.
-   float sx=1.+.30*smoothstep(431.,900.,tick);
-   vec3 u=(vec3(p.xy/sx,p.z)/2.65+vec3(78.,78.,3.))/vec3(156.,156.,164.);
-   vec3 ray=vec3(sun.xy/sx,sun.z)/(2.65*vec3(156.,156.,164.));
-   float a=sheet(u+ray*7.1),b=sheet(u+ray*15.3);
-   float exposed=smoothstep(-2.2,5.8,.56*a+.44*b);
-   float exposedLip=smoothstep(-2.9,4.8,a);
-   float gain=smoothstep(448.,502.,tick);
-   float rollLight=(exposed-.74)*.47+(exposedLip-.66)*.24;
-   rollLight*=1.-.97*smoothstep(.41,.73,shade.g);
-   shade*=1.+gain*rollLight;
-   tint=mix(tint,vec3(.7,.7,.73),.26*gain*(1.-exposed));
-   ao*=1.-.23*gain*(1.-exposedLip);
   }
   vec3 lit=tint*shade*(.20+.80*ao)+vec3(.026,.039,.054);
   if(!originalCloud&&!gray&&(flags&10)==2&&tick>168.&&tick<440.){
@@ -1548,94 +1527,28 @@ void main(){
    float tip=1.-smoothstep(.62,4.6,length((v-vec3(1.,.33,3.1))*vec3(.77,.65,1.6)));
    lit*=1.-.64*tip*gain;
   }
-  if(dispersing){
-   float peak=max(0.,lit.r-.86);
-   lit*=1.-.7*smoothstep(448.,497.,tick)*peak*peak/(peak+.24)/max(.86,lit.r);
-   // Fine relief belongs to the near lip. Reduce it with the opacity of
-   // the material immediately behind the hit, especially at grazing angles.
-   vec3 dense=mix(through,lit+grain*.006,smoothstep(448.,465.,tick));
-   float nearRoll=0.;
-   if(dissolve>0.){
-    float sx=1.+.30*smoothstep(431.,900.,tick);
-    vec3 inv=1./vec3(sx*413.4,sx*413.4,434.6);
-    vec3 u=p*inv+vec3(.5,.5,3./164.);
-    float mass=.59*sheet(u-front*inv*5.)+.41*sheet(u-front*inv*13.);
-    float facing=smoothstep(.0,.81,dot(n,front));
-    float depth=(1.-smoothstep(-6.2,1.,mass))*smoothstep(0.,8.,s-backS);
-    float contrast=1.-smoothstep(531.,581.,tick);
-    nearRoll=depth*contrast*facing*veil.a;
-    // Once the dust thins, its lit surface must let the same
-    // background through as the volume along this ray.
-    dense=mix(through,dense,mix(1.,veil.a,smoothstep(513.,566.,tick)));
-   }
-   color.rgb=mix(dense,veil.rgb,dissolve*(1.-nearRoll));
-   return;
-  }
   gl_FragDepth=clamp(.5-s*depthScale/4800.,0.,1.);
+  if(!clad)lit=weather(lit,p.z,gray);
   first=s;
   hit=clad?1:gray?3:2;
   // The surface lighting pass reads the material and diffuse light from
   // the otherwise unused alpha channel of the opaque colour target.
   color=vec4(lit+grain*.006,clad?1.:gray?.86:light*.75);
  }
- // The lower apron is translucent across the NW chamfer. Its leading
- // rolls hang below the last visible ribs. Sample the actual wall along
- // this ray, without displacing the cloud or altering its depth buffer.
- vec4 bank=vec4(color.rgb,0.);
- float stopS=first;
- if((hit==1||hit==2)&&!originalCloud&&(flags&11)==3&&tick>177.&&tick<388.){
-  float wall=hit==1?first:wallDepth(plane,front);
-  if(wall> -4000.&&wall<=first){
-   vec3 q=plane+front*wall;
-   float along=length(q.xy-vec2(-30.7,30.7));
-   if(along<52.&&q.z<cornerZ+37.&&q.z>cornerZ-158.){
-    float edge=smoothstep(29.48,29.96,min(abs(q.x),abs(q.y)));
-    // Evaluate the measured wrap once at the wall. The north and west
-    // exposures share a corner but have different slopes away from it.
-    float away=q.y-31.75;
-    float u=clamp(.25*(-q.x-.44658*away)/(1.-.00088073*away),0.,12.);
-    int i=min(int(u),11);
-    float rim=mix(wallRim[i],wallRim[i+1],u-float(i));
-    float endZ=min(joinZ-7.,mix(rim,cornerZ,1.-smoothstep(1.,8.,along)));
-    vec3 v=vec3(q.xy,q.z-endZ);
-    float h=q.z-endZ+(4.-3.*edge)*roll(v*.32);
-    float thin=1.-smoothstep(-21.,10.,h);
-    thin=mix(thin,1.-smoothstep(-4.,6.,h),edge);
-    float span=smoothstep(177.,206.,tick)*(1.-smoothstep(329.,388.,tick));
-    float lower=1.-smoothstep(-54.,-12.,h);
-    float path=(first-wall)*.004*(1.-lower);
-    bank.a=span*thin*(1.-smoothstep(15.,52.,along))*exp(-path);
-    if(hit==1)bank.a*=smoothstep(-158.,-103.,v.z);
-    if(bank.a>.001){
-     vec3 ribs=wallHit(q,front);
-     float tone=.421+.48*ribs.y+.177*ribs.z;
-     float stripe=1.-smoothstep(2.7,5.,min(abs(q.z-154.),abs(q.z-282.)));
-     tone*=1.-.34*stripe;
-     vec3 behind=vec3(.229,.266,.304)*(.38+.94*tone)+vec3(.27,.29,.31)*edge;
-     behind+=lower*vec3(.035,.067,.104)*(.3+.84*tone);
-     color.rgb=mix(color.rgb,behind,bank.a);
-     // Reserve the gap between the dust and smoke codes for the amount
-     // of wall visible here. Otherwise the next pass shades even a fully
-     // exposed stripe as though it were part of the foreground roll.
-     if(hit==2)color.a=.76+.08*bank.a;
-     stopS=wall;
-    }
-   }
-  }
- }
- if(fineJets)localDust(plane,front,stopS,first,bank,hit,depthScale,color.rgb,gl_FragDepth);
+ if(fineJets)localDust(plane,front,first,hit,depthScale,color.rgb,gl_FragDepth);
  if(cornerMark.w>0.){
   vec3 rel=cornerMark.xyz-plane;
   float u=dot(rel,front);
   vec3 off=rel-u*front;
   float r=length(off*vec3(.75,.75,1.72));
-  float cover=smoothstep(-.35,.35,u-stopS)*(u<first?bank.a:1.);
+  float cover=smoothstep(-.35,.35,u-first);
   float facing=smoothstep(.93,.99,dot(front,vec3(-.4,.87,-.28)));
   color.rgb+=vec3(1.,.989,.96)*cornerMark.w*cover*facing*(1.-smoothstep(.1,1.04,r));
  }
  if(!originalCloud&&(flags&4)!=0&&t<5.36)color.rgb=roofSmoke(plane,front,first,color.rgb);
  if(warm)warmLight(plane,front,first,hit,color.rgb);
  color.rgb=scatter+transmission*color.rgb;
+#endif
 }`;
 // Shade the visible surface and short, tracked streaks at scene depth.
 const bankFS=`#version 300 es
@@ -1863,10 +1776,10 @@ vec3 bankLight(vec3 p,vec3 rgb,float material){
   (1.-smoothstep(4.,16.,abs(p2.x-1.+.06*p2.z)))*
   smoothstep(-89.,-46.,p2.z)*(1.-smoothstep(-15.,-4.,p2.z));
  col=mix(col,col*.43+.054*dustFill,outerShade*.88);
- col+=hot*vec3(.34,.328,.29)*(.54+.42*light);
+ col+=hot*vec3(.155,.141,.125)*(.54+.42*light);
  float lipLight=smoothstep(-1.35,1.8,kf.z)*(1.-smoothstep(11.,33.,kf.z));
  lipLight*=1.-smoothstep(width*.64,width*2.6,edgeDist);
- col=mix(col,rgb+vec3(.19,.17,.124),point.w*lipLight*.87);
+ col=mix(col,rgb+vec3(.055,.051,.042),point.w*lipLight*.87);
  if(tick>285.&&p.y>57.&&p.x>-6.&&p.x<60.){
   // The light falls across the moving returns, leaving a darker
   // underside where one eddy rolls over the next.
@@ -1908,9 +1821,7 @@ void main(){
  float first=(.5-gl_FragDepth)*4800./depthScale;
  vec3 rgb=solid.rgb;
  if(solid.a<.95){
-  bool apron=solid.a>.755&&solid.a<.85;
-  float clear=apron?clamp((solid.a-.76)/.08,0.,1.):0.;
-  rgb=mix(bankLight(plane+front*first,rgb,apron?.29:solid.a),rgb,clear);
+  rgb=bankLight(plane+front*first,rgb,solid.a);
  }
  if(tick>182.&&tick<423.)rgb=thinCurls(plane,front,first,rgb);
  if(tick>232.&&tick<344.)rgb=gridDust(plane,front,first,rgb);
@@ -1993,9 +1904,30 @@ function mastPose(scene,tick){
  return {pin,up,roof:plus(pin,up,-88.6),axes:[x[0],y[0],up[0],x[1],y[1],up[1],x[2],y[2],up[2]],record:a[Math.round(n)]};
 }
 const paints=[[.98,.72,.46],[.4,.88,.95],[.69,.91,.68],[.82,.72,1.]];
-function bars(rec,i,mesh){
+// Both branches use the same subframe paths for the dust, the inferred
+// small leading fragments and their released wakes. Only the bright
+// endpoints are constrained by multiple sightlines.
+function forkHead(track,t){
+ const n=Math.max(0,Math.min(track.samples.length-1,t-track.first)),i=Math.floor(n);
+ return FieldParts.blend(track.samples[i],track.samples[Math.min(i+1,track.samples.length-1)],n-i);
+}
+function forkDebris(scene,t,mesh){
+ for(const track of [scene.fork,scene.counterArc]){
+  const outer=track===scene.counterArc,first=track.first,last=first+track.samples.length-1;
+  if(t<first||t>last)continue;
+  const k=smooth01((t-first)/7)*(1.-smooth01((t-last+15)/15));
+  if(k<.01)continue;
+  const p=forkHead(track,t);
+  const angle=.118*(t-first)+(outer?1.:0.);
+  p[1]+=1.15*k;p[2]-=(outer?.48:.94)*k;
+  const edge=[Math.cos(angle),.32*Math.sin(angle*1.38),.61*Math.sin(angle)];
+  const a=plus(p,edge,-.84*k),b=plus(p,edge,.84*k);
+  bars([[...a,...b],null,null,null,null,.82*k],0,mesh,[.37,.38,.39]);
+ }
+}
+function bars(rec,i,mesh,tint=paints[i]){
  if(!rec||rec[0].length<6)return;
- const line=rec[0],r=rec[5]*(i===2?.44:.53),col=paints[i];
+ const line=rec[0],r=rec[5]*(i===2?.44:.53),col=tint;
  let prev;
  const tri=(a,b,c)=>{const n=unit(cross(diff(b,a),diff(c,a)));for(const p of [a,b,c])mesh.push(...p,...n,...col)};
  let ref=[1,0,0];
@@ -2216,6 +2148,23 @@ void main(){
   dust.length=bright.length=points.length=0;
   const eye=[axes[2],axes[5],axes[8]];
   active=dust;
+  if(opts.trails&&!opts.original&&(flags&10)===2&&t>312&&t<506){
+   // Leave the wakes in the air at past tip positions. Use stable
+   // emission times so the billows keep their identity when scrubbing.
+   for(const tr of [data.scene.fork,data.scene.counterArc]){
+    const end=tr.first+tr.samples.length-1;
+    for(let n=Math.max(tr.first,Math.ceil(t-65));n<=Math.min(t,end);n++){
+     const age=(t-n)/30,phase=n*1.71+age*1.48;
+     const w=ease((n-tr.first)/9)*ease((end-n)/18)*ease(age/.13)*(1.-ease((age-.5)/1.66));
+     if(w<.003)continue;
+     const p=forkHead(tr,n),r=(.79+age*3.35)*(.99+.24*Math.sin(phase));
+     p[0]+=age*(1.58+1.24*Math.cos(phase));
+     p[1]+=1.+age*(3.2+Math.sin(phase));
+     p[2]-=age*(4.+age*2.4);
+     seed(p,r,.54*w/(1.+age*1.8),phase,[.79,.743,.651]);
+    }
+   }
+  }
   if(opts.trails!==false&&!opts.original&&((flags&10)===2||opts.isolated)&&data.parts.tipTrails&&t>=219&&t<=308){
    active=eye[1]>=0&&(flags&10)===2?bright:dust;
    lowerStreak(t,rows);
@@ -2305,13 +2254,7 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  const dim=small?(fine?256:144):(fine?312:156);
  const depth=small?(fine?400:225):(fine?328:164),cols=Math.ceil(Math.sqrt(depth)),rows=Math.ceil(depth/cols);
  const w=dim*cols,h=dim*rows;
- // Façade jets end before the crown starts to disperse. Reuse their
- // two textures for the latter, at the same pitch and origin as the
- // dense field. No additional full-size atlas is allocated.
  const normal={dim,depth,cols,rows,box,pad,pitch:box[3]/dim};
- const size=fine?312:156,nx=Math.floor(w/size),ny=Math.floor(h/size);
- const late={dim:size,depth:nx*ny,cols:w/size,rows:h/size,box:[0,0,-7.95,413.4],pad:9.98,pitch:413.4/size};
- let layout=normal;
  const [vao,instance]=setupBuffer([4,1,4]),fb=gl.createFramebuffer(),slices=[];
  const keys=[-1,-1],ridges=[new Float32Array(120),new Float32Array(120)];
  gl.bindVertexArray(vao);
@@ -2329,25 +2272,15 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  const stride=9;
  let buf=new Float32Array(stride*(small?40000:150000)),length=0;
  const bounds=[[],[]];let range;
- // Top and radial supports of the dispersed dust. Two sloped planes
- // follow its shoulders. Include the swept radius at both endpoints.
- const envelope=[[0,0,0,0],[0,0,0,0]];
- let limit;
  const collect=makeField(scene,ridge,1,(x,y,z,r,previous,air)=>{
   r=denseRadius(r,air);
   const dx=previous?previous[0]-x:0,dy=previous?previous[1]-y:0;
   const dz=previous?previous[2]-z:0,dr=previous?denseRadius(previous[3],air)-r:0;
-  const {pitch,box,pad,depth}=layout;
-  if(small&&layout===normal){
+  const {pitch,box,pad,depth}=normal;
+  if(small){
    range[0]=Math.min(range[0],x-r);range[1]=Math.min(range[1],y-r);range[2]=Math.min(range[2],z-r);
    range[3]=Math.max(range[3],x+r);range[4]=Math.max(range[4],y+r);range[5]=Math.max(range[5],z+r);
    x-=box[0];y-=box[1];
-  }else if(small){
-   const d=Math.sqrt(x*x+y*y);
-   limit[0]=Math.max(limit[0],d+r);
-   limit[1]=Math.max(limit[1],z+r);
-   limit[2]=Math.max(limit[2],z+.57*d+1.152*r);
-   limit[3]=Math.max(limit[3],z+1.32*d+1.657*r);
   }
   const a=Math.max(0,Math.ceil((z-box[2]-r-pad+Math.min(0,dz-dr))/pitch-.5));
   const b=Math.min(depth-1,Math.floor((z-box[2]+r+pad+Math.max(0,dz+dr))/pitch-.5));
@@ -2357,18 +2290,15 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
    buf[length++]=dx;buf[length++]=dy;buf[length++]=dz;buf[length++]=dr;
   }
  });
- function upload(n,mode=0,original=false,layer=0){
-  layout=layer===2?late:normal;
-  const {dim,depth,box,pad,cols,rows}=layout;
+ function upload(n,mode=0,original=false){
   const slot=n%2;
-  const key=n+(mode+(original?3:0)+(small&&!layer&&scene.showWindows?6:0)+12*layer)*2048;
+  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0))*2048;
 
   if(keys[slot]===key)return;
   if(small){
    bounds[slot]=range=[500,500,500,-500,-500,-500];
-   limit=envelope[slot];limit.fill(0);
   }
-  length=0;collect(n,mode,ridges[slot],original,layer);
+  length=0;collect(n,mode,ridges[slot],original);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,slices[slot],0);
   gl.viewport(0,0,w,h);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
@@ -2386,7 +2316,7 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
   gl.enable(gl.DITHER);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   keys[slot]=key;
  }
- return {upload,dim,depth,cols,rows,box,ridges,bounds,envelope,late};
+ return {upload,dim,depth,cols,rows,box,ridges,bounds};
 }
 // Lower field in site coordinates. A 3.25 m pitch leaves space for
 // surrounding blocks beyond the finer suspended-cloud volume. Every
@@ -2448,7 +2378,7 @@ function lowerField(gl,program,setupBuffer,base,ground){
   const k=index%2;
   if(keys[k]===index)return;
   let count=0;const lim=[0,0,0];
-  GroundFront.collect(ground.fronts,Math.min(1042,index*3+1),(x,y,z,u,v,w)=>{
+  GroundFront.collect(ground.fronts,index*3+1,(x,y,z,u,v,w)=>{
    const r=1.+29./Math.min(u,v,w);
    const start=Math.max(0,Math.ceil((z+8-w*r)/pitch-.5));
    const end=Math.min(depth-1,Math.floor((z+8+w*r)/pitch-.5));
@@ -2484,6 +2414,7 @@ function lowerField(gl,program,setupBuffer,base,ground){
   const f=Math.max(0,(t-1)/3),i=Math.floor(f),k=i%2,blend=f-i;
   gl.uniform1i(base.loc.lowA,6+k);gl.uniform1i(base.loc.lowB,7-k);
   gl.uniform4f(base.loc.lowGrid,dim,depth,rows,blend);
+  gl.uniform2f(base.loc.groundScale,GroundFront.scaleAt(t),1.+.48*(1.-Math.exp(-Math.max(0,t-1042)/1320.)));
   const l=bounds[k],r=blend>.00001?bounds[1-k]:l;
   gl.uniform3fv(base.loc.lowBound,l.length===3?l.map((x,k)=>Math.max(x,r[k]||0)+14):[0,0,0]);
  }
@@ -2559,17 +2490,18 @@ function prepare(canvas){
  // Submit the expensive surface shader while the geometry is loading.
  // Reading LINK_STATUS or uniforms before completion stalls the page.
  const parallel=gl.getExtension('KHR_parallel_shader_compile');
- const surface=link(screenVS,surfaceFS),bank=link(screenVS,bankFS);
+ const surface=link(screenVS,surfaceFS(false)),trace=link(screenVS,surfaceFS(true)),bank=link(screenVS,bankFS);
  gl.flush();
  async function wait(){
   if(!parallel)return;
   while(!gl.getProgramParameter(surface.p,parallel.COMPLETION_STATUS_KHR)||
+        !gl.getProgramParameter(trace.p,parallel.COMPLETION_STATUS_KHR)||
         !gl.getProgramParameter(bank.p,parallel.COMPLETION_STATUS_KHR)){
    if(gl.isContextLost())throw Error('The graphics context was lost. Reload the study to retry.');
    await new Promise(resolve=>setTimeout(resolve,32));
   }
  }
- return {gl,wait,base:()=>finish(surface),bank:()=>finish(bank),program:(vs,fs)=>finish(link(vs,fs))};
+ return {gl,wait,base:()=>finish(trace),light:()=>finish(surface),bank:()=>finish(bank),program:(vs,fs)=>finish(link(vs,fs))};
 }
 // The four silhouette measurements include tips crossing the body. A
 // narrow one can add several metres of apparent width at just one height.
@@ -2609,16 +2541,14 @@ function interiorWidths(bytes,bands){
 }
 function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  const {gl,program}=job;
- const base=job.base(),banks=job.bank(),solid=program(hardVS,hardFS),cloud=program(cloudVS,cloudFS);
+ const base=job.base(),light=job.light(),banks=job.bank(),solid=program(hardVS,hardFS),cloud=program(cloudVS,cloudFS);
  const setupBuffer=(sizes)=>{
   const a=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(a);gl.bindBuffer(gl.ARRAY_BUFFER,b);
   let pos=0;
   sizes.forEach((dim,i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,dim,gl.FLOAT,false,sizes.reduce((a,b)=>a+b)*4,pos*4);pos+=dim});
   gl.bindVertexArray(null);return [a,b];
  };
- // Composite only the dispersing layer after steel, the site, and the
- // dense cloud. Use their actual depth for each ray, including at a gap
- // between two columns. The other frames render directly to the canvas.
+ // Apply reflected light to the nearest solid surface, including steel.
  const under=gl.createFramebuffer(),back=[];
  let bw=0,bh=0;
  function targetForDust(w,h){
@@ -2719,7 +2649,7 @@ function registerRim(t,u){
 
  const pulses=new Float32Array(27*4);
  const speeds=new Float32Array(32);
- const rimSamples=new Float32Array(13);
+
  data.scene.windows=data.windows;
  const tracks=['eastLobe','westLobe','short','high','low','north','northJet'].map(k=>data.parts.jets[k]).concat(data.windows.westJet);
  function wallDust(u,opts,active,a,b){
@@ -2761,6 +2691,12 @@ function registerRim(t,u){
  gl.uniform1i(base.loc.lightSteps,258);
  gl.uniform1i(base.loc.surfaceSteps,196);
  gl.uniform1i(base.loc.jetSteps,104);
+ gl.useProgram(light.p);
+ gl.uniform1i(light.loc.surfaceTex,10);gl.uniform1i(light.loc.lightingTex,11);
+ gl.uniform1i(light.loc.noiseMap,1);
+ gl.uniform1i(light.loc.lightSteps,258);gl.uniform1i(light.loc.jetSteps,104);
+ gl.uniform4f(light.loc.jetGrid,jets.dim,jets.depth,jets.cols,jets.rows);
+ gl.useProgram(base.p);
  const lightStride=208*64*72;
  for(let k=0;k<2;k++){
   const slot=gl.TEXTURE0+12+k;
@@ -2785,12 +2721,47 @@ function registerRim(t,u){
   }
  }
 
- function samples(n,m,s){
+ function samples(u,n){
   // Bind nearby frames in chronological order. The pixel shader only samples
   // the left atlas while paused, regardless of the index parity.
   const slot=n%2;
-  gl.uniform1i(base.loc.sliceA,2+slot);gl.uniform1i(base.loc.sliceB,3-slot);
-  gl.uniform1i(base.loc.jetsA,8+slot);gl.uniform1i(base.loc.jetsB,9-slot);
+  gl.uniform1i(u.sliceA,2+slot);gl.uniform1i(u.sliceB,3-slot);
+  gl.uniform1i(u.jetsA,8+slot);gl.uniform1i(u.jetsB,9-slot);
+ }
+ // Work in strips so the extra storage stays under 64 MiB even in 4K.
+ // Each draw uses the same screen coordinates as the original full ray.
+ const hits=gl.createFramebuffer(),planes=[];
+ let hitWidth=0,rowsPerStrip=0;
+ function lightSurface(target){
+  const w=canvas.width,h=canvas.height;
+  if(hitWidth!==w||!rowsPerStrip){
+   hitWidth=w;
+   rowsPerStrip=Math.max(1,Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),Math.floor(2097152/w)));
+   gl.bindFramebuffer(gl.FRAMEBUFFER,hits);
+   for(let k=0;k<2;k++){
+    if(planes[k])gl.deleteTexture(planes[k]);
+    gl.activeTexture(gl.TEXTURE10+k);
+    const tex=planes[k]=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,w,rowsPerStrip);
+    for(const mode of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,mode,gl.NEAREST);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+k,gl.TEXTURE_2D,tex,0);
+   }
+   gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+   if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Could not prepare surface buffers.');
+  }
+  for(let y=0;y<h;y+=rowsPerStrip){
+   const size=Math.min(h-y,rowsPerStrip);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,hits);
+   gl.viewport(0,0,w,size);
+   gl.useProgram(base.p);gl.uniform1i(base.loc.rowOffset,y);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+   gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+   gl.viewport(0,y,w,size);
+   gl.useProgram(light.p);gl.uniform1i(light.loc.rowOffset,y);
+   gl.drawArrays(gl.TRIANGLES,0,3);
+  }
+  gl.viewport(0,0,w,h);
  }
  function composite(){
    for(let i=0;i<2;i++){
@@ -2831,13 +2802,11 @@ function registerRim(t,u){
    return u;
   };
   const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
-  const a=Math.floor(t),b=Math.min(a+1,1042),frac=t-a;
+  const sampled=Math.min(1042,t),a=Math.floor(sampled),b=Math.min(a+1,1042),frac=sampled-a;
   const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>88&&t<315;
-  let disperse=!opts.original&&(flags&10)===2&&t>=448&&t<694;
   let banksVisible=!opts.original&&(flags&10)===2&&t>154&&t<444;
-  if(disperse||banksVisible){
+  if(banksVisible){
    const ok=targetForDust(canvas.width,canvas.height);
-   disperse=disperse&&ok;
    banksVisible=banksVisible&&ok;
    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   }
@@ -2846,13 +2815,8 @@ function registerRim(t,u){
    const tween=frac>.00001&&a!==b;
    if(!opts.original&&!(flags&8))lower.upload(t);
    if(!(flags&8)||opts.original){
-    const layer=disperse?1:0;
-    volume.upload(a,mode,opts.original,layer);
-    if(tween)volume.upload(b,mode,opts.original,layer);
-    if(disperse){
-     jets.upload(a,1,false,2);
-     if(tween)jets.upload(b,1,false,2)
-    }
+    volume.upload(a,mode,opts.original);
+    if(tween)volume.upload(b,mode,opts.original);
    }
    if(fineJets){
     data.scene.showWindows=opts.windows!==false;
@@ -2870,154 +2834,131 @@ function registerRim(t,u){
    gl.enable(gl.SCISSOR_TEST);gl.scissor(left,0,right-left,canvas.height)
   }
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
-  const u=use(base);samples(a,b,frac);lower.bind(t);
-  gl.uniform1i(u.originalCloud,opts.original?1:0);
-  gl.uniform1i(u.fineJets,fineJets?1:0);
-  gl.uniform1i(u.dispersing,0);
-  gl.uniform1i(u.joined,disperse&&t<494?1:0);
-  gl.uniform1i(u.sceneColor,14);gl.uniform1i(u.sceneDepth,15);
-  if(disperse||fineJets){
-   const g=disperse?jets.late:jets;
-   gl.uniform4f(u.jetGrid,g.dim,g.depth,g.cols,g.rows);
-   if(disperse){
-    const hull=jets.envelope[a%2],other=jets.envelope[frac>.00001?b%2:a%2];
-    // The equivalent surface can extend beyond the interpolated sample
-    // due to displacement. Reserve a whole filtering and relief band.
-    gl.uniform4fv(u.sweepBox,hull.map((d,i)=>d+(other[i]-d)*frac+15.))
-   }
-  }
-  wallDust(u,opts,fineJets,a,frac>.00001?b:a);
-  setLight(u,opts,a,frac>.00001?b:a);
-  if(!opts.original&&(flags&2)){
-   registerRim(t,u);
-   if(t>180&&t<363){
-    gl.uniform3fv(u.lowerGrid,dustAt(data.parts,6,t));
-    gl.uniform3fv(u.turnedGrid,dustAt(data.parts,7,t));
-   }
-  }
-  if(!opts.original&&(flags&2)&&!(flags&8)&&t>153&&t<252){
-   const x=volume.ridges[a%2],y=volume.ridges[b%2];
-   for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;
-   gl.uniform4fv(u['frameRidges[0]'],ridgeValues)
-  }
   const bands=data.scene.bands;
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,opts.original?legacyWidth:fillWidth);
   const band=bands[n].map((x,k)=>x+(bands[m][k]-x)*s);
   const mast=opts.mast||mastPose(data.scene,t);
   const joint=mast.roof[2]-53.2*mast.up[2]+32*(Math.abs(mast.up[0])+Math.abs(mast.up[1]));
   const f=Math.min(1,Math.max(0,(t-62)/52));
-  const atTip=Math.max(0,Math.min(112,t-312)),kTip=Math.floor(atTip);
-  const arc=data.scene.fork.samples,tipPos=FieldParts.blend(arc[kTip],arc[Math.min(112,kTip+1)],atTip-kTip);
+  const tipPos=forkHead(data.scene.fork,t);
   const rise=opts.original?(t-308)/25:(t-298)/29;
   if(!opts.original&&t>424){
    const dt=t-424;
    tipPos[0]+=.035*dt;tipPos[1]+=.13*dt;tipPos[2]-=.64*dt;
   }
   const weight=Math.min(1,Math.max(0,rise),Math.max(0,(479-t)/65));
-  gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
-  const arc2=data.scene.counterArc;
-  const loc=Math.max(0,Math.min(arc2.last-arc2.first,t-arc2.first)),ix=Math.floor(loc);
-  const edge=FieldParts.blend(arc2.samples[ix],arc2.samples[Math.min(arc2.samples.length-1,ix+1)],loc-ix);
-  if(t>arc2.last){
-   const dt=t-arc2.last;
-   edge[0]+=.235*dt;edge[1]+=.49*dt;edge[2]-=1.23*dt;
-  }
-  const ease=k=>k*k*(3.-2.*k);
-  const w1=ease(Math.max(0,Math.min(1,(t-312)/13,(420-t)/27)));
-  const w2=ease(Math.max(0,Math.min(1,(t-368)/15,(449-t)/18)));
-  gl.uniform4f(u.innerEdge,tipPos[0]+.25,tipPos[1]-.7,tipPos[2]-1.59,w1);
-  gl.uniform4f(u.outerEdge,edge[0],edge[1],edge[2],w2);
-
-  const newRoll=!opts.original&&t>311&&t<632;
-  gl.uniform1f(u.eastGain,newRoll?Math.max(0,Math.min(1,(t-311)/32,(559-t)/82)):0);
-  const bright=newRoll?rimPower(t):0;
-  gl.uniform1f(u.spineFade,bright);
-  if(bright>0)gl.uniform4fv(u['spine[0]'],knot(litSpine,t));
-  gl.uniform4fv(u.spurTip,newRoll?spurAt(t):[0,0,0,0]);
-  gl.uniform4fv(u.hook,newRoll?hookAt(t):[0,0,0,0]);
-  gl.uniform4fv(u.northRoll,newRoll?[...knot(rightRoll,t),Math.max(0,Math.min(1,(t-317)/33,(584-t)/69))]:[0,0,0,0]);
-  gl.uniform4fv(u.splitCap,newRoll?[...knot(splitCrest,t),Math.max(0,Math.min(1,(t-315)/29,(450-t)/25))]:[0,0,0,0]);
-  gl.uniform4fv(u.fineRim,newRoll?[...knot(highFringe,t),Math.max(0,Math.min(1,(t-431)/44,(618-t)/45))]:[0,0,0,0]);
-  if(newRoll){
-   const line=knot(eastRoll,t),vals=new Float32Array(40);
-   for(let i=0;i<10;i++){
-    vals[i*4]=line[1+i*2];vals[i*4+1]=line[2+i*2];vals[i*4+2]=line[0];
-   }
-   gl.uniform4fv(u['eastLine[0]'],vals);
-  }
-  const profiles=movingFolds(t);
-  gl.uniform3f(u.foldAmount,profiles.inside,profiles.high,profiles.low);
-  if(profiles.inside+profiles.high+profiles.low>0){
-   const axis=new Float32Array(32);
-   function marks(list,k){for(const [x,y] of list){axis[k++]=x;axis[k++]=y}}
-   marks(profiles.inner,0);marks(profiles.rising,10);marks(profiles.other,22);
-   gl.uniform2fv(u['foldAxis[0]'],axis);
-  }
-  gl.uniform3fv(u.band,band);
   const pi=Math.max(0,Math.min(491,(t-60)*.5)),at=Math.min(490,Math.floor(pi)),f0=pi-at;
   const crown=data.scene.crown;
   const tip=k=>[0,1,2].map(j=>{const ix=220*at+4*k+j;return (crown[ix]+f0*(crown[ix+220]-crown[ix]))*.01-(j<2?250:0)});
-  gl.uniform3fv(u.shadowTip,tip(54));
-  gl.uniform3fv(u.capCenter,tip(0));
-  gl.uniform3fv(u.plumeTip,tip(23));
-  gl.uniform3fv(u.roofCenter,mast.roof);
-  gl.uniformMatrix3fv(u.localAxis,false,mast.axes);
-  const opening=data.parts.opening;
-  let stripeHeight=0;
-  if(opening&&t>opening.first-24&&t<opening.last+38){
-   const {first,last,rows}=opening;
-   const phase=Math.min(last-first,Math.max(0,t-first)),lo=Math.floor(phase);
-   const a=rows[lo],b=rows[Math.min(rows.length-1,lo+1)];
-   const y=k=>a[k]+(phase-lo)*(b[k]-a[k]);
-   let w=Math.max(0,Math.min(1,(t-first+24)/29,(last+38-t)/43));
-   w=w*w*(3-2*w);
-   // Only extend the façade proxy where the stationary vertical pattern
-   // remains visible above the old average height of the curtain.
-   stripeHeight=w*Math.max(0,5.+Math.max(y(21),y(24),y(27),y(29),y(31)));
-  }
-  gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f)+stripeHeight);
-  const level=cornerHeight(t);
-  gl.uniform1f(u.cornerZ,level);
-  if(t>205&&t<263)gl.uniform4fv(u.westRoll,knot(westReturn,t));
-  else gl.uniform4f(u.westRoll,0,0,0,0);
-  if(opening&&!opts.original&&t>177&&t<388){
-   // Sample every second lateral measurement (4 m). Blend out the last
-   // usable row before the nearer roofs interrupt the track.
-   const pos=Math.max(0,Math.min(opening.last-opening.first,t-opening.first)),i=Math.floor(pos);
-   const row=opening.rows[i],next=opening.rows[Math.min(i+1,opening.rows.length-1)];
-   const w=Math.max(0,Math.min(1,(t-177)/29,(325-t)/22));
-   for(let j=0;j<13;j++){
-    const k=16+2*j,h=band[1]+row[k]+(next[k]-row[k])*(pos-i);
-    rimSamples[j]=level+(h-level)*w*w*(3-2*w);
+  for(const pass of [base,light]){
+   const u=use(pass);samples(u,a);if(pass===base)lower.bind(t);
+   gl.uniform1i(u.originalCloud,opts.original?1:0);
+   gl.uniform1i(u.fineJets,fineJets?1:0);
+   if(pass===light){
+    wallDust(u,opts,fineJets,a,frac>.00001?b:a);
+    setLight(u,opts,a,frac>.00001?b:a);
    }
-   gl.uniform1fv(u['wallRim[0]'],rimSamples);
+   if(!opts.original&&(flags&2)){
+    registerRim(t,u);
+    if(t>180&&t<363){
+     gl.uniform3fv(u.lowerGrid,dustAt(data.parts,6,t));
+     gl.uniform3fv(u.turnedGrid,dustAt(data.parts,7,t));
+    }
+   }
+   if(!opts.original&&(flags&2)&&!(flags&8)&&t>153&&t<252){
+    const x=volume.ridges[a%2],y=volume.ridges[b%2];
+    for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;
+    gl.uniform4fv(u['frameRidges[0]'],ridgeValues)
+   }
+   gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
+   const arc2=data.scene.counterArc;
+   const edge=forkHead(arc2,t);
+   if(t>arc2.last){
+    const dt=t-arc2.last;
+    edge[0]+=.235*dt;edge[1]+=.49*dt;edge[2]-=1.23*dt;
+   }
+   const ease=k=>k*k*(3.-2.*k);
+   const w1=ease(Math.max(0,Math.min(1,(t-312)/13,(420-t)/27)));
+   const w2=ease(Math.max(0,Math.min(1,(t-arc2.first)/6,(449-t)/18)));
+   gl.uniform4f(u.innerEdge,tipPos[0]+.25,tipPos[1]-.7,tipPos[2]-1.59,w1);
+   gl.uniform4f(u.outerEdge,edge[0],edge[1],edge[2],w2);
+
+   const newRoll=!opts.original&&t>311&&t<632;
+   gl.uniform1f(u.eastGain,newRoll?Math.max(0,Math.min(1,(t-311)/32,(559-t)/82)):0);
+   const bright=newRoll?rimPower(t):0;
+   gl.uniform1f(u.spineFade,bright);
+   if(bright>0)gl.uniform4fv(u['spine[0]'],knot(litSpine,t));
+   gl.uniform4fv(u.spurTip,newRoll?spurAt(t):[0,0,0,0]);
+   gl.uniform4fv(u.hook,newRoll?hookAt(t):[0,0,0,0]);
+   gl.uniform4fv(u.northRoll,newRoll?[...knot(rightRoll,t),Math.max(0,Math.min(1,(t-317)/33,(584-t)/69))]:[0,0,0,0]);
+   gl.uniform4fv(u.splitCap,newRoll?[...knot(splitCrest,t),Math.max(0,Math.min(1,(t-315)/29,(450-t)/25))]:[0,0,0,0]);
+   gl.uniform4fv(u.fineRim,newRoll?[...knot(highFringe,t),Math.max(0,Math.min(1,(t-431)/44,(618-t)/45))]:[0,0,0,0]);
+   if(newRoll){
+    const line=knot(eastRoll,t),vals=new Float32Array(40);
+    for(let i=0;i<10;i++){
+     vals[i*4]=line[1+i*2];vals[i*4+1]=line[2+i*2];vals[i*4+2]=line[0];
+    }
+    gl.uniform4fv(u['eastLine[0]'],vals);
+   }
+   const profiles=movingFolds(t);
+   gl.uniform3f(u.foldAmount,profiles.inside,profiles.high,profiles.low);
+   if(profiles.inside+profiles.high+profiles.low>0){
+    const axis=new Float32Array(32);
+    function marks(list,k){for(const [x,y] of list){axis[k++]=x;axis[k++]=y}}
+    marks(profiles.inner,0);marks(profiles.rising,10);marks(profiles.other,22);
+    gl.uniform2fv(u['foldAxis[0]'],axis);
+   }
+   gl.uniform3fv(u.band,band);
+   gl.uniform3fv(u.shadowTip,tip(54));
+   gl.uniform3fv(u.capCenter,tip(0));
+   gl.uniform3fv(u.plumeTip,tip(23));
+   gl.uniform3fv(u.roofCenter,mast.roof);
+   gl.uniformMatrix3fv(u.localAxis,false,mast.axes);
+   const opening=data.parts.opening;
+   let stripeHeight=0;
+   if(opening&&t>opening.first-24&&t<opening.last+38){
+    const {first,last,rows}=opening;
+    const phase=Math.min(last-first,Math.max(0,t-first)),lo=Math.floor(phase);
+    const a=rows[lo],b=rows[Math.min(rows.length-1,lo+1)];
+    const y=k=>a[k]+(phase-lo)*(b[k]-a[k]);
+    let w=Math.max(0,Math.min(1,(t-first+24)/29,(last+38-t)/43));
+    w=w*w*(3-2*w);
+    // Only extend the façade proxy where the stationary vertical pattern
+    // remains visible above the old average height of the curtain.
+    stripeHeight=w*Math.max(0,5.+Math.max(y(21),y(24),y(27),y(29),y(31)));
+   }
+   gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f)+stripeHeight);
+   gl.uniform1f(u.cornerZ,cornerHeight(t));
+   if(t>205&&t<263)gl.uniform4fv(u.westRoll,knot(westReturn,t));
+   else gl.uniform4f(u.westRoll,0,0,0,0);
+   const mark=opts.glints&&!opts.original&&!opts.isolated&&(flags&11)===3&&t>=206&&t<311;
+   if(mark){
+    const [x,y,z,gain]=knot(fallingMark,t),a=Math.min(1,(t-206)/4);
+    gl.uniform4f(u.cornerMark,x,y,z,gain*a*a*(3-2*a));
+   }else gl.uniform4f(u.cornerMark,0,0,0,0);
+   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,opts.original?v:t);
+   gl.uniform1f(u.crest,crestAt(t));
+   gl.uniform1f(u.blendN,frac);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
   }
-  const mark=opts.glints&&!opts.original&&!opts.isolated&&(flags&11)===3&&t>=206&&t<311;
-  if(mark){
-   const [x,y,z,gain]=knot(fallingMark,t),a=Math.min(1,(t-206)/4);
-   gl.uniform4f(u.cornerMark,x,y,z,gain*a*a*(3-2*a));
-  }else gl.uniform4f(u.cornerMark,0,0,0,0);
-  gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,opts.original?v:t);
-  gl.uniform1f(u.crest,crestAt(t));
-  gl.uniform1f(u.blendN,frac);gl.uniform1i(u.flags,flags);gl.uniform1f(u.stepSize,span/canvas.height);
-  if(disperse||banksVisible)gl.bindFramebuffer(gl.FRAMEBUFFER,under);
-  gl.drawArrays(gl.TRIANGLES,0,3);
+  lightSurface(banksVisible?under:null);
   mesh.length=0;
   const draws=[];
   rows.forEach((row,k)=>{
+   if(!row&&opts.persistent)row=FieldParts.continued(data.parts,t,k);
    if(!row)return;
    const from=mesh.length/9,[start,end]=data.parts.spans[k];
-   build(row,k,opts.isolated||opts.marked,mesh);
+   build(row,k,opts.isolated||opts.marked&&!!rows[k],mesh);
    // Lose sight of the pieces over a few samples in the combined view.
    // The open frame and strip end with explicitly marked continuations.
    // Inspection shows every sample.
    const loss=k===0?21:k===1?8:k===9?16:6;
-   let a=opts.isolated?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/loss);
-   draws.push([from,mesh.length/9-from,a*a*(3.-2.*a),!opts.isolated&&!opts.marked]);
+   let a=opts.isolated||opts.persistent?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/loss);
+   draws.push([from,mesh.length/9-from,a*a*(3.-2.*a),!opts.isolated&&(!opts.marked||!rows[k])]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
   if(opts.falling?.length)FallingSections.emit(opts.falling,mesh,draws,opts.inspection||opts.marked);
   const startBars=mesh.length/9;
+  if(opts.showHeads&&!opts.original&&t>=312&&t<=440)forkDebris(data.scene,t,mesh);
   for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
   if(mesh.length/9>startBars)draws.push([startBars,mesh.length/9-startBars,1]);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
@@ -3099,7 +3040,7 @@ function registerRim(t,u){
    composite();
    gl.depthFunc(gl.LEQUAL);
   }
-  if(opts.structure)structure(t,opts.inspection,use);
+  if(opts.structure)structure(t,opts.inspection,use,!opts.original&&!opts.inspection);
   if(opts.roofs)context(use);
   if(veil&&opts.structure)drift(t,use,opts.inspection);
   const h=data.steel.hull,k=Math.floor((t-h.ns[0])/2);
@@ -3121,14 +3062,6 @@ function registerRim(t,u){
    gl.uniform1f(u.strength,opts.structure?Math.min(.72,.078+.642*Math.max(0,(t-943)/36)):1);
    gl.uniform1f(u.phase,(t-h.ns[k])/2);gl.uniform1f(u.radius,Math.min(62,Math.max(2,canvas.height/span*1.57)));
    gl.depthMask(false);gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);gl.drawArrays(gl.POINTS,0,cloudCount);
-  }
-  if(disperse){
-   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);
-   gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
-   gl.useProgram(base.p);
-   gl.uniform1i(u.joined,0);gl.uniform1i(u.dispersing,1);gl.uniform1i(u.flags,2);
-   composite();
   }
   accents(opts,use,canvas.height);
   if(opts.visible)gl.disable(gl.SCISSOR_TEST);

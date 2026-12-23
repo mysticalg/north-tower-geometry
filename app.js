@@ -16,7 +16,7 @@ const partID=i=>String.fromCharCode(65+i);
 // Keep the angle and scale identical when stepping between the three north views.
 const northShot=(name,n)=>[name,n,-16.65,-5.61,226,0,236,'north'];
 const pages=[
- {title:'Study moments',interval:[0,1042],home:2,
+ {title:'Study moments',interval:[0,3600],home:2,
   shots:[['Upper puff',93,4,-4,116,-12,375],['Façade puffs',154,-12,-6,122,0,294],['Falling trails',240,-20,-5,373,0,274],['Lower cloud',344,-43,8,437,0,175],['Exposed sections',785,-7.6,-14,198,0,222],['Final descent',950,14,-4,165,0,244],['Antenna tilt',82,32,-5,209,0,450],
    ['Hanging puffs',252,23.4,-7.2,153,0,353],['Chimney',448,23.4,-7.2,526,0,322],['Downwind plume',900,30,2,1320,0,486],['Ground front',856,-12.09,-.13,405,0,145],['Descending fork',374,-12.09,-.13,154,0,244],['River skyline',803,-120.7,-6.06,438,38,175],['Street sightline',785,-7.6,-13.65,228,-3,199],
    ['Early jets',128,-27.55,-24.3,98,0,320],['North face puff',268,-23.48,-9.68,42,-5,0],
@@ -31,7 +31,9 @@ const pages=[
    ['Curled tip',465,23.44,-7.15,106,0,226],['Outer rim',157,23.44,-7.15,193,0,329],
    ['Falling sections',664,23.44,-7.15,152,0,222],
    ['Spreading crown',564,3.462,17.626,235,0,115.6],
-   northShot('Left trails',231),northShot('Split crest',294)],
+   northShot('Left trails',231),northShot('Split crest',294),
+   ['Wide front',1350,-12,-.13,1030,0,371],['Chimney drift',2250,-12,-.13,1230,0,423],
+   ['Late skyline',3600,-12,-.13,1460,0,485]],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -74,7 +76,7 @@ const northPieces=()=>view===1&&shot()[7]===-11;
 const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()||northPieces());
 const sideFilter=()=>chapter===11?1:chapter===12||earlyPieces()?-1:0;
 const pieceList=()=>northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
-const limits=()=>picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
+const limits=()=>view===0&&originalCloud?[0,1042]:picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
  shot()[7]===-1?[d.parts.spans[0][0],d.parts.spans[1][1]]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:shot()[7]===-12?[219,308]:shot()[7]===-13?[211,294]:head().interval;
 const seconds=n=>(n/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
@@ -191,6 +193,7 @@ function cloudButtons(){
 function selectCloud(original){
  if(original===originalCloud)return;
  originalCloud=original;
+ if(view===0){t=Math.min(t,limits()[1]);ticks();if(running)start()}
  cloudButtons();invalidate();
  if(smallScreen())toast(original?'13:52 cloud model':'Detailed cloud model')
 }
@@ -255,6 +258,10 @@ function preset(i){
  const prior=chapter;
  picked=priorFrame=null;
  pause();chapter=i;resetCamera();t=shot()[1];reticle=null;
+ if(view===0&&t>1042){
+  originalCloud=false;
+  if(Comparison.enabled)Comparison.close();
+ }
  if(Comparison.enabled)changeCameraMode(false);
  Comparison.followMoment(i,prior);
  if(view===0&&i===0)prefs.dust=true;
@@ -284,7 +291,8 @@ function ticks(){
  const [a,b]=limits();slider.min=a;slider.max=b;
  const delta=b-a,steps=delta<=120?4:delta<=400?7:10;
  $('endtime').textContent=seconds(b);$('ticks').replaceChildren();
- const list=view===0?(W<660?[0,180,360,540,720,900,b]:[0,90,180,270,360,450,540,630,720,810,900,b]):
+ const list=view===0&&b>1042?Array.from({length:W<660?7:13},(_,i)=>i*(W<660?600:300)):
+  view===0?(W<660?[0,180,360,540,720,900,b]:[0,90,180,270,360,450,540,630,720,810,900,b]):
   Array.from({length:steps+1},(_,i)=>a+delta*i/steps).filter((_,i)=>!(W<660&&steps>7&&i%2));
  for(const v of list){
   const x=document.createElement('span');x.style.left=100*(v-a)/delta+'%';
@@ -360,7 +368,9 @@ function animate(now){
 // ridges. The user retains control of the azimuth, pan and zoom multiplier.
 const framing=[[0,388,487,0,0],[88,365,420,0,0],[154,326,363,0,0],[240,274,373,0,0],
  [344,174,493,0,0],[420,176,483,0,0],[528,211,385,-8,4],[675,235,252,-13,8],
- [765,248,200,-13,8],[895,248,179,-13,6],[955,239,179,-17,0],[1042,212,273,-18,-6]];
+ [765,248,200,-13,8],[895,248,179,-13,6],[955,239,179,-17,0],[1042,212,273,-18,-6],
+ [1150,275,528,-8,-6],[1350,371,1030,5,-8],[1800,398,1120,20,-11],
+ [2250,423,1230,30,-15],[3000,461,1370,41,-27],[3600,485,1460,48,-34]];
 function framingAt(n){
  let i=0;while(i<framing.length-2&&framing[i+1][0]<n)i++;
  const a=framing[i],b=framing[i+1],f=clamp((n-a[0])/(b[0]-a[0]),0,1);
@@ -453,7 +463,7 @@ function fitCamera(){
    h=alt+(c[2]-alt)*hold+z-shot()[6];
    visibleSpan=(size+(shot()[4]-size)*hold)*span/shot()[4];
    anchor[0]+=(c[0]-cx)*hold;anchor[1]+=(c[1]-cy)*hold;
-  }else if(chapter>=7){
+  }else if(chapter>=7&&chapter<36){
    const c=crownPoint(t),age=smooth((t-300)/614);
    shift=pan;visibleSpan=span;h=z;
    if(chapter===7){
@@ -552,6 +562,11 @@ function fitCamera(){
  }
  // Freeze the resolved scene point, scale and lens. The recording keeps
  // its own orientation while the 3D camera orbits that point.
+ if(view===0&&chapter>=7&&chapter<36&&t>1014){
+  const f=smooth((t-1014)/272),[alt,size,cx,cy]=framingAt(t);
+  anchor[0]+=(cx-anchor[0])*f;anchor[1]+=(cy-anchor[1])*f;
+  h+=(alt+z-shot()[6]-h)*f;visibleSpan+=(size*span/shot()[4]-visibleSpan)*f;
+ }
  if(fixedCamera)visibleSpan=fixedCamera.size;
  scalePx=Math.max(120,limit)/visibleSpan;
  const target=fixedCamera?.target||plus(plus(anchor,R,shift),[0,0,h]);
@@ -998,6 +1013,10 @@ function updateUI(mast){
   s=t>978?'Fading outline · May include dust':mobile?'Remnants · Estimated sections':prefs.structure?'Reconstructed frame  /  Hidden sections inferred':'Visible ridges  /  Fitted sections only';
   $('readings').innerHTML=t>978?'<p>The sharp tip is no longer resolved. The softer region shows overlapping silhouettes and can include dust.</p>':remnantRows().map((r,k)=>height(label[k+2],r?.[0])).join('')+'<p>Dashes mark gaps in the observations. Bracing and hidden shapes are inferred.</p>';
  }
+ if(view===0&&t>1042){
+  s=mobile?'Estimated spread':'Estimated spread  /  Lower front and chimney';
+  $('readings').innerHTML='<p>After 34.73 s the spread follows the broad skyline views. Depth and local motion are estimated.</p>';
+ }
  const camName=$('camera').title.split(' · ')[0];
  $('display').textContent=Comparison.enabled?(freeOrbit?(mobile?'Free orbit · independent angle':camName+'  /  Free orbit · Follow to realign'):(mobile?camName:camName+'  /  '+s)):s;
  $('back').disabled=t<=a&&!running;$('forward').disabled=t>=b&&!running;
@@ -1021,7 +1040,8 @@ function render(){
  falling=(view===2&&prefs.falling||view===0&&prefs.remains)&&t>=570&&t<=735?FallingSections.sample(d.steel.falling,t):[];
  graphics.draw({...opts,t,flags,rows,falling,original:view===0&&originalCloud,
   flashes:view===0&&!originalCloud&&prefs.flashes&&prefs.dust,
-  trails:prefs.trails,glints:prefs.glints&&(view!==1||prefs.context),
+  persistent:main&&prefs.inferred&&!originalCloud,
+  trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints&&(view!==1||prefs.context),
   recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
   windows:view===0&&prefs.windows,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*rate:0,

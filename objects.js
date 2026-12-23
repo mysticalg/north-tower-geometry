@@ -11,6 +11,40 @@ const FieldParts=(()=>{
   let b=data.frames[n+1-data.lo]?.[i],s=t-n;
   return [b?a[0].map((x,k)=>x+s*(b[0][k]-x)):a[0],a[1],a[2],a[3]]
  }
+ // Outside the observed spans keep a separate estimated pose. Never
+ // mutate a sampled basis or extend measurements in the inspection UI.
+ const endpoints=new WeakMap();
+ function continued(data,t,i){
+  const [start,end]=data.spans[i],before=t<start;
+  if(!before&&t<=end)return read(data,t,i);
+  let cache=endpoints.get(data);
+  if(!cache)endpoints.set(data,cache=[]);
+  const index=2*i+Number(before);
+  if(!cache[index]){
+   const n=before?start:end,row=read(data,n,i);
+   const pose=row[0],verts=build(row,i,false),lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x);
+   for(let j=0;j<verts.length;j+=9)for(let k=0;k<3;k++){
+    lo[k]=Math.min(lo[k],verts[j+k]);
+    hi[k]=Math.max(hi[k],verts[j+k]);
+   }
+   const span=Math.min(7,end-start),other=read(data,n+(before?span:-span),i)[0];
+   const v=scale(diff(pose,other),(before?-30:30)/span);
+   const offset=[0,1].map(k=>Math.min(31-hi[k],Math.max(-31-lo[k],0)));
+   const duration=Math.min(3.5,.72+Math.hypot(...offset)/26.);
+   offset.push(Math.min(368-hi[2],Math.max(0,-.66*v[2]*duration)));
+   const contact=(v[2]+Math.sqrt(v[2]*v[2]+19.62*Math.max(0,lo[2])))/9.81;
+   cache[index]={row,offset,duration,v,contact};
+  }
+  const {row,offset,duration,v,contact}=cache[index],q=row[0].slice();
+  if(before){
+   const u=Math.min(1,(start-t)/(30*duration));
+   for(let k=0;k<3;k++)q[k]+=offset[k]*u*u*(3-2*u)-duration*v[k]*u*(1-u)*(1-u);
+  }else{
+   const dt=Math.min(contact,(t-end)/30),travel=-2.6*Math.expm1(-dt/2.6);
+   q[0]+=travel*v[0];q[1]+=travel*v[1];q[2]+=dt*(v[2]-4.905*dt);
+  }
+  return [q,row[1],row[2],row[3]];
+ }
  function center(r,i){
   if(!r)return;
   let p=r[0];if(i===1)return p.slice(0,3);
@@ -334,5 +368,5 @@ const FieldParts=(()=>{
   }
   return vertices
  }
- return {plus,dot,diff,unit,cross,blend,scale,read,center,build}
+ return {plus,dot,diff,unit,cross,blend,scale,read,continued,center,build}
 })();

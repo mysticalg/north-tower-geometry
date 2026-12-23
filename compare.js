@@ -410,7 +410,7 @@ const Comparison=(()=>{
   };
  }
  function resetTime(){clock=null;wanted=-1;ready=false;preroll=-1}
- return {bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
+ return {close:()=>set(0),bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
   followMoment(i,prior){
    if(selected&&chosen===selected)return;
    if(enabled&&view===2&&mode===2&&(i>=7||prior>=7)){chosen=fallback();return}

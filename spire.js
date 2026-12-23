@@ -190,6 +190,7 @@ const Spire=(()=>{
   in vec3 samplePoint;
   uniform mat3 B;
   uniform float time,inspection;
+  uniform bool persistent;
   out vec4 color;
   void main(){
    vec3 n=normalize(N),l=normalize(vec3(-.56,.72,.51));
@@ -227,7 +228,7 @@ const Spire=(()=>{
    float reveal=smoothstep(380.,393.,time);
    float tail=1.-smoothstep(962.,979.,time);
    float low=mix(26.,153.,inspection);
-   float alpha=smoothstep(low-29.,low+24.,depth)*reveal*tail;
+   float alpha=persistent?1.:smoothstep(low-29.,low+24.,depth)*reveal*tail;
    if(alpha<.004)discard;
    color=vec4(c,alpha);
   }`;
@@ -237,12 +238,20 @@ const Spire=(()=>{
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
   for(let k=0;k<7;k++)gl.vertexAttribDivisor(k,1);
   gl.bindVertexArray(null);
-  return function draw(t,inspection,use){
-   if(t<first||t>last+.999)return;
-   const idx=Math.min(t,last)-first,i=Math.floor(idx),u=idx-i;
+  return function draw(t,inspection,use,persistent){
+   if(!persistent&&(t<first||t>last+.999))return;
+   const idx=Math.max(0,Math.min(t,last)-first),i=Math.floor(idx),u=idx-i;
    const left=frames[i],right=frames[Math.min(i+1,frames.length-1)];
    for(let k=0;k<a.length;k++)a[k]=(left[k]+u*(right[k]-left[k]))*.01;
    const loc=use(p);
+   // The first fitted frame stays inside the tower. Continue the last
+   // resolved descent only in the overview, settling each joint at grade.
+   if(persistent&&t>last){
+    const dt=(t-last)/30;
+    const speed=(frames.at(-9)[2]-frames.at(-1)[2])*.01*30/8;
+    for(let k=2;k<a.length;k+=3)a[k]=Math.max(.35,a[k]-dt*(speed+4.905*dt));
+   }
+   gl.uniform1i(loc.persistent,persistent?1:0);
    gl.uniform3fv(loc['axis[0]'],a);gl.uniform1f(loc.time,t);gl.uniform1f(loc.inspection,inspection?1:0);
    gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
    gl.bindVertexArray(vao);
@@ -309,7 +318,7 @@ const Spire=(()=>{
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf);
   gl.bufferData(gl.ARRAY_BUFFER,a,gl.STATIC_DRAW);gl.vertexAttribDivisor(0,1);gl.bindVertexArray(null);
   return (tick,use,inspection)=>{
-   if(tick<459)return;
+   if(tick<459||!inspection&&tick>=1068)return;
    const u=use(prog),foot=d.foot;
    const k=Math.max(0,Math.min(foot.length-1,(tick-foot[0][0])/2)),i=Math.floor(k);
    const row=foot[i].map((x,j)=>x+(k-i)*(foot[Math.min(i+1,foot.length-1)][j]-x));
@@ -317,7 +326,7 @@ const Spire=(()=>{
    const root=j=>(b[j]+f*(c[j]-b[j]))*.01;
    gl.uniform4fv(u.foot,row.slice(1));gl.uniform1f(u.tick,tick);
    gl.uniform3f(u.root,root(60)+4.,root(61),root(62));
-   gl.uniform1f(u.amount,Math.min(1,(tick-459)/86)*(inspection?Math.min(1,.45+Math.max(0,tick-919)/82):1));
+   gl.uniform1f(u.amount,Math.min(1,(tick-459)/86)*(inspection?Math.min(1,.45+Math.max(0,tick-919)/82):Math.min(1,(1068-tick)/90)));
    gl.enable(gl.BLEND);gl.depthMask(false);gl.depthFunc(gl.LEQUAL);gl.bindVertexArray(vao);
    gl.drawArraysInstanced(gl.TRIANGLES,0,6,a.length/4);
    gl.disable(gl.BLEND);gl.depthMask(true);

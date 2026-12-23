@@ -57,7 +57,43 @@ const GroundFront=(()=>{
  }
  // Ellipsoid support is rasterized in a separate coarser, wider world
  // volume. It shares the camera, shadows and depth of the finer curtain.
+ // Beyond the fitted interval, the ABC and WTCI skyline views constrain
+ // the projected flanks. Their hidden depth and the individual turns
+ // between buildings are estimates. Continue the same kernels in 3D.
+ function scaleAt(n){
+  const dt=Math.max(0,(n-1042)/30);
+  return 1.+1.47*(1.-Math.exp(-dt/69));
+ }
+ function continueFront(fronts,n,add){
+  const dt=(n-1042)/30,scale=scaleAt(n);
+  const spread=1.-Math.exp(-dt/61),billow=1.-Math.exp(-dt/11);
+  const lift=1.-Math.exp(-dt/44),settle=ease((dt-44)/56);
+  const originX=-16*spread,originY=-19*spread;
+  collect(fronts,1042,(x,y,z,u,v,w)=>{
+   const r=Math.hypot(x,y),angle=Math.atan2(y,x);
+   const west=ease((.5-Math.cos(angle))*.86);
+   const flank=ease((r-35)/244),low=1.-ease(z/153);
+   const phase=.044*x-.035*y+.026*z;
+   const turn=dt*(.12+.028*Math.sin(phase))+.83*phase;
+   const travel=(218+164*west)*spread*flank*(.84+.20*low);
+   const toe=travel+billow*(8*Math.sin(turn)+5*Math.cos(2*phase));
+   const across=billow*flank*(14*Math.sin(phase+dt*.068)+6*Math.cos(angle*4.6));
+   const px=x+originX+Math.cos(angle)*toe-Math.sin(angle)*across;
+   const py=y+originY+Math.sin(angle)*toe+Math.cos(angle)*across;
+   // In the later aerial frames the western toe runs forward at
+   // street level. Taller returns continue to rise closer to the site.
+   const edge=ease((r-131)/158);
+   const height=1.+lift*(.33+.21*Math.sin(phase)-edge*(.22+.53*west))-.13*settle;
+   const size=1.+spread*(.77+.48*west)+.13*billow*Math.sin(turn)-.18*settle*edge;
+   const pz=z*height+billow*Math.min(10,z*.23)*Math.cos(turn);
+   // Normalise the expanding footprint into the existing atlas. Undo
+   // the change of units on the ray, preserving the spatial detail.
+   const sz=1.+.48*lift;
+   add(px/scale,py/scale,pz/sz,u*size/scale,v*size/scale,w*height/sz);
+  });
+ }
  function collect(fronts,n,add){
+  if(n>1042)return continueFront(fronts,n,add);
   if(n<304)return;
   const seconds=n/30;
   const nodes=fronts.map((group,k)=>describe(group,k,n));
@@ -159,5 +195,5 @@ const GroundFront=(()=>{
    }
   }
  }
- return {collect,at,mark};
+ return {collect,at,mark,scaleAt};
 })();
