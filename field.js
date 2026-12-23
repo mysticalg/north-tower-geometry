@@ -1,5 +1,5 @@
 // Estimated cloud envelope, in metres. The shape is conditional on available camera angles.
-// The wakes of A and C–I follow distinct fitted paths. Hidden folds are illustrative.
+// Fitted paths constrain the panel wakes and short bright trails. Hidden folds are illustrative.
 // Visible descending rim from seven views, every four ticks from 310 through
 // 518. The final samples lie at 520 and an inferred position behind roofs.
 const descendingEdge=[293.47,292.68,291.05,288.96,286.8,284.79,282.97,281.25,279.66,278.32,277.31,276.57,275.76,274.61,273.14,271.62,270.22,268.8,267.15,265.2,263.1,260.98,258.85,256.7,254.52,252.35,250.22,248.07,245.74,243.14,240.4,237.98,236.22,235.07,234.15,233.08,231.71,230.19,228.63,226.92,224.81,222.27,219.52,216.79,214.22,211.95,210.03,208.31,206.61,204.9,203.19,201.52,200.02,198.78,197.54];
@@ -366,6 +366,25 @@ function rimCorner(n){
  const run=31,extra=.00834*run;
  return 171.61-1.689*dt-extra*(dt+run*Math.expm1(-dt/run));
 }
+// WCBS Chopper 2 and Peter Damas show opposing profiles of the three
+// ends. Use the south track for curvature and both views at ticks
+// 277, 297 and 317 for the centres and velocities. Check the projected
+// west rim in BBC Motion Gallery where many of the tips overlap.
+// The depth, plane of each end and continuations are inferred. These are
+// not identifications with any of the multi-camera fragment tracks.
+const southTips=[
+ {first:247,last:327,p:[-125.6,52.,245.5],v:[-16.5,5.,-37.4],a:[2.44,0,-4.46],width:10.8,depth:3.6},
+ {first:267,last:327,p:[-110.7,35.5,213.4],v:[-14.6,3.,-38.7],a:[-1.34,0,-3.2],width:6.1,depth:4.1},
+ {first:287,last:327,p:[-108.6,-13.5,189.6],v:[-11.1,-4.3,-40.6],a:[2.64,0,-2.31],width:4.5,depth:2.5}
+];
+function southFace(i,n){
+ const q=southTips[i],t=(n-297)/30;
+ const p=q.p.map((v,j)=>v+t*(q.v[j]+q.a[j]*t));
+ const angle=.27+.29*i+.23*Math.sin(1.6*t+i);
+ const tilt=[-.048,.18,.67][i]+.12*Math.sin(2.1*t+1.4*i);
+ const c=Math.cos(angle),s=Math.sin(angle),d=Math.cos(tilt),h=Math.sin(tilt);
+ return {p,x:[c*d,s*d,h],y:[-s,c,0],z:[-c*h,-s*h,d]};
+}
 // The two outer trails run close in projection but separate in depth.
 // Use the actual leading-edge sample whenever it exists. Only the dust,
 // never a solid fragment, is continued into the obscured intervals.
@@ -557,7 +576,10 @@ function westernTrails(n){
   for(let age=0;age<=tail&&n-age>=first;age++){
    const j=n-age;
    const p=dustEdge(k,j),u=age/tail,fold=smooth01(age/39.);
-   const w=gain*smooth01((j-first)/17.)*(1.-smooth01((u-.62)/.38));
+   // Stop laying down dense dust when the piece is lost. Earlier
+   // emissions keep moving in place of an extrapolated falling line.
+   const release=1.-smooth01((j-shape.parts.spans[k][1]+3.)/11.);
+   const w=gain*release*smooth01((j-first)/17.)*(1.-smooth01((u-.62)/.38));
    const phase=j*.142+age*.086+2.61*k;
    const r=w*(strip?1.56+7.35*fold:3.04+8.87*fold)*(1.+.12*Math.sin(phase));
    if(r<minimumRadius)continue;
@@ -578,7 +600,7 @@ function westernTrails(n){
  }
  // The wider fold is displaced towards the north. It separates from the
  // narrow tip in the northeast footage but lies inboard from West Street.
- const emergence=smooth01((n-171)/37.)*(1.-smooth01((n-305)/41.));
+ const emergence=smooth01((n-171)/37.);
  if(emergence>0){
   const [X,Y,Z,crest]=lipPoint;
   // F hangs behind J in the west close view. The lower part of its
@@ -587,19 +609,25 @@ function westernTrails(n){
   const turn=smooth01((n-207)/33.)*(1.-smooth01((n-293)/43.));
   for(let i=0;i<42;i++){
    const s=i/41.,a=n*.093-6.4*s,b=Math.sin(s*9.1-n*.063);
-   const h=7.+crest*s*.992;
+   // The two outer silhouettes cross once the lip is hidden. Sampling
+   // those rows as one long arc traced a hook in empty space. Limit the
+   // dense return to the high, common portion as the bank turns under.
+   const roll=smooth01((n-287)/39.);
+   const h=7.+crest*s*(.992-.51*roll);
    const u=valueAt(lipViews[1].b,(h-2.)*.25,0,41);
    const v=valueAt(lipViews[3].b,(h-2.)*.25,0,41);
    const depth=clamp((v-u)*1.98,13.,69.);
    const radius=(5.9+7.85*smooth01((h-4.)/49.))*(1.+.107*b+.08*Math.cos(a));
    const tuck=turn*(1.-smooth01((h-16.)/32.));
-   const r=radius*emergence*(1.-.31*tuck);
+   const stop=1.-smooth01((n-292.-s*15.)/20.);
+   const r=radius*emergence*stop*(1.-.31*tuck);
    // The inside edge keeps moving even as the dense surface dissolves.
    // Tying the centre to its diminishing radius pulled it back inwards.
    const outer=-(u+.176*depth-radius*smooth01((n-171)/37.))+.95*b;
-   const x=X+outer*(1.-.68*tuck);
-   const y=Y+depth*(1.-.87*tuck)+2.17*Math.cos(a);
-   const z=Z+h+2.45*Math.cos(a*.8);
+   const gather=smooth01((n-255.)/40.)*(1.-smooth01((h-31.)/48.));
+   const x=X+outer*(1.-.68*tuck)*(1.-.65*roll)+gather*11.;
+   const y=Y+depth*(1.-.87*tuck)*(1.-.49*roll)*(1.-.54*gather)+2.17*Math.cos(a);
+   const z=Z+h+2.45*Math.cos(a*.8)+roll*crest*.48;
    if(diffuse&&tuck>0.)diffuse(X+outer,Y+depth,z,radius*1.61,tuck*.16);
    const mix=smooth01((n-287-9.*s)/37.);
    if(diffuse&&mix)diffuse(x,y,z,radius*(1.17+.6*mix),mix*.61*(1.-smooth01((n-314)/32.)));
@@ -619,6 +647,99 @@ function wakeRise(z,h,n,measured){
  const rise=Math.max(0.,h-free);
  return h-rise*rise/(rise+9.);
 }
+// A release point stays on the rotating panel. Sample its pose at the
+// emission tick so the wake does not pivot with the current orientation.
+// Outside the observed span only the dust trajectory is continued.
+function released(k,t,u,v){
+ const [a,b]=shape.parts.spans[k],p=dustEdge(k,t);
+ const q=shape.parts.frames[clamp(t,a,b)-shape.parts.lo][k][0];
+ return [p[0]+u*q[3]+v*q[6],p[1]+u*q[4]+v*q[7],p[2]+u*q[5]+v*q[8]];
+}
+function panelRoot(k,n,tip,row){
+ const [a,b]=shape.parts.spans[k],bent=k===7;
+ const strand=[];
+ for(let age=0;age<=17;age++){
+  const stamp=n-age;
+  const weight=smooth01((stamp-a+6)/9)*(1.-smooth01((stamp-b+1)/6));
+  if(!weight)continue;
+  const phase=.32*stamp+2.1*k;
+  const p=released(k,stamp,bent?-.19:-.22,(bent?.28:.42)+.065*Math.sin(phase));
+  const h=p[2]-tip[2]+.064*age;
+  const curl=smooth01((h+3.)/12.),growth=smooth01(age/9);
+  const r=weight*(2.32+1.34*growth+.28*Math.sin(phase))* (1.-smooth01((h-10.)/9.));
+  const x=p[0]+curl*(tip[0]+row[0]-p[0])+.38*growth*Math.sin(phase);
+  const y=p[1]+curl*(tip[1]+row[1]-p[1])+.41*growth*Math.cos(phase);
+  puff(x,y,tip[2]+h,r,strand);
+  puff(x+.71*r*Math.cos(phase),y+.69*r*Math.sin(phase),tip[2]+h+.51,r*.72);
+ }
+}
+// K, L and M have narrow lit edges. Deposit the denser material inside
+// the measured sections, with a small, widening roll behind the glint.
+function tipWakes(n){
+ const trails=shape.parts?.tipTrails;
+ if(!trails||n<219||n>341)return;
+ for(let k=10;k<=12;k++){
+  const [a,b]=shape.parts.spans[k];
+  if(n<a||n>b+32)continue;
+  const j=Math.min(n,b),row=trails[k-10][j-a],tip=dustEdge(k,j);
+  const length=k===11?16:k===12?22:28,strand=[];
+  for(let age=0;age<=32;age++){
+   const stamp=n-age;
+   if(stamp>b||stamp<a)continue;
+   const p=dustEdge(k,stamp),h=p[2]-tip[2]+.046*age;
+   if(h<0||h>length+8)continue;
+   const level=clamp(h*.5,1,14),bin=Math.min(12,Math.floor(level)-1)*4;
+   const f=level-1-bin/4;
+   const section=l=>row[bin+l]+f*(row[bin+l+4]-row[bin+l]);
+   const phase=.47*stamp+1.32*k+.14*age;
+   const fit=.88*smooth01(h/5.)*(1.-smooth01((n-b)/14.));
+   const turn=smooth01(age/13);
+   const x=p[0]+fit*(section(0)-p[0])+turn*.52*Math.cos(phase);
+   const y=p[1]+fit*(section(1)-p[1])-1.1+turn*.61*Math.sin(phase);
+   const r=(2.23+1.65*turn+.33*Math.sin(phase)+.35*section(3))*
+    smooth01((stamp-a)/6.)*smooth01((b-stamp)/5.)*smooth01((age+.9)/4.)*
+    (1.-smooth01((h-length+5.)/13.))*(1.-smooth01((age-20)/12));
+   puff(x,y,p[2]+.046*age,r,strand);
+  }
+ }
+}
+function southTrails(n){
+ if(n<217||n>=407)return;
+ // The profiles of these trails were fitted separately from the upper
+ // bank. Applying its narrowing again pulls the dust off the plates.
+ const saved=freeTip;
+ freeTip=true;
+ for(let i=0;i<southTips.length;i++){
+  const q=southTips[i],strands=[[],[],[]];
+  if(n<q.first-30)continue;
+  // Sweep the trailing face, with a different, fixed release pose at
+  // every sample. The outward ends spread into the same signed field.
+  for(let age=0;age<=72;age++){
+   const stamp=n-age;
+   if(stamp<q.first-30||stamp>q.last+8)continue;
+   const {p,x,y}=southFace(i,stamp);
+   const strength=smooth01((stamp-q.first+30)/30)*(1.-smooth01((stamp-q.last)/8));
+   const fill=smooth01(age/(i===2?23.:i===1?18.:21.)),join=smooth01((age-14.)/46.);
+   const phase=.254*stamp+.085*age+1.7*i;
+   const r=strength*(2.38+1.62*smooth01(age/5.)+fill*(i===2?5.3:6.7)+join*5.3)*
+    (1.+fill*.14*Math.sin(phase))*(1.-smooth01((age-51.)/21.));
+   const u=p[0]+.65+age*.063+join*22.+fill*2.6+5.2*smooth01(age/10.)*(1.-fill);
+   const v=p[1]-.034*age+1.4*fill*Math.cos(phase)-fill*(i===2?0.:3.);
+   const h=p[2]+2.2+.088*age;
+   for(let j=0;j<3;j++){
+    const along=(j-1)*(.41*q.width+fill*4.5);
+    const across=(j===1?-.34:.29)*q.depth+fill*2.4*Math.sin(phase+j);
+    puff(u+along*x[0]+across*y[0],v+along*x[1]+across*y[1],
+     h+along*x[2]+1.43*fill*Math.cos(phase+j),r*(j===1?1.+.48*(1.-smooth01(age/5.)):.9),strands[j]);
+    if(i<2&&j===2){
+     const spill=smooth01(age/7.);
+     puff(u+along*x[0]+5.4*spill,v-6.8*spill,h+.8,r*.91*spill);
+    }
+   }
+  }
+ }
+ freeTip=saved;
+}
 function nearTrails(n){
  const bulk=shape.parts?.nearWakes;
  if(!bulk||n<195||n>405)return;
@@ -627,14 +748,15 @@ function nearTrails(n){
   const time=smooth01((n-a+29)/32)*(1.-smooth01((n-b-4)/57));
   if(time<.01)continue;
   const tip=dustEdge(k,n),row=bulk[i][j-a];
+  panelRoot(k,n,tip,row);
   const age=smooth01((n-b)/54),step=i?3.5:1.15;
   const weight=smooth01((n-a+15)/16)*(1.-age);
   const v=shape.parts.frames[j-shape.parts.lo][k][0];
   for(let h=step;h<100;h+=1.57){
    const u=clamp((h-6.)*.25,0,9),q=Math.min(8,Math.floor(u)),s=u-q;
    const val=l=>row[4*q+l]*(1.-s)+row[4*q+l+4]*s;
-   const old=Math.max(0,Math.round(h/(i?1.57:1.68)));
-   const p=dustEdge(k,n-old);
+   const old=h/(i?1.57:1.68);
+   const p=dustAt(shape.parts,k,n-old);
    const lift=wakeRise(tip[2],h,n,42.);
    const growth=smooth01((lift-30.)/51.);
    const fit=weight*(1.-smooth01((h-39.)/39.))*(.72+.28*val(3));
@@ -671,7 +793,7 @@ function gridWake(n,slot){
  const bulk=shape.parts?.nearWakes?.[2];
  if(!bulk||!gridWeight)return;
  const [a,b]=shape.parts.spans[8],m=clamp(n,a,b);
- const row=bulk[m-a],q=shape.parts.frames[m-shape.parts.lo][8][0];
+ const row=bulk[m-a];
  const [X,Y,Z]=slot;
  const late=smooth01((n-297)/58),rise=smooth01((n-215)/32);
  const shapeWeight=gridWeight*(1.-.55*late);
@@ -699,7 +821,8 @@ function gridWake(n,slot){
    const phi=wave+2.32*k,bend=.76*Math.sin(phi+.53*wave);
    const fraction=[.21,.47,.73,.93][k];
    const u=[-10.7,-4.71,1.65,6.31][k],w=[-4.28,-6.86,-10.25,-12.1][k];
-   const x1=X+(q[3]*u/32+q[6]*w/18),y1=Y+(q[4]*u/32+q[7]*w/18);
+   const age=Math.round((h-2.)/1.6);
+   const [x1,y1,z1]=released(8,n-age,u/32,w/18);
    const start=[3.87,1.85,-.16,-.45][k]+.81*Math.sin(.085*n+k)+late*2.3;
    const step=smooth01((h-start+1.4)/5.6);
    if(step<.055)continue;
@@ -709,8 +832,10 @@ function gridWake(n,slot){
    let y=y1+weight*(y0-5.21-.39*reach-y1)-.64+1.3*Math.cos(phi*.73);
    let r=(3.7+1.37*blend+6.83*crest)*step*live*(1.+.117*bend);
    if(k===3)r*=.78+.17*rise;
-   puff(x,y,z,r);
-   puff(x+.52*r*Math.cos(phi),y+.71*r,z+1.28*Math.sin(phi),r*(.54+.093*Math.cos(1.75*phi)))
+   const lag=1.-smooth01((h-2.)/21.);
+   const height=z+lag*(z1+1.4+.12*age-z);
+   puff(x,y,height,r);
+   puff(x+.52*r*Math.cos(phi),y+.71*r,height+1.28*Math.sin(phi),r*(.54+.093*Math.cos(1.75*phi)))
   }
  }
 }
@@ -1577,7 +1702,8 @@ function updateCloud(frame,mode=0,sections=null,original=false){
     const q=shape.jet[Math.min(n,174)-k-41];if(!q)continue;
     const dt=Math.max(0,n-174)/30;
     const curl=original?0:smooth01((n-116)/43);
-    const x=q[0]+dt*6.1,y=q[1]-dt*3.4,z=q[2]-dt*1.55,r=q[3]*(1-k/28)*(1-smooth01(dt/1.43))*(1.-.50*curl);
+    const young=original?0:1.-smooth01((n-75)/54);
+    const x=q[0]+dt*6.1,y=q[1]-dt*3.4,z=q[2]-dt*1.55,r=q[3]*(1-k/28)*(1-smooth01(dt/1.43))*(1.-.50*curl-.21*young);
     puff(x,y,z,r)
     if(k===0){
      // The tracked highlight is part of a rising fold. Follow the crest into
@@ -1588,7 +1714,15 @@ function updateCloud(frame,mode=0,sections=null,original=false){
       // The short bright return bends back into the hollow. The tracked
       // end stays in place as the foot turns under the rising shoulder.
       const bend=smooth01(w/.48)*curl;
-      puff(x+w*(6.8+tilt*18-30.*curl)-3.6*bend+Math.sin(w*6)*1.9*(1.-curl),y+(5.-tilt*11+16.*curl)*w,z-w*clamp(z-shape.bands[n][0]+11,7,34),r*(.86+1.11*w+.18*Math.cos(w*9))*(1.-.33*bend))
+      const spread=young*smooth01(w/.67);
+      const carry=smooth01((n-123)/46);
+      const foot=x+w*(6.8+tilt*18-30.*curl)-3.6*bend+Math.sin(w*6)*1.9*(1.-curl);
+      // Keep the return in contact with the rising shoulder behind it.
+      // Only move the foot. The measured bright end stays on its track.
+      const drop=clamp(z-shape.bands[n][0]+11,7,34);
+      puff(foot+spread*(6.6*w-2.3)-carry*w*3.8,y+(5.-tilt*11+16.*curl+12.5*carry)*w,
+       z-w*(drop+carry*(16.-drop))+spread*2.4,
+       r*(.86+1.11*w+.18*Math.cos(w*9))*(1.-.33*bend-.47*spread+.84*carry*smooth01(w/.46)))
      }
     }
   }
@@ -1601,11 +1735,15 @@ function updateCloud(frame,mode=0,sections=null,original=false){
   // Directions and lengths follow the separable ribs in the northern and oblique records.
   // The occluded arc interpolates the silhouette, not an identification of individual pieces.
   const branches=[[-10,1.01,.82],[4,1.01,.49],[18,1.08,.86],[29,.94,.68],[42,.98,.45],[57,1.04,.57],[73,1.07,.31],[86,1.10,.24],[103,.95,.38],[119,.88,.52],[138,.92,.43],[155,.99,.83],[172,1.01,.58],[190,.95,.7],[209,1.0,.44],[226,.96,.63],[241,.95,.95],[260,1.03,.50],[275,1.05,.38],[292,1.02,.74],[302,1.05,.91],[318,.97,.56],[333,1.02,.8]]
+  // Approximate first outward motion, in branch order at 30 Hz. The
+  // north and west heads separate in WTCI 25 and CBS Dub 7. The hidden
+  // sides interpolate their neighbours. These are not new jet events.
+  const release=[66,64,65,59,56,61,65,69,72,70,68,71,73,68,65,66,63,62,61,65,65,74,66];
   const leading=original?0:smooth01((frame-268)/61)*(1.-smooth01((frame-395)/57));
   const retraction=original?0:smooth01((frame-143)/74)*(1.-smooth01((frame-305)/89));
   for(let j=0;j<branches.length;j++){
    let [theta,size,fall]=branches[j],a=theta*rad,l=age-.06-.94*rnd(j+20)
-   if(l<=0)continue
+   if(l<=0||(!original&&n<=release[j]))continue
    let start=smooth01(l/1.6)
    let width=(main*.132+3.25)*(.76+.52*rnd(j*2))*start
    let reach=main*size-width*.65+fac*(5+5*Math.sin(a+1.3))
@@ -1648,6 +1786,28 @@ function updateCloud(frame,mode=0,sections=null,original=false){
     reach-=retraction*(.94+.18*east)*(.61+.39*north)*(.17*main+2.);
    }
    let u0=31.8/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))
+   // Each existing roll starts at the square wall. The crest travels
+   // quickly at first and slows as it broadens, while the underside
+   // turns down. Retain the measured outer path as the roll matures.
+   const elapsed=(n-release[j])/30;
+   const launch=original?0:1.-smooth01((elapsed-.61)/1.84);
+   const drive=original?0:smooth01(elapsed/.27)*(1.-smooth01((n-124)/84));
+   const initial=357.2+3.1*Math.sin(2.4*j+.6)+(j===1?-5.:0.);
+   const shoulderLift=drive*(j===0?3.6:j===1?1.4:j===2?-3.9:j===3?-2.6:0.);
+   const skirtRoll=original?0:smooth01((n-268)/56.)*(1.-smooth01((n-365)/55.));
+   const westWake=original?0:west*smooth01((n-226)/46.)*(1.-smooth01((n-324)/51.));
+   const crestPhase=2.31*j-.8*t;
+   // Short outward impulse, then entrainment. Use the same elapsed
+   // time for displacement and widening so the tip leads the wake.
+   const speed=21.+6.1*rnd(90+j);
+   const flight=speed*elapsed/(1.+.98*elapsed);
+   const opening=smooth01(elapsed/.21);
+   const pulse=elapsed*(3.7+.46*rnd(j+38))+.83*j;
+   const head=.44+.11*Math.sin(pulse);
+   const wakeWidth=.22+.06*Math.cos(1.71*j);
+   const wallX=u0*Math.sin(a),wallY=u0*Math.cos(a);
+   const nx=clamp(wallX/31.8,-1,1),ny=clamp(wallY/31.8,-1,1);
+   const normalX=nx*nx*nx,normalY=ny*ny*ny;
    let f0=Math.min(reach*.82,u0+fac*6)
    // Trail age is encoded by s. Tops lag, leading ends descend and spread.
    let count=38
@@ -1727,6 +1887,59 @@ function updateCloud(frame,mode=0,sections=null,original=false){
      r*=1.-trim;
     }
     let x=rho*Math.sin(psi),y=rho*Math.cos(psi)
+    if(drive>0.||launch>0.){
+     const along=(s-head)/wakeWidth;
+     const turn=Math.exp(-along*along);
+     const lip=Math.sin(s*3.44+.14);
+     if(launch>0.){
+      // Sweep the same cross sections from a short feed to a broad
+      // overturning head. The trailing end stays at the façade first.
+      const travel=flight*(.07+.82*lip+.34*s)+1.23*turn*opening-1.56;
+      const drift=opening*(1.15*Math.sin(.87*pulse+4.1*s)+.047*flight*Math.sin(a*4.));
+      const z=initial+opening*(2.9*lip+2.5*turn-3.9*s)
+       +flight*(.42*lip-.21*s*s)-4.9*elapsed*elapsed*(.08+1.17*s*s*s);
+      x+=launch*(wallX+travel*normalX+drift*ny-x);
+      y+=launch*(wallY+travel*normalY-drift*nx-y);
+      h+=launch*(z-h);
+      const breadth=opening*(1.95+.255*flight)*(.79+.21*lip+.18*turn+.09*Math.sin(pulse+s*10.));
+      sizeAt+=launch*(breadth-sizeAt);
+      r+=launch*(breadth-r);
+     }
+     // A ridge rides over the head and feeds into the faster fall.
+     // Keep its roots and the bottom tips on their existing paths.
+     h+=shoulderLift*(1.-smooth01((s-.48)/.48));
+     const spin=drive*Math.sin(Math.PI*s)*Math.sin(Math.PI*s);
+     // Material rolls up over the shoulder before travelling down the
+     // outer face. Only the thin leading end falls at the full rate.
+     const phase=8.3*s-.51*pulse;
+     const sweep=smooth01((elapsed-.73)/1.28);
+     h+=drive*sweep*5.9*Math.sin(Math.PI*s)*smooth01(s/.5);
+     const out=spin*sizeAt*(.19*Math.cos(phase)+.057*Math.cos(2.1*phase));
+     x+=out*normalX;y+=out*normalY;
+     h-=spin*sizeAt*.18*Math.sin(phase);
+     sizeAt*=1.+.13*spin*Math.cos(phase+.83);
+     if(j===2||j===3)sizeAt*=1.-.24*drive;
+    }
+    if(skirtRoll>0.){
+     // The rolls merge behind the moving lower edge. A fixed fraction
+     // of the growing drop made every tip into a long parallel tube.
+     // Widen the upper wake in proportion to distance behind the tip,
+     // allowing only a short tapered end as the curtain lengthens.
+     const back=dz*(1.-s*s);
+     const fan=skirtRoll*smooth01((s-.36)/.4)*smooth01(back/27.);
+     const returnFlow=fan*(.5+.5*Math.cos(crestPhase+back*.129));
+     sizeAt+=fan*Math.min(5.6,width*.275)+returnFlow*3.8;
+     const pull=fan*(4.8+4.5*rnd(j+87))-2.8*returnFlow;
+     x-=pull*Math.sin(psi);y-=pull*Math.cos(psi);
+    }
+    if(westWake>0.){
+     // The body recedes behind the three west trails, particularly
+     // below the middle tip. Shorten the drop of the broad bank here.
+     const curl=westWake*smooth01((s-.25)/.56);
+     const rise=dz*curl*(.24+.15*west);
+     x+=curl*(8.+sizeAt*.28);h+=rise;
+     sizeAt*=1.-.10*curl;
+    }
     puff(x,y,h,sizeAt,body)
     if(original&&k%3===0&&s<.79){
      const b=psi+1.24*Math.sin(s*19+j*1.7)
@@ -1735,11 +1948,15 @@ function updateCloud(frame,mode=0,sections=null,original=false){
     if(!original&&s<.91){
      // A narrow crest wraps partway around a broad roll. Its height and
      // radius vary continuously instead of adding a ball every third point.
-     const curl=s*(12.+6.*rnd(j+37))+j*1.7;
+     const curl=s*(12.+6.*rnd(j+37))+j*1.7-drive*1.17*Math.sin(.53*pulse);
      const b=psi+.88*Math.sin(curl)+.28*Math.sin(curl*.41+j);
      const out=sizeAt*(.87+.136*Math.sin(1.46*curl+.46*wave));
      const rr=Math.min(sizeAt*.56,3.42+.19*sizeAt)*(.94+.19*Math.sin(curl+.74*wave)-.125*Math.cos(curl*1.92));
-     puff(x+out*Math.sin(b),y+out*Math.cos(b),h+.19*r*Math.sin(curl*1.15+j),rr*(1.-smooth01((s-.64)/.27)),fold)
+     const spin=drive*(1.-smooth01((s-.48)/.4));
+     const tip=6.2*s-.86*pulse;
+     const edge=out*(1.+spin*(.22*Math.cos(tip)-.08));
+     const rise=h+.19*r*Math.sin(curl*1.15+j)+.56*sizeAt*spin*Math.sin(tip);
+     puff(x+edge*Math.sin(b),y+edge*Math.cos(b),rise,rr*(1.-smooth01((s-.64)/.27)),fold)
      if(turn>0.&&k%3===0){
       // The rounded lobes ride over the lip. Their shadowed roots stay
       // inside the parent as the smaller curls lift and separate.
@@ -1767,8 +1984,12 @@ function updateCloud(frame,mode=0,sections=null,original=false){
       ang+=.57*retraction*(psi-ang);
       dist=rho+sizeAt*(.55+.53*q+.113*Math.sin(curl))+
        q*q*(1.+3.6*rnd(j+120))*fac-retraction*q*(.38*sizeAt+3.)
+      if(launch>0.)rad0*=1.-launch;
      }
      let X=dist*Math.sin(ang),Y=dist*Math.cos(ang),H=h+q*9
+     if(drive>0.||launch>0.){
+      X+=x-rho*Math.sin(psi);Y+=y-rho*Math.cos(psi);
+     }
      puff(X,Y,H,rad0,strand)
      if(original&&k>15&&dz>72){
       let heightDiff=dz*(2*s/count-1/count/count)
@@ -1811,6 +2032,8 @@ function updateCloud(frame,mode=0,sections=null,original=false){
  if(frame>=60)upperLobes(frame)
  railTrails(frame);
  earlyBanks(frame);
+ tipWakes(frame);
+ southTrails(frame);
  nearTrails(frame);
  if(slot)gridWake(frame,slot);
  drape(frame);
@@ -1997,6 +2220,17 @@ function upperLobes(frame,original=false){
    z+=Math.max(0.,348.-z)*tucked
   }
   let r=read(k+3)*(j<20?.81:j<28?.81:j<29?.85:j<39?.88:1);
+  if(!original&&j>=25&&j<=28&&frame<185){
+   // In the WTCI close view the bright lower curl stays over the
+   // glowing strip while the neighbouring skirt is already descending.
+   // Shorten the underside of this support, keeping its top connected.
+   const hold=smooth01((frame-70)/38)*(1.-smooth01((frame-122)/63));
+   const lift=hold*(j===28?1.:j===27?.49:.19);
+   z+=lift*13.8;
+   x-=lift*2.6;
+   y+=lift*2.2;
+   r*=1.-lift*.29;
+  }
   // The northwest-facing tip resolves into a small head and a lower
   // return in the Penn Plaza and Sauret close views. The centre follows
   // the tracked crest, with room for the return on its inboard side.

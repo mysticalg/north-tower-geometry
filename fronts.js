@@ -75,7 +75,10 @@ const GroundFront=(()=>{
    const flank=ease((r-35)/244),low=1.-ease(z/153);
    const phase=.044*x-.035*y+.026*z;
    const turn=dt*(.12+.028*Math.sin(phase))+.83*phase;
-   const travel=(218+164*west)*spread*flank*(.84+.20*low);
+   // The far western edge clears the foreground roofs later than the
+   // high rolls. Move its centre outward as it clears the skyline.
+   const reach=(218+27*west)*spread+75*west*ease((dt-12)/68);
+   const travel=reach*flank*(.84+.20*low);
    const toe=travel+billow*(8*Math.sin(turn)+5*Math.cos(2*phase));
    const across=billow*flank*(14*Math.sin(phase+dt*.068)+6*Math.cos(angle*4.6));
    const px=x+originX+Math.cos(angle)*toe-Math.sin(angle)*across;
@@ -83,13 +86,16 @@ const GroundFront=(()=>{
    // In the later aerial frames the western toe runs forward at
    // street level. Taller returns continue to rise closer to the site.
    const edge=ease((r-131)/158);
-   const height=1.+lift*(.33+.21*Math.sin(phase)-edge*(.22+.53*west))-.13*settle;
-   const size=1.+spread*(.77+.48*west)+.13*billow*Math.sin(turn)-.18*settle*edge;
-   const pz=z*height+billow*Math.min(10,z*.23)*Math.cos(turn);
+   const height=1.+lift*(.29+.17*Math.sin(phase)-edge*(.21+.43*west))-.08*settle;
+   // The footprint grows by separation of the rolls. Expanding each
+   // cross section by the same amount as the whole front flattened it.
+   const size=1.+spread*(.44+.16*west)+.12*billow*Math.sin(turn)-.10*settle*edge;
+   const depth=size*(1.-edge*west*.29*lift);
+   const pz=z*height+billow*Math.min(8,z*.21,w*.17)*Math.cos(turn);
    // Normalise the expanding footprint into the existing atlas. Undo
    // the change of units on the ray, preserving the spatial detail.
    const sz=1.+.48*lift;
-   add(px/scale,py/scale,pz/sz,u*size/scale,v*size/scale,w*height/sz);
+   add(px/scale,py/scale,pz/sz,u*size/scale,v*size/scale,w*depth/sz);
   });
  }
  function collect(fronts,n,add){

@@ -177,6 +177,17 @@ float suspended(vec3 p,vec2 w,vec3 slow,vec3 fast){
  float dr=dot(vec2(dir.x*dir.x-dir.y*dir.y,2.*dir.x*dir.y),corr);
  float tangent=dot(vec2(-dir.x*dir.y*2.,dir.x*dir.x-dir.y*dir.y),corr)*2.;
  float side=length(q)-sec.z*.5-dr+.48*tangent*tangent/max(22.,sec.z*.5);
+ if(tick>1042.){
+  // The lower column widens around its centreline. Grow the radius
+  // separately so the folds on its surface retain their proportions.
+  float age=1.-exp(-(tick-1042.)/1740.);
+  float base=1.-smoothstep(271.,455.,p.z);
+  // The shaded foot fans across the roofs on the west side while the
+  // brighter upper edge keeps drifting downwind. Use the same section.
+  float skirt=base*(1.-smoothstep(195.,294.,p.z));
+  float reach=smoothstep(.05,.93,-dir.x);
+  side-=age*(20.+43.*base+skirt*(18.+77.*reach));
+ }
  if(!originalCloud&&t<7.3){
   // The rear shoulder recedes behind the corner in the street view.
   // Keep the opposite, sunlit edge and the roof clearance unchanged.
@@ -272,13 +283,12 @@ vec3 chimneySample(vec3 p){
  float elapsed=(tick-1042.)/30.;
  if(elapsed<=0.)return p;
  float age=1.-exp(-elapsed/62.);
- float height=smoothstep(130.,750.,p.z);
- float transport=age*height;
- p.xy-=vec2(170.,-112.)*transport;
- // The lower portion of the column broadens above the roofs.
-  float base=smoothstep(76.,215.,p.z)*(1.-smoothstep(360.,633.,p.z));
-  p.xy/=1.+age*(1.1+.25*height+.97*base);
- p.z=(p.z-100.)/(1.+age*.49)+100.;
+ // Translate the column along the wind and use a common scale for
+ // its local coordinates. Keep the foot attached as the crown rises.
+ float scale=1.+age*.69;
+ p.z=(p.z-100.)/scale+100.;
+ float transport=age*smoothstep(109.,520.,p.z);
+ p.xy=(p.xy-vec2(234.,-130.)*transport)/scale;
  vec3 q=p*.022+vec3(.093,-.057,-.065)*elapsed;
  return p+transport*vec3(21.*noise1(q),19.*noise1(q.yzx),26.*noise1(q.zxy));
 }
@@ -486,9 +496,22 @@ float curtain(vec3 p){
            smoothstep(32.,54.,p.y)*(1.-smoothstep(75.,104.,p.y))*
            smoothstep(9.,28.,band.y-p.z)*(1.-smoothstep(60.,99.,band.y-p.z));
    }
-   core-=detail(vec3(p.xy,(p.z-band.y)*.55)*.61)*(6.+8.*f)*(1.-.84*inside);
+   // The inner bank enters from inside the tower. Keep it behind the
+   // outward rolls until their returns have joined across each face.
+   vec3 grain=vec3(p.xy,(p.z-band.y)*.55);
+   if(!originalCloud&&tick<190.){
+    float age=tick-59.-.18*abs(p.z-356.);
+    float start=smoothstep(0.,38.,age);
+    float depth=.36*age-3.1+28.*smoothstep(110.,166.,tick);
+    float offset=1.8*sin(.34*p.x-.23*p.y)+1.3*sin(.51*p.y+.42*p.z);
+    float bank=block(p.xy)-depth+offset;
+    float lip=abs(p.z-band.y-3.)-3.-start*13.-max(0.,age-38.)*.81;
+    core=both(core,max(bank,lip),4.);
+    grain.xy*=1.+.44*(1.-smoothstep(62.,190.,tick));
+   }
+   core-=detail(grain*.61)*(6.+8.*f)*(1.-.84*inside);
   }
-  d=unionD(d,max(core,(2.23-t)*55.),3.7);
+  d=unionD(d,originalCloud?max(core,(2.23-t)*55.):core,3.7);
  }
  if(d<9.35){
   float mid=band.y-1.48*descent;
@@ -504,10 +527,36 @@ float curtain(vec3 p){
    fall=mix(smoothstep(1.8,6.,t),fall,limit);
   }
   vec3 pos=p+vec3(-.052*p.z,-.038*p.x,t*3.+fall*(321.-mid)*.47);
+  if(!originalCloud&&tick<241.){
+   // Carry the relief with the expanding head. The outward speed
+   // peaks before the downward motion dominates.
+   float travel=25.*(1.-smoothstep(20.,241.,tick));
+   pos.xy+=p.xy*inversesqrt(dot(p.xy,p.xy)+225.)*travel;
+   // Fine material left behind the tips descends more slowly than
+   // the measured wall edge. Ease the offset to rest before 8 s.
+   float remaining=max(0.,mid-258.);
+   pos.z+=.52*remaining*remaining/(remaining+9.);
+  }
   float f=smoothstep(4.5,9.,t)*smoothstep(band.x-descent-7.,band.x-descent+31.,p.z);
   // Blend the two displacement fields in place so their different velocities
   // cannot stretch a noise coordinate across the top of the falling curtain.
   vec3 loft=p-vec3(5.7,-3.8,-1.6)*t;
+  if(!originalCloud&&tick<241.){
+   // The lit folds move up while the skirt is already falling. Keep
+   // both velocities in the relief on the single opaque surface. Use
+   // a moving boundary, without distorting the noise through the turn.
+   float rising=1.-smoothstep(175.,241.,tick);
+   float shoulder=smoothstep(-25.,9.,p.z-mid+.07*(band.x-mid));
+   f=max(f,shoulder*rising);
+   // Integrate velocity back from the common coordinates at the join.
+   // This avoids pulling the pattern backwards as the roll subsides.
+   float left=(241.-tick)/30.;
+   float span=min(1.,left/1.8);
+   float age=left*(span-.333333*span*span);
+   if(left>1.8)age=left-.6;
+   loft.xy+=age*(p.xy*inversesqrt(dot(p.xy,p.xy)+225.)*5.8-vec2(5.7,-3.8));
+   loft.z+=age*6.8;
+  }
   float lower=f>.999?0.:detail(pos*1.24)*clamp(t*.85+1.,2.,6.35)+noise1(pos*1.67)*.58;
   float upper=f<.001?0.:roll(loft*.892)*3.7+detail(loft*1.92)*2.15;
   float relief=mix(lower,upper,f);
@@ -588,7 +637,10 @@ float curtain(vec3 p){
   float side=length(vec2(across,.49*(a.y-12.)));
   float age=smoothstep(232.,265.,tick)*(1.-smoothstep(301.,340.,tick));
   if(side<27.&&abs(a.z)<51.){
-   float cut=1.85+.45*across+.087*a.y-a.z;
+   // Round the underside onto the torn edge. Keep the older outward
+   // roll clear of the ribs without cutting off the fresh wake.
+   float root=1.-smoothstep(2.,8.5,length(a.xy-vec2(3.,1.)));
+   float cut=1.85+.45*across+.087*a.y-a.z-4.75*root;
    // The roll continues below the grid. Round the end of the wake
    // under it so the surrounding dust never ends in a flat shelf.
    float end=length(vec2(side,.69*min(0.,a.z+8.)));
@@ -599,7 +651,8 @@ float curtain(vec3 p){
   vec3 v=p-lowerGrid;
   float r=length(v.xy*vec2(1.,.88));
   if(r<12.&&abs(v.z)<18.){
-   float tip=2.54+.29*v.x-.073*v.y-v.z+.78*noise1(v*.85);
+   float root=1.-smoothstep(1.9,6.8,length(v.xy-vec2(1.,-.6)));
+   float tip=2.54+.29*v.x-.073*v.y-v.z+.78*noise1(v*.85)-6.45*root;
    float w=smoothstep(200.,225.,tick)*(1.-smoothstep(285.,320.,tick));
    float end=length(vec2(r,min(0.,v.z+4.)));
    float lip=7.9-end+.97*roll(v*.72);
@@ -646,8 +699,9 @@ float groundCloud(vec3 p){
   // Advect all heights of a roll together. A velocity gradient through
   // the toe accumulates into horizontal streaks during the long view.
   vec3 drift=vec3(radial*.74,1.39)*elapsed;
-  float late=smoothstep(34.73,97.,t);
-  p.xy*=1.+.52*late;
+  // Convert between atlas axes before sampling the surface grain.
+  // Atlas padding and the physical extent have different aspect ratios.
+  p.xy*=groundScale.x/groundScale.y;
   vec3 move=p-flow*(then-23.8)-drift;
   vec3 trail=p-foot*(then-21.2)-drift;
   // Cross-fade independently transported roughness at the base.
@@ -1070,7 +1124,7 @@ void main(){
  float advance=1.-exp(-max(0.,t-1042./30.)/62.);
  float rangeXY=480.+advance*557.;
  vec3 low=(vec3(-rangeXY,-rangeXY,-14.)-org)*invRay;
- vec3 high=(((flags&4)!=0?vec3(1680.,rangeXY,1160.+advance*561.):vec3(rangeXY,rangeXY,554.+advance*226.))-org)*invRay;
+ vec3 high=(((flags&4)!=0?vec3(1680.+advance*1320.,rangeXY,1160.+advance*770.):vec3(rangeXY,rangeXY,554.+advance*226.))-org)*invRay;
  vec3 a=min(low,high),b=max(low,high);
  float s=min(b.x,min(b.y,b.z));
  float last=max(a.x,max(a.y,a.z));
@@ -1910,6 +1964,19 @@ const paints=[[.98,.72,.46],[.4,.88,.95],[.69,.91,.68],[.82,.72,1.]];
 function forkHead(track,t){
  const n=Math.max(0,Math.min(track.samples.length-1,t-track.first)),i=Math.floor(n);
  return FieldParts.blend(track.samples[i],track.samples[Math.min(i+1,track.samples.length-1)],n-i);
+}
+// Small plates inferred from the dark tips in the south view. Reuse the
+// fragment mesh and the same pose used to deposit the three broad wakes.
+const southPlates=southTips.map(q=>({
+ start:q.first-4,end:q.last+4,length:q.width,width:q.depth,depth:.37,ids:[36],
+ profile:[[0,.72],[.035,.98],[.03,.94],[0,1.],[0,.98],[0,.99],[-.01,.92],[0,.97],[.02,.83]]
+}));
+function southDebris(t,mesh,draws){
+ const rows=[];
+ southPlates.forEach((track,i)=>{
+  if(t>=track.start&&t<=track.end)rows.push({track,...southFace(i,t)});
+ });
+ if(rows.length)SmallParts.emit(rows,t,mesh,draws,false,null);
 }
 function forkDebris(scene,t,mesh){
  for(const track of [scene.fork,scene.counterArc]){
@@ -2956,6 +3023,7 @@ function registerRim(t,u){
    draws.push([from,mesh.length/9-from,a*a*(3.-2.*a),!opts.isolated&&(!opts.marked||!rows[k])]);
   });
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected);
+  if(opts.showHeads&&!opts.original&&t>=243&&t<=331)southDebris(t,mesh,draws);
   if(opts.falling?.length)FallingSections.emit(opts.falling,mesh,draws,opts.inspection||opts.marked);
   const startBars=mesh.length/9;
   if(opts.showHeads&&!opts.original&&t>=312&&t<=440)forkDebris(data.scene,t,mesh);
