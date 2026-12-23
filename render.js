@@ -179,6 +179,7 @@ vec4 optical(vec3 p){
 const transportGL=`
 `+latticeGL+sampleVolume+`
 uniform bool followSteel;
+uniform vec3 brightTip;
 uniform float metresPerPixel;
 // Front-to-back integration. Steel, the antenna, the building and any
 // foreground smoke terminate the ray at their real nearest depth.
@@ -205,13 +206,31 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
  vec3 sunDir=vec3(.737875,-.116454,.664815);
  float phase=1.+.16*dot(front,-sunDir);
  float attached=smoothstep(37.,60.,tick)*(1.-smoothstep(132.,190.,tick));
- stride*=1.-.39*attached;
+ float upperTime=smoothstep(117.,169.,tick)*(1.-smoothstep(319.,422.,tick));
+ stride*=1.-max(.39*attached,.15*upperTime);
 
  for(int k=0;k<168;k++){
   if(s<=end||remain<.003)break;
   vec3 p=plane+front*s;
   vec4 cell=optical(p);
   float d=(cell.r-.5)*20.;
+  // Thin dust carried over the illuminated eastern return. It spreads
+  // and settles in front of the curl, leaving the upper smoke distinct.
+  if(upperTime+attached>0.&&p.x>17.&&p.z>295.&&p.z<407.&&p.y>0.&&d>-.9){
+   float lift=smoothstep(91.,181.,tick);
+   vec3 u=p-vec3(45.+23.*lift,49.+2.*lift,352.+19.*lift);
+   vec3 h=u/vec3(21.+17.*lift,25.+12.*lift,33.+3.*lift);
+   float mist=1.-smoothstep(.22,1.1,dot(h,h));
+   if(mist>.001){
+    vec3 local=u-vec3(3.25,-1.52,.34)*t;
+    float grit=.43*roll(local*.38)+.44*noise1(local*.51)+.32*noise1(local*1.3);
+    float veil=mist*max(.03,.58+grit)*max(upperTime,attached)*smoothstep(-1.,2.9,d);
+    float opticalLength=d>6.5?max(1.9,(d-3.6)*.85):stride;
+    float energy=remain*(1.-exp(-.044*min(s-end,opticalLength)*veil));
+    photons+=energy*vec3(.619,.589,.554)*(.87+.44*grit);
+    remain-=energy;
+   }
+  }
   if(d>6.5){s-=max(1.9,(d-3.6)*.85);continue;}
   float h=p.z-band.y;
   float running=fall*(1.-smoothstep(-4.,48.,h));
@@ -233,7 +252,32 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
   float curl=body*.64+ridge*.69;
   float crest=attached*smoothstep(18.,34.,p.y)*(1.-smoothstep(43.,64.,abs(p.x)));
   float wisp=crest*smoothstep(352.,370.,p.z)*smoothstep(19.,35.,p.x);
+  // Keep the moving cap dense as the skirt accelerates away. Use the
+  // tracked crest's coordinates for its detail across views and zooms.
+  vec3 cap=p-brightTip;
+  float up=upperTime*smoothstep(-86.,-29.,cap.z)*(1.-smoothstep(7.,25.,cap.z));
+  up*=1.-smoothstep(46.,92.,length(cap.xy*vec2(1.,.81)));
+  float west=upperTime*smoothstep(7.,27.,-p.x)*smoothstep(0.,22.,-p.y)*smoothstep(276.,337.,p.z);
+  up=max(up,west);
+  crest=max(crest,up);
   float edge=d+mix(1.23,.10,crest)-mix(4.67,1.04,crest)*curl;
+  float edgeRelief=0.;
+  // Follow one moving origin through the transition. Interpolating world
+  // and crest coordinates would drag the small curls through the cloud.
+  vec3 boil=cap+vec3(-.86,.74,-.67)*(t-6.);
+  float clumps=0.;
+  if(crest>.01){
+   // The next two scales of rolls affect both extinction and shading.
+   clumps=1.79*billow(boil*1.41)+.77*billow(boil.yzx*2.87);
+   edge-=crest*(clumps+.12);
+  }
+  if(up>.001){
+   // Secondary rolls advect with the head. Sample the same field along
+   // the sun ray below so their exposed noses can shade their bases.
+   vec3 b=cap+vec3(-1.44,.86,-1.1)*(t-6.);
+   edgeRelief=roll(b*.46)*2.47+noise1(b*.94)*.72;
+   edge-=up*(.38+edgeRelief);
+  }
   float ds=min(s-end,stride+.21*clamp(edge-1.7,0.,4.));
   if(edge<3.9){
    float grain=mix(noise1(loc*1.94)+.48*noise1(loc.yzx*4.14),
@@ -253,31 +297,88 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
    float frontLight=clamp((edge+3.)*.18,0.,1.);
    vec3 sky=vec3(.095,.101,.124)+vec3(.124,.132,.148)*back+vec3(.104,.113,.128)*open;
    vec3 lit=sky*(.57+.35*rim+.13*frontLight)+vec3(.83,.758,.629)*direct;
-   if(crest>0.){
+   if(crest>.01){
     // Short rays along the sunlight direction resolve shadow in the
     // hollows, even when the larger folds share one broad shadow.
     vec4 upwind=optical(p+sunDir*1.12);
     vec4 upperRay=optical(p+sunDir*2.32);
     float grade=(upwind.r-cell.r)*17.86+.98*(body-ahead);
-    float incidence=smoothstep(-.14,.84,grade);
+    if(up>.001){
+     vec3 b=cap+vec3(-1.44,.86,-1.1)*(t-6.)+sunDir*1.12;
+     grade+=up*(edgeRelief-roll(b*.46)*2.47-noise1(b*.94)*.72)*.81;
+    }
+    vec3 stepLight=boil+sunDir*.84;
+    float ridgeLight=clumps-1.79*billow(stepLight*1.41)-.77*billow(stepLight.yzx*2.87);
+    grade+=1.56*ridgeLight;
+    float incidence=smoothstep(-.078,.81,grade);
     float cavity=smoothstep(.432,.55,upperRay.r);
     float cover=smoothstep(334.,353.,p.z)*smoothstep(28.,44.,p.y);
     float direct1=(.34+.78*cover)*(.12+.88*cavity)*(.15+.85*incidence);
     float light1=mix(sqrt(light),light,.33);
+    float capTop=smoothstep(-33.,-10.,cap.z-.24*max(cap.x,0.));
+    float capFace=(1.-smoothstep(19.,29.,abs(cap.x-4.)))*smoothstep(2.,12.,cap.y);
+    float arcTop=smoothstep(-27.,-14.,cap.z-.24*abs(cap.x-6.));
+    float tipSide=smoothstep(-4.,14.,cap.x)*smoothstep(-36.,-11.,cap.z);
+    float underside=1.-smoothstep(-19.,-8.,cap.z);
+    float face=smoothstep(-19.,-3.,cap.x);
+    direct1=mix(direct1,(.05+.99*capTop)*(.26+.74*face)*(.09+.91*cavity)*(.06+.94*incidence),up);
     float attenuation=1.-.38*wisp-.19*smoothstep(34.,44.,p.x);
-    vec3 early=vec3(.065,.099,.128)*(.72+.29*rim+.19*open);
-    early+=vec3(.91,1.,1.09)*(.039*open+.079*back)*(.34+.72*rim);
-    early+=dustFill*(1.03*max(.05,attenuation)*light1*direct1)*(.57+.43*rim);
-    float ambient=.704+.23*smoothstep(39.,59.,p.y);
-    float exposedSky=smoothstep(33.,57.,p.y)*smoothstep(337.,351.,p.z);
-    early+=.027*vec3(1.01,.95,.86)*open+.151*exposedSky*rim*(.21+.79*incidence);
-    early=max(early,vec3(.118,.153,.202)*(.92+.18*rim));
-    early*=ambient*vec3(.96,.97,.94);
-    float relief=clamp(1.+.71*(body-ahead)+.37*grain,.64,1.33);
-    early*=.26+.74*relief;
-    early/=1.+.48*max(0.,early.g-.5);
+    // Cool recesses see skylight. Warm multi-scattered light reaches
+    // the curved sides, while only the exposed edges receive full sun.
+    float litSide=clamp(.57*incidence+.43*cavity,0.,1.);
+    float reflected=(.15*open+.12*back)*(.18+.85*litSide)*(.40+.60*rim);
+    vec3 early=vec3(.073,.106,.137)*(.74+.21*rim+.15*open);
+    early+=vec3(1.15,1.,.84)*reflected;
+    float ambient=.76+.17*smoothstep(39.,59.,p.y);
+    float exposedSky=smoothstep(33.,57.,p.y)*smoothstep(335.,351.,p.z);
+    vec3 sunTint=vec3(1.095,1.,.862);
+    float extent=mix(exposedSky,.38+.55*capTop,up);
+    early+=sunTint*(1.035*attenuation*light1*direct1)*(.55+.46*rim);
+    early+=sunTint*(.068+.16*litSide)*extent*rim*(.29+.71*incidence);
+    early=max(early,vec3(.117,.155,.191)*(.91+.12*rim));
+    float eave=smoothstep(9.,24.,cap.x)*(1.-smoothstep(36.,54.,cap.x));
+    float leg=smoothstep(-75.,-46.,cap.z)*(1.-smoothstep(-21.,-7.,cap.z));
+    float stem=up*leg*smoothstep(-13.,5.,cap.y);
+    // The steep side is in shadow. The narrow lip on the sunward
+    // edge stays lit all the way down to the spray.
+    float bend=cap.x-17.5+.16*(cap.z+32.)+2.7*noise1(cap*.26);
+    float rimSun=1.-smoothstep(.4,4.,abs(bend));
+    float sideLight=.22*rimSun*stem*rim*incidence;
+    early*=ambient;
+    early+=sunTint*sideLight;
+    float daylight=.024+.043*smoothstep(.141,.31,early.g);
+    early+=vec3(1.03,.91,.77)*daylight*(1.-up)*(.35+.65*open)*(.42+.58*rim);
+    float top=.41+.59*capTop;
+    float cut=up*(1.-.50*eave)*(.12+.21*(1.-top)+.24*stem+.31*west);
+    early=mix(early,vec3(.068,.094,.13),cut);
+    early*=1.-.08*up*smoothstep(.12,.48,early.g);
+    early+=vec3(.021,.033,.041)*up*(1.-smoothstep(.08,.32,early.g));
+    early=mix(early,vec3(.082,.117,.159)+vec3(.202,.213,.22)*(.41*open+.22*incidence+.24*rim),.88*west);
+    float raking=up*capFace*(1.-west)*(.42+.58*open);
+    float incidence2=smoothstep(-.32,.76,grade+.22*ridge);
+    float exposed=.16+.49*cavity+.35*light1;
+    float pale=incidence2*rim*exposed;
+    early+=sunTint*raking*(.31*arcTop+.36*tipSide+.075*capTop)*pale;
+    early+=sunTint*(.39*up*incidence*incidence*cavity*light1*capTop*face*max(0.,1.-west));
+    early+=vec3(.35,.30,.232)*up*eave*leg*(.41+.44*rim)*(.16+.84*incidence2)*face;
+    early+=vec3(.081,.074,.061)*up*capTop*tipSide*underside;
+    early*=1.-.12*up*stem*(1.-eave);
+    float rimFace=smoothstep(-28.,-14.,cap.z)*smoothstep(7.,18.,cap.y);
+    early+=vec3(.48,.441,.388)*capFace*up*rimFace*max(0.,ridgeLight)*light1;
+    early+=vec3(.05,.041,.035)*up*eave*(.29+.71*incidence2)*smoothstep(-32.,-21.,cap.z);
+    early=mix(early,vec3(.164,.184,.207)+vec3(.37,.36,.334)*rim*(.15+.42*incidence2),.49*up*smoothstep(33.,52.,cap.x));
+    early*=1.-.32*west;
+    float relief=clamp(1.+.56*(body-ahead)+.25*grain+.92*ridgeLight,.53,1.55);
+    early*=.13+.87*relief;
+    float side=mix(.83,.88,up);
+    early/=1.+side*max(0.,early.g-.412);
+    early+=vec3(.01,.018,.033)*smoothstep(.32,.79,early.g);
     lit=mix(lit,early,crest);
    }
+   // Warm reflected light from the surrounding dust. Restrict it to
+   // this material and roll it off on highlights close to white.
+   float bounce=clamp(1.-abs(lit.g-.41)*1.93,.0,1.);
+   lit+=mix(vec3(.077,.045,.008),vec3(.018,.009,.0),crest)*bounce;
    vec3 bright=max(lit-.68,vec3(0.));
    lit=min(lit,vec3(.68))+bright/(1.+2.75*bright);
    photons+=lit*energy;
@@ -2070,7 +2171,7 @@ out vec4 color;
 `+cloudNoise+transportGL+`
 // Thin returns and entrained dust seen just above the rolling edge.
 // The two short streaks have independent lengths, angles and opacities.
-uniform vec3 smallCrest,firstCrest,brightTip,rootTip,shortTip;
+uniform vec3 smallCrest,firstCrest,rootTip,shortTip;
 uniform vec3 eastTrack,nearTrack,aTrack,underTip,leftPiece,westLip;
 uniform vec3 upperGrid,gridAxis,openGrid;
 uniform vec4 point;

@@ -2352,6 +2352,9 @@ function upperLobes(frame,original=false){
  // the tracked cap. The outer one turns over before the lower one.
  const open=original?0:smooth01((frame-112)/46)*(1.-smooth01((frame-223)/63));
  const turn=smooth01((frame-153)/67);
+ // Seen in the two north close-ups and CBS. A broad column underneath
+ // the bright lip moves much more slowly than the descending skirt.
+ const lifted=original?0:smooth01((frame-115)/59)*(1.-smooth01((frame-292)/104));
  for(let j=0;j<count;j++){
   const k=j*4;
   let x=read(k)-250,y=read(k+1)-250,z=read(k+2);
@@ -2376,8 +2379,11 @@ function upperLobes(frame,original=false){
   // the tracked crest, with room for the return on its inboard side.
   if(j===54){
    const turn=smooth01((frame-255)/97);
-   r*=1.-curl*(.27+.13*turn);
-   z+=curl*(2.28+3.17*turn);
+   // The rim peeks out against the sky in both northern close-ups.
+   // The material underneath turns back toward the body as the tip rises.
+   r*=1.-curl*(.27+.13*turn)+.43*lifted;
+   z+=curl*(2.28+3.17*turn)+4.95*lifted;
+   x-=3.7*lifted;
   }
   // The raised veil sits behind the lit lip. Its soft outer margin
   // should not project as a second solid ridge in front of the fall.
@@ -2385,7 +2391,12 @@ function upperLobes(frame,original=false){
    // In the aerial view the eastern shoulder opens sideways below
    // the highest return, then catches up with it. Keep the leading rim.
    const roll=open*smooth01((x-32.)/17.)*smooth01((z-334.)/29.);
-   z-=roll*18.;
+   z-=roll*(18.-lifted*(j>=29&&j<=39?18.9:6.3));
+   if(j>=29&&j<=33){
+    x-=5.8*lifted;
+    y+=6.4*lifted;
+    r*=1.+.34*lifted;
+   }
    x+=roll*5.6;
    y+=roll*3.2;
    r*=1.-.14*roll;
@@ -2400,7 +2411,7 @@ function upperLobes(frame,original=false){
    // still shares a base with the neighbouring lobes in the aerial view.
    if(j>0){
     const shoulder=open*smooth01((9.-x)/13.)*smooth01((z-341.)/17.)*(1.-.47*turn);
-    x+=11.6*shoulder;
+    x+=11.6*shoulder*(1.-.89*lifted);
     y+=4.8*shoulder;
     z+=2.9*shoulder;
     r*=1.+.19*shoulder;
@@ -2425,9 +2436,16 @@ function upperLobes(frame,original=false){
     if(j===18)x-=open*2.8;
    }
    if(j>=20){
-    y-=open*(5.6+2.4*turn);
+    y-=open*(5.6+2.4*turn)*(1.-.92*lifted);
     r*=1.-.12*open;
    }
+  }
+  if(lifted&&j>0&&j<29){
+   // Broaden the stem on its shaded side, keeping the isolated
+   // uppermost return (0) on the original measured crest.
+   r*=1.+lifted*(j>13?.19:j===1||j===2?.08:.105);
+   if(j>13&&j<27)x-=(j%3===1?4.2:1.2)*lifted;
+   if(j===1||j===3||j===4)y+=lifted*4.8;
   }
   row.push([x,y,z,r]);
   puff(x,y,z,r);
@@ -2458,6 +2476,45 @@ function upperLobes(frame,original=false){
  bridge([8,10,11,14,21,23],.18);bridge([5,4,9,16,20,24,25],.18);
  bridge([29,30,31,32,45,46,53],.14);bridge([34,35,36,37,39,43,48,50,52],.13);
  bridge([38,40,41,42,49,50,51],.15);bridge([29,33,35,44,43,45],.17);
+ if(lifted>.001){
+  // Thicker shaded root to the right of the upper return. Stagger
+  // the rising lobes in depth, so the same mass also reads in profile.
+  const anchor=row[0];
+  const swell=smooth01((frame-180)/140),turn=(frame-191)/30;
+  const back=row[54];
+  if(back[3]>.1){
+   const [x,y,z,r]=back,span=lifted*r;
+   const reach=smooth01(span/4.5);
+   const prev=[];
+   for(let k=0;k<14;k++){
+    const age=k/13*reach;
+    const w=span*(1.03+.71*age);
+    const u=x+12.*age+reach*1.42*Math.sin(7*age+turn);
+    const v=y+8.3*age;
+    const h=z-1.9*reach-30.*age;
+    puff(u,v,h,w,prev);
+    if(k%2===0)puff(u-w*.54,v+w*.61,h+1.25*Math.cos(k+turn),w*.64);
+   }
+   puff(x+span*.69,y+2.1*reach,z+span*.44,.73*span);
+  }
+  const stream=[
+   [-6,6,-8,6.3],[-12,3,-13,7.6],[-4,9,-13,8.2],[-10,7,-21,12.6],
+   [1,9,-24,12.4],[-14,4,-31,13.1],[-3,7,-35,13.4],[-8,9,-46,15.8],
+   [-12,8,-60,15.4],[7,7,-28,11.3],[7,11,-44,16.6],[3,18,-59,14.4]
+  ];
+  for(let j=0;j<stream.length;j++){
+   const [dx,dy,dz,size]=stream[j];
+   const r=size*lifted*(1.+.17*swell)*(j>5?.78:j>1?.88:1.),phase=3.832*j+.43*turn;
+   const x=anchor[0]+dx+(1.5+1.5*swell)*Math.sin(phase);
+   const y=anchor[1]+dy+2.3*Math.sin(phase*.98)-(j>4?3.31:0);
+   const z=anchor[2]+dz*(1.+.24*swell)+1.41*Math.cos(phase);
+   puff(x,y,z,r);
+   for(let k=0;k<6;k++){
+    const a=k*2.4+phase,f=(k%3)*.19+.47;
+    puff(x+r*Math.sin(a)*f,y+r*(.53+.27*Math.cos(1.41*a)),z+r*Math.cos(a)*.79,r*(.32+.087*Math.cos(a*1.17)));
+   }
+  }
+ }
  // The hanging strands stretch down and fold inwards as the front recedes.
  // Upper ends ride the fitted lobes. The hidden lower ends are inferred.
  const age=(frame-252)/30;
