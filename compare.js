@@ -5,7 +5,7 @@ const Comparison=(()=>{
  let library,enabled=false,sbs=false,swapped=false,split=null,chosen=0,key=0,mode=-1;
  let video,stage,divider,state,picker,failed=false,awaiting=false,ready=false;
  let wanted=-1,requestTime=0,serial=0,attempt=0,delayMessage=0,clock=null,server=0,presented=-1,callback=0;
- let preroll=-1,footage=true,selected=0,unmatched=false;
+ let preroll=-1,footage=true,selected=0,unmatched=false,endedAt=Infinity;
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
@@ -79,7 +79,7 @@ const Comparison=(()=>{
  }
  function release(){
   if(callback)video.cancelVideoFrameCallback(callback);
-  presented=-1;callback=0;preroll=-1;unmatched=false;
+  presented=-1;callback=0;preroll=-1;unmatched=false;endedAt=Infinity;
   serial++;clearTimeout(attempt);clearTimeout(delayMessage);
   key=0;ready=failed=awaiting=false;clock=null;wanted=-1;
   if(video.hasAttribute('src')){video.pause();video.removeAttribute('src');video.load()}
@@ -92,11 +92,11 @@ const Comparison=(()=>{
   failed=true;ready=awaiting=false;clearTimeout(attempt);clearTimeout(delayMessage);clock=null;
   video.pause();video.style.visibility='hidden';$('retry').hidden=false;
   message(msg);$('sourceFrame').textContent='Unavailable';
-  if(running)pause()
+  showFootage();invalidate()
  }
  function load(id,via=0){
   release();
-  key=id;server=via;const item=library[id],run=serial;
+  key=id;server=via;showFootage();const item=library[id],run=serial;
   const url=hosts[via]+'WTC_1_200_Collapse/'+encodeURIComponent(item.file);
   picker.value=String(id);picker.title=picker.selectedOptions[0]?.textContent||item.name;
   $('origin').href='https://archive.org/details/WTC_1_200_Collapse/'+encodeURIComponent(item.file);
@@ -120,8 +120,9 @@ const Comparison=(()=>{
   }
   attempt=setTimeout(()=>{if(run===serial&&!ready)problem('Recording timed out. Try another view.')},via===2?23000:10500);
  }
+ const showing=()=>enabled&&footage&&!unmatched&&!failed;
  function showFootage(){
-  stage.hidden=divider.hidden=!enabled||!footage;
+  stage.hidden=divider.hidden=!showing();
   $('filmLayout').hidden=!footage;
   press($('footage'),footage);
   $('footage').querySelector('span').textContent=footage?'On':'Off';
@@ -151,12 +152,6 @@ const Comparison=(()=>{
  function syncChoice(){
   if(mode!==view){populate();chosen=preferred()}
  }
- function playRange(bounds){
-  if(!enabled||!footage)return bounds;
-  syncChoice();
-  const [lo,hi]=range(chosen),a=Math.max(lo,bounds[0]),b=Math.min(hi,bounds[1]);
-  return a<b?[a,b]:bounds;
- }
  function ensure(){
   if(!enabled)return;
   const n=Math.round(t);
@@ -167,17 +162,22 @@ const Comparison=(()=>{
   let pose=frameAt(active,at);
   // Retain the nearest measured angle, never display a still as footage
   // from a different instant. The full study timeline remains seekable.
-  if(footage&&at!==n){
+  const beyond=footage&&(at!==n||t>=endedAt||
+   (!running||!ready)&&video.readyState>=1&&exposureTime(pose.frame)>=video.duration);
+  if(beyond){
    if(!unmatched){
     unmatched=true;video.pause();video.style.visibility='hidden';
     clock=null;wanted=preroll=-1;ready=false;
-    clearTimeout(attempt);clearTimeout(delayMessage);
-    $('sourceFrame').textContent='Outside clip';
-    message('Matched footage from '+seconds(lo)+' to '+seconds(hi)+' s');
+    clearTimeout(attempt);clearTimeout(delayMessage);message('');
+    showFootage();
    }
+   $('sourceFrame').textContent=n<lo?'Before clip':'Clip ended';
    return {...pose,id:active,n,rig:pose};
   }
-  if(unmatched){unmatched=false;if(!failed)message('Finding frame…')}
+  if(unmatched){
+   unmatched=false;showFootage();
+   if(!failed)message('Finding frame…')
+  }
   // Handheld registration follows the decoded image, even if the browser
   // repeats it while the model is interpolating between exposure times.
   if(running&&ready&&presented>=0&&Math.abs(pose.frame-presented)<=4&&pose.frame!==presented){
@@ -251,7 +251,7 @@ const Comparison=(()=>{
   if(running)playMovie();
  }
  function playMovie(){
-  if(!enabled||failed||!ready||!running||awaiting||video.seeking)return;
+  if(!showing()||!ready||!running||awaiting||video.seeking||video.ended)return;
   if(video.playbackRate!==rate)video.playbackRate=rate;
   if(video.paused){
    const run=serial;
@@ -302,10 +302,15 @@ const Comparison=(()=>{
   if(running&&ready)playMovie();
   return true
  }
- // The media clock is authoritative while playing. Buffering pauses the
- // animation. Interpolate the 30 Hz model at the display refresh rate.
- function advance(now){
-  if(!enabled||!footage||failed||unmatched)return null;
+ // The recording drives the model only during its matched interval.
+ // A physical file can also finish before the last calibrated sample.
+ function finish(){
+  if(!showing()||!key||!video.ended||video.seeking||!running||!ready)return;
+  endedAt=Math.min(endedAt,t);invalidate();
+ }
+ function advance(){
+  if(!showing())return null;
+  if(ready&&video.ended){finish();return null}
   if(mode!==view||!key||!ready||video.paused||video.seeking||video.readyState<2){
    if(ready&&video.paused)playMovie();
    return t;
@@ -320,7 +325,7 @@ const Comparison=(()=>{
   return Math.max(t,next)
  }
  function align(w,h,center,cy){
-  if(!footage)return {model:center,media:center,half:0,visible:null};
+  if(!showing())return {model:center,media:center,half:0,visible:null};
   const mobile=smallScreen();
   const a=mobile?0:Math.min(272,w*.236),b=mobile?0:Math.min(106,w*.095);
   const mid=(w+a-b)*.5,half=(w-a-b)*.5;
@@ -365,9 +370,7 @@ const Comparison=(()=>{
  function restore(q){
   if(!library)return;
   const id=+q.get('source');
-  let visible=true;
-  try{visible=localStorage.getItem('wtc.geometry.footage')!=='0'}catch(e){}
-  if(q.has('footage'))visible=q.get('footage')!=='0';
+  const visible=q.get('footage')!=='0';
   if(visible!==footage){release();footage=visible}
   swapped=q.get('swap')==='1';
   split=q.has('split')&&Number.isFinite(+q.get('split'))?clamp(+q.get('split'),.01,.99):null;
@@ -390,12 +393,7 @@ const Comparison=(()=>{
   video.onwaiting=()=>{if(enabled&&footage&&running&&!failed&&!unmatched&&!video.seeking)message('Buffering…')};
   video.onplaying=()=>{if(enabled&&!failed&&!unmatched)message('')};
   video.onerror=()=>{if(enabled&&video.error&&key)problem('Archive video unavailable. Choose another view or retry.')};
-  video.onended=()=>{
-   if(!enabled||!footage||!running||!video.ended)return;
-   const [a,b]=playRange(limits());
-   if(t<b-3){problem('End of this recording. Choose another view.');return}
-   if(loop){t=a;resetTime();start()}else{t=b;pause()}
-  };
+  video.onended=finish;
   $('compare').onclick=()=>{
    if(enabled){set(0);return}
    changeCameraMode(false);set(preferred());hidePanel()
@@ -404,7 +402,6 @@ const Comparison=(()=>{
   $('footage').onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
   $('footage').onclick=()=>{
    footage=!footage;
-   try{localStorage.setItem('wtc.geometry.footage',footage?'1':'0')}catch(e){}
    // Cancel pending seeks and mirror retries. Keep the camera, cut,
    // divider and magnification. Rebase the clock at the displayed tick
    // so time spent buffering cannot become a jump down the façade.
@@ -426,7 +423,7 @@ const Comparison=(()=>{
   };
  }
  function resetTime(){clock=null;wanted=-1;ready=false;preroll=-1}
- return {close:()=>set(0),continuous,bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
+ return {close:()=>set(0),continuous,bind,restore,share,ensure,prepare,align,transform,advance,resetTime,
   followMoment(i,prior){
    if(!enabled)return;
    // A time-only preset preserves the active camera. The close-ups on
@@ -449,5 +446,5 @@ const Comparison=(()=>{
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
    if(i!==9&&prior===9&&[27,123].includes(chosen))chosen=146;
   },
-  get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return enabled&&footage&&sbs}};
+  get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return showing()&&sbs}};
 })();

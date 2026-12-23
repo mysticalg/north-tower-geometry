@@ -2,7 +2,7 @@
 // One continuous recording follows the study clock in all three views.
 // A camera can change, buffer or repeat a sample without restarting the mix.
 const ArchiveSound=(()=>{
- let audio,context,raw,low,master,mode='off',pending=false,zero=0;
+ let audio,context,raw,low,master,mode='mix',pending=false,zero=0;
  // The first source packet begins 3043 samples after picture start.
  // The excerpt already contains 270 samples of leading silence.
  const sourceDelay=(3043-270)/44100;
@@ -123,5 +123,10 @@ const ArchiveSound=(()=>{
   window.addEventListener('pagehide',hold);
   update();
  }
- return {bind,sync,hold};
+ // Unlock Web Audio from the Play gesture. A silent page load never
+ // fetches the recording, and choosing Off persists for this session.
+ function activate(){
+  if(mode!=='off'&&(!audio||context.state!=='running'))select(mode);
+ }
+ return {bind,sync,hold,activate};
 })();

@@ -69,7 +69,7 @@ const pages=[
 const prefs={fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
-let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
+let d,graphics,view=0,chapter=2,t=240,rate=1,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
 let quality='native',maxCanvas=8192;
 let tick0=0,epoch=0,last=0,next=-1,tStart=0,paintCount=0,hz=0,frames=0,resolution=1,stableWindows=0,needs=true,toastTimer,motion,loaded=false;
 let W,H,dpr,px,py,scalePx,project,rows=[],remnants=[],falling=[],featureCount=0,reticle=null;
@@ -337,7 +337,7 @@ function fullSequence(lead=false){
  }
  hidePanel();t=lead?leadStart:0;
  if(Comparison.enabled){
-  if((lead||Comparison.playRange(limits())[0]>0)&&!Comparison.continuous())Comparison.close();
+  if(lead)Comparison.continuous();
   Comparison.resetTime();
  }
  ticks();cloudButtons();start()
@@ -353,11 +353,8 @@ function pause(){
  ArchiveSound.hold();running=false;t=Math.round(t);resolution=1;hz=0;next=-1;transport();
 }
 function start(){
- let [a,b]=Comparison.playRange(limits());
- if(view===0&&(t<0||t>1042)&&(t<a||t>b)){
-  if(!Comparison.continuous()){running=false;Comparison.close()}
-  [a,b]=Comparison.playRange(limits());
- }
+ const [a,b]=limits();
+ ArchiveSound.activate();
  if(t<a||t>=b){t=a;Comparison.resetTime()}
  running=true;epoch=performance.now();tick0=t;next=-1;paintCount=0;tStart=0;stableWindows=0;transport()
 }
@@ -368,11 +365,14 @@ function animate(now){
  requestAnimationFrame(animate);
  if(!loaded||document.hidden)return;
  if(running){
-  const [a,b]=Comparison.playRange(limits());
+  const [a,b]=limits();
   if(!needs&&next>=0&&now<next-.88)return;
   if(next<0||now-next>20)next=now;
   next+=1000/60;
-  const mediaTime=Comparison.advance(now);
+  const mediaTime=Comparison.advance();
+  // Rebase even on repeated video frames. The instant a clip ends, the
+  // model can continue at the chosen rate without replaying buffer time.
+  if(mediaTime!==null){tick0=mediaTime;epoch=now}
   if(!needs&&mediaTime===t){ArchiveSound.sync(t,rate,true);return}
   t=mediaTime??tick0+Math.max(0,now-epoch)*.03*rate;
   if(t>=b){
@@ -1199,7 +1199,7 @@ function restore(){
  }
  const [a,b]=limits();
  t=Math.round(num('t',a,b,t));az=num('az',-360,360,az);elev=num('el',-87,87,elev);span=num('s',5,2350,span);pan=num('p',-1720,1720,pan);z=num('z',-580,1390,z);
- const r=Number(q.get('speed'));if(all('#speeds button').some(b=>+b.dataset.rate===r))rate=r;
+ const r=Number(q.get('speed'));rate=all('#speeds button').some(b=>+b.dataset.rate===r)?r:1;
  loop=num('loop',0,1,0)>0;
  freeOrbit=q.get('orbit')==='1';
  if(freeOrbit&&q.has('focus')){
@@ -1265,7 +1265,7 @@ function bind(){
  window.addEventListener('resize',invalidate);
  window.addEventListener('keydown',e=>{
   if($('about').open){if(e.key==='Escape'){e.preventDefault();$('about').close()}return}
-  if(e.target.closest('#audioMenu')||e.target.matches('input[type=search]')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.closest('#audioMenu')&&(!$('soundPanel').hidden||e.key===' ')||e.target.matches('input[type=search]')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.target.matches('select')&&[' ','ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
   if(e.key==='Escape'){if(picked)inspectFragment(null);hidePanel();return}
   if(e.key===' '){e.preventDefault();if(!e.repeat)$('play').click()}

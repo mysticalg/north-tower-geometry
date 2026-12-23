@@ -36,10 +36,10 @@ function render(){
   img.src='data/review/'+v.tile+'?v=arc111';
   card.querySelector('small').textContent=v.xyz?'Estimated position · '+v.xyz.map(x=>x.toFixed(1)).join(', ')+' m · '+v.ref:v.ref;
   const link=(url,label)=>{const node=document.createElement('a');node.href=url;node.target='_blank';node.rel='noopener';node.textContent=label;card.querySelector('.links').append(node)};
-  if(v.compare)link('./?v=arc111#view=0&shot=2&t='+v.at+'&speed=0.25&source='+v.id+'&layout=side&features=0&footage=1&allAngles=0','Compare ↗');
+  if(v.compare)link('./?v=arc121#view=0&shot=2&t='+v.at+'&source='+v.id+'&features=0&footage=1&allAngles=0','Compare ↗');
   if(v.row!=null){
-   link('plots.html?v=arc111#flashes?group='+v.id+'&id=f'+v.row+'&axis=time','Locate in plot ↗');
-   link('./?v=arc111#view=0&shot=2&t='+v.at+'&az='+v.az+'&el='+v.el+'&speed=0.25&roofs=0&orbit=1&focus='+[...v.xyz,104,0,0,0].join(',')+'&footage=0','View in 3D ↗');
+   link('plots.html?v=arc121#flashes?group='+v.id+'&id=f'+v.row+'&axis=time','Locate in plot ↗');
+   link('./?v=arc121#view=0&shot=2&t='+v.at+'&az='+v.az+'&el='+v.el+'&roofs=0&orbit=1&focus='+[...v.xyz,104,0,0,0].join(',')+'','View in 3D ↗');
   }else if(!v.compare)card.querySelector('.links').textContent=v.at==null?'No matched time':'Frame '+v.g+' · Source only';
   $('cards').appendChild(card);
  }

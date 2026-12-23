@@ -178,7 +178,7 @@
   const el=jets?-7:Math.asin(r.ray[2])*180/Math.PI;
   const tick=Math.round(r.tick+(jets&&!tracking?4:0));
   return home+'#view=0&shot=2&t='+tick+'&az='+fixed(az)+'&el='+fixed(el)+
-   '&speed=0.25&quality=native&roofs=0&orbit=1&focus='+[...center,jets?75:104,0,0,0].join(',')+'&footage=0';
+   '&quality=native&roofs=0&orbit=1&focus='+[...center,jets?75:104,0,0,0].join(',')+'';
  }
  function select(r,scroll=true){
   choice=r;
