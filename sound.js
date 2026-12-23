@@ -3,14 +3,20 @@
 // A camera can change, buffer or repeat a sample without restarting the mix.
 const ArchiveSound=(()=>{
  let audio,context,raw,low,master,mode='off',pending=false,zero=0;
- let flat=0,last=NaN,loading=false,track='';
+ // The first source packet begins 3043 samples after picture start.
+ // The excerpt already contains 270 samples of leading silence.
+ const sourceDelay=(3043-270)/44100;
+ let flat=0,last=NaN,loading=false,track='',advance=0;
  function show(open){
   $('soundPanel').hidden=!open;
   $('sound').setAttribute('aria-expanded',String(open));
  }
  function update(){
   const on=mode!=='off',txt=mode==='low'?'Low frequencies':on?'Recording':'Sound off';
-  $('sound').title=txt+' · Sound settings';
+  const timing=advance?' · '+advance+' s earlier':'';
+  $('sound').title=txt+timing+' · Sound settings';
+  $('sound').setAttribute('aria-label','Sound settings · '+txt+timing);
+  for(const b of all('[data-advance]'))press(b,+b.dataset.advance===advance);
   $('soundName').textContent=on&&loading?'Loading…':txt;
   $('sound').classList.toggle('active',on);
   $('soundIcon').setAttribute('href',on?'#i-audio':'#i-mute');
@@ -80,7 +86,7 @@ const ArchiveSound=(()=>{
   if(!audio)return;
   if(!playing||mode==='off'||document.hidden){hold();return}
   if(audio.readyState<1)return;
-  const now=performance.now(),pos=(n-zero)/30;
+  const now=performance.now(),pos=(n-zero)/30-sourceDelay+advance;
   if(pos<0||pos>=audio.duration){hold();return}
   // Wait through a stalled video clock, including when a camera is re-cued.
   if(n===last){
@@ -104,6 +110,11 @@ const ArchiveSound=(()=>{
   $('sound').onclick=()=>show($('soundPanel').hidden);
   $('soundClose').onclick=()=>{show(false);$('sound').focus()};
   for(const b of all('[data-audio]'))b.onclick=()=>select(b.dataset.audio);
+  for(const b of all('[data-advance]'))b.onclick=()=>{
+   if(advance===+b.dataset.advance)return;
+   advance=+b.dataset.advance;
+   hold();update();sync(t,rate,running);
+  };
   $('volume').oninput=gain;
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#audioMenu'))show(false)});
   document.addEventListener('keydown',e=>{

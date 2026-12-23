@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=arc94">
+<link rel="stylesheet" href="style.css?v=arc100">
 </head>
 <body>
 <svg id="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -115,7 +115,12 @@
       <div id="mixModes" role="group" aria-label="Listening mode"><button data-audio="off" aria-pressed="true">Off</button><button data-audio="mix">Recording</button><button data-audio="low">Low frequencies</button></div>
       <label>Volume<input type="range" min="0" max="100" value="55" id="volume"></label>
       <p id="soundInfo"></p>
-      <small>Spectro · Original timing at 1×</small>
+      <div class="timingTitle"><strong>Audio timing</strong><small>Spectro</small></div>
+      <div id="timingModes" role="group" aria-label="Audio timing">
+       <button data-advance="0" aria-pressed="true">Original</button>
+       <button data-advance="0.5" aria-pressed="false">0.5 s earlier</button>
+       <button data-advance="1" aria-pressed="false">1 s earlier</button>
+      </div>
      </section>
     </div>
     <span id="fps" class="mono"></span>
@@ -159,7 +164,7 @@
   <p><b>Falling sections.</b> In Remnants, choose <b>Earlier pieces</b> to follow the bright and dark marks at different speeds. <b>Plume glints</b> brings the two brief highlights into view. Choose <b>Falling sections</b> to see the two long edges turn and descend independently. Compare opens Onno de Jong’s view. Rick Siegel’s view from Hoboken shows the upper section from the other side. The coloured ends follow the estimated paths. Hidden lengths, small attachments and surface detail are illustrative. The recordings leave the identity of each piece unresolved.</p>
   <p><b>Remnants.</b> Choose <b>Outer rails</b> to watch the pair on the left turn above the short open bay. Five upright paths guide the central frame. Edge slopes in the northwest close view, ABC NewsCopter 7, WCBS Chopper 2 and Main &amp; Ballou guide the outer turn between 17.73 and 25.53 seconds. The hinge, member lengths, bracing and movement outside those observations are estimates. Dust obscures much of the lower frame. Switch off <b>Reconstructed frame</b> to isolate the tracked ridges. Labels and paths disappear during gaps. The imagery cannot establish the number or identity of the columns.</p>
   <p><b>New York time.</b> The clock places 0 s at approximately 10:28:22 a.m. EDT on September 11, 2001, using the <a href="https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134" target="_blank" rel="noopener">NIST visual timeline, Table 6–1</a>. Each recording is aligned to the same estimated onset. Times are rounded to the nearest second.</p>
-  <p><b>Lead-in.</b> Negative time shows the 50.27 seconds before the study origin. The smoke motion is estimated around the intact roof. Use 0 s to go directly to the collapse. Sound plays the synchronized audio from Spectro and follows this timeline even when you change angles. Low frequencies applies a 150 Hz low-pass filter to the same recording. The audio preserves the timing of the recording, including any delay between the image and the sound.</p>
+  <p><b>Lead-in.</b> Negative time shows the 50.27 seconds before the study origin. The smoke motion is estimated around the intact roof. Use 0 s to go directly to the collapse. Sound plays the synchronized audio from Spectro and follows this timeline even when you change angles. Low frequencies applies a 150 Hz low-pass filter to the same recording. Original keeps the recording’s timing, including the gap between a visible event and its sound. You can move the audio 0.5 or 1 second earlier for comparison. This leaves the picture and the New York clock unchanged.</p>
   <p><b>Playback.</b> The common timeline uses 30 samples per second. Choose 2×, 4× or 8× to follow the longer cloud expansion. At 0.25× the viewer targets 60 display frames per second by interpolating geometry. Pause or use the arrow keys to return to a whole sample. The original cameras have different frame rates and some repeat frames.</p>
   <p><b>Resolution.</b> Auto supersamples still frames and adapts during playback. Native keeps the screen's pixel density. 2× detail draws a larger image for inspection and may lower the frame rate. The readout shows the actual drawing buffer. The device and browser limit its size. A sharper render cannot recover hidden details.</p>
   <h3>Reference geometry</h3>
@@ -173,16 +178,16 @@
   <p class="links"><a href="data/tip-trails.csv" download>Fine trails (CSV)</a> · <a href="data/glints.csv" download>White flashes (CSV)</a> · <a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/jets.csv" download>Façade jets (CSV)</a> · <a href="data/windows.csv" download>Window groups (CSV)</a> · <a href="data/corner-wave.csv" download>Corner wave (CSV)</a> · <a href="data/second-tip.csv" download>Outer tip (CSV)</a> · <a href="data/fold-tracks.csv" download>Fold estimates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/falling-sections.csv" download>Falling sections (CSV)</a> · <a href="data/spire.csv" download>Remnant tips (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a href="data/fragments.csv" download>Small fragments (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="data/streaks.csv" download>Trailing edges (CSV)</a> · <a href="data/wake-sections.csv" download>Wake sections (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
  </article>
 </dialog>
-<script defer src="objects.js?v=arc94"></script>
-<script defer src="falling.js?v=arc94"></script>
-<script defer src="fragments.js?v=arc94"></script>
-<script defer src="field.js?v=arc94"></script>
-<script defer src="fronts.js?v=arc94"></script>
-<script defer src="core-layout.js?v=arc94"></script>
-<script defer src="spire.js?v=arc94"></script>
-<script defer src="render.js?v=arc94"></script>
-<script defer src="compare.js?v=arc94"></script>
-<script defer src="sound.js?v=arc94"></script>
-<script defer src="app.js?v=arc94"></script>
+<script defer src="objects.js?v=arc100"></script>
+<script defer src="falling.js?v=arc100"></script>
+<script defer src="fragments.js?v=arc100"></script>
+<script defer src="field.js?v=arc100"></script>
+<script defer src="fronts.js?v=arc100"></script>
+<script defer src="core-layout.js?v=arc100"></script>
+<script defer src="spire.js?v=arc100"></script>
+<script defer src="render.js?v=arc100"></script>
+<script defer src="compare.js?v=arc100"></script>
+<script defer src="sound.js?v=arc100"></script>
+<script defer src="app.js?v=arc100"></script>
 </body>
 </html>
