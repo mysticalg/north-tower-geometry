@@ -523,15 +523,21 @@ float curtain(vec3 p){
   float age=smoothstep(232.,265.,tick)*(1.-smoothstep(301.,340.,tick));
   if(side<27.&&abs(a.z)<51.){
    float cut=1.85+.45*across+.087*a.y-a.z;
-   float hollow=min(11.5-side,cut+2.15*noise1(a*.59));
-   d=both(d,min(min(hollow,a.z+30.),p.y-38.)-22.*(1.-age),2.1);
+   // The roll continues below the grid. Round the end of the wake
+   // under it so the surrounding dust never ends in a flat shelf.
+   float end=length(vec2(side,.69*min(0.,a.z+8.)));
+   float fold=1.82*roll(a*.44)+.69*noise1(a*1.15);
+   float hollow=-both(end-11.5,-cut,3.6)+fold;
+   d=both(d,-both(-hollow,38.-p.y,4.)-22.*(1.-age),2.1);
   }
   vec3 v=p-lowerGrid;
   float r=length(v.xy*vec2(1.,.88));
   if(r<12.&&abs(v.z)<18.){
    float tip=2.54+.29*v.x-.073*v.y-v.z+.78*noise1(v*.85);
    float w=smoothstep(200.,225.,tick)*(1.-smoothstep(285.,320.,tick));
-   d=both(d,min(min(tip,7.9-r),v.z+12.)-13.*(1.-w),.98);
+   float end=length(vec2(r,min(0.,v.z+4.)));
+   float lip=7.9-end+.97*roll(v*.72);
+   d=both(d,-both(-tip,-lip,2.3)-13.*(1.-w),.98);
   }
  }
  return d;
