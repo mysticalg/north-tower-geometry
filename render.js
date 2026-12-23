@@ -2535,7 +2535,7 @@ void main(){
  vec3 q=B*(xyz-target);
  vec4 p=project(q);
  vec2 side=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
- // Keep the distant signal inside a two-CSS-pixel square. A physical
+ // Keep the distant signal inside a three-CSS-pixel square. A physical
  // radius by itself can disappear at skyline scale, and stretching a
  // minimum-sized sprite by the source aspect can make it much too large.
  float aspect=max(.1,abs(pigment.a)),detail=1.;
@@ -2544,7 +2544,7 @@ void main(){
   float metre=pixel.x*p.w/scale.y;
   detail=smoothstep(1.85,6.2,1./metre);
   float large=max(sizeAlpha.x,(sizeAlpha.z>0.?17.575:9.5)*metre);
-  r=mix(metre,large,detail);
+  r=mix(1.5*metre,large,detail);
   aspect=mix(1.,aspect,detail*smoothstep(.24,1.1,sizeAlpha.x/large));
  }
  vec2 stretch=vec2(aspect,1.);
