@@ -21,3 +21,5 @@ node_modules/
 __pycache__/
 Thumbs.db
 .DS_Store
+# Approved synchronized excerpt for the viewer
+!/audio/sequence.mp3

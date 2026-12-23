@@ -6,7 +6,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 ## Following the sequence
 
-[Start with the lead-in](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=39&t=-1508&speed=1). The New York clock uses 10:28:22 EDT as the reference for zero, following [NCSTAR 1, Table 6–1](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134). The timing of a particular recording can differ. For sound, choose a local copy of spectro.mp4 in the player. The browser reads the recording on your device. Recording and Low frequencies share its timing.
+[Start with the lead-in](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=39&t=-1508&speed=1). The New York clock uses 10:28:22 EDT as the reference for zero, following [NCSTAR 1, Table 6–1](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134). The timing of a particular recording can differ. For sound, open **Sound off** and select **Recording** or **Low frequencies**. The player loads the synchronized audio excerpt on demand. Both modes preserve the recording’s timing at 1×.
 
 [Look at the exposed frame](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=7&t=691&speed=0.25). The starting grid uses the column locations and levels in [Project Rapunzel’s Tower A files](https://911warroom.com/model/files/WTC/MODELS/LERA.TOWER.MODELS/Tower%20A/). The left bays, rotating crosspieces and separate descending edges are visual fits. Their identities and hidden connections are uncertain. The 14th debris path, N, is generated in objects.js. The original 13 measured tracks remain in the downloadable table.
 
@@ -221,7 +221,7 @@ The inner upright has 255 estimates from 18.47 to 30.47 seconds, with gaps. Of t
 
 The last fitted remnant tip is at 32.60 seconds. Five views contribute to a softer silhouette study as the edge fades. The lowest supported band guides the position and spread of an estimated dust transition below it. This broader region may include dust and cannot be identified as a solid object.
 
-The public edition contains viewer code, numerical geometry, source labels and reference links. Source recordings, stills, audio and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
+The public edition contains viewer code, numerical geometry, source labels and reference links. The included audio is a 170.27 second excerpt from Spectro, starting at the lead-in. Comparison videos, stills and frame crops are excluded. Open **Sources & method** in the viewer for recording credits and references.
 
 ## Comparing recordings
 

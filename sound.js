@@ -2,8 +2,8 @@
 // One continuous recording follows the study clock in all three views.
 // A camera can change, buffer or repeat a sample without restarting the mix.
 const ArchiveSound=(()=>{
- let audio,context,raw,low,master,mode='off',local='',pending=false,zero=0;
- let flat=0,last=NaN;
+ let audio,context,raw,low,master,mode='off',pending=false,zero=0;
+ let flat=0,last=NaN,loading=false,track='';
  function show(open){
   $('soundPanel').hidden=!open;
   $('sound').setAttribute('aria-expanded',String(open));
@@ -11,7 +11,7 @@ const ArchiveSound=(()=>{
  function update(){
   const on=mode!=='off',txt=mode==='low'?'Low frequencies':on?'Recording':'Sound off';
   $('sound').title=txt+' · Sound settings';
-  $('soundName').textContent=txt;
+  $('soundName').textContent=on&&loading?'Loading…':txt;
   $('sound').classList.toggle('active',on);
   $('soundIcon').setAttribute('href',on?'#i-audio':'#i-mute');
   for(const b of all('[data-audio]'))press(b,b.dataset.audio===mode);
@@ -50,13 +50,28 @@ const ArchiveSound=(()=>{
   audio.addEventListener('error',fail);
   audio.addEventListener('loadedmetadata',()=>sync(t,rate,running));
  }
+ // Some static hosts ignore range requests and seek a media element back
+ // to zero. A local object URL makes the full, small track seekable.
+ async function loadTrack(){
+  if(loading||audio.hasAttribute('src')&&!audio.error)return;
+  if(window.studyMix){audio.src=window.studyMix;return}
+  loading=true;update();
+  try{
+   const response=await fetch('audio/sequence.mp3');
+   if(!response.ok)throw Error('Recording unavailable');
+   const bytes=await response.blob();
+   if(track)URL.revokeObjectURL(track);
+   track=URL.createObjectURL(bytes);
+   audio.src=track;
+  }catch{fail()}
+  finally{loading=false;update()}
+ }
  function select(next){
-  if(next!=='off'&&!local&&!window.studyMix){$('audioFile').click();return}
   try{
    if(next!=='off'){
     setup();
     if(context.state!=='running')context.resume().catch(fail);
-    if(!audio.hasAttribute('src'))audio.src=local||window.studyMix;
+    loadTrack();
    }
    mode=next;gain();update();sync(t,rate,running);
   }catch{fail()}
@@ -73,7 +88,11 @@ const ArchiveSound=(()=>{
    return;
   }
   last=n;flat=now;
-  if(audio.playbackRate!==speed)audio.playbackRate=speed;
+  // Stretching speech to quarter speed can mute the track in browsers.
+  if(audio.playbackRate!==speed){
+   audio.preservesPitch=speed>=.5;
+   audio.playbackRate=speed;
+  }
   if(!audio.seeking&&(Math.abs(audio.currentTime-pos)>(audio.paused?.014:.085*Math.max(1,speed))))audio.currentTime=pos;
   if(audio.paused&&!pending){
    pending=true;
@@ -84,18 +103,8 @@ const ArchiveSound=(()=>{
   zero=start;
   $('sound').onclick=()=>show($('soundPanel').hidden);
   $('soundClose').onclick=()=>{show(false);$('sound').focus()};
-  $('soundFileLabel').hidden=!!window.studyMix;
   for(const b of all('[data-audio]'))b.onclick=()=>select(b.dataset.audio);
   $('volume').oninput=gain;
-  $('audioFile').onchange=e=>{
-   const f=e.target.files[0];if(!f)return;
-   if(f.name.toLowerCase()!=='spectro.mp4'){toast('Choose spectro.mp4 to match this timeline.');return}
-   hold();if(local)URL.revokeObjectURL(local);
-   local=URL.createObjectURL(f);
-   if(audio)audio.removeAttribute('src');
-   $('soundFileLabel').hidden=true;
-   select('mix');
-  };
   document.addEventListener('pointerdown',e=>{if(!e.target.closest('#audioMenu'))show(false)});
   document.addEventListener('keydown',e=>{
    if(e.key==='Escape'&&!$('soundPanel').hidden){show(false);$('sound').focus();e.stopPropagation()}
