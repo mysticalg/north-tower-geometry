@@ -16,7 +16,8 @@ const Comparison=(()=>{
  };
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
  const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
- const fallback=()=>view===0&&(t<0||t>1042||chapter>=39)&&valid(208,Math.round(t))?208:
+ const fallback=()=>view===0&&(chapter===42||chapter===47)&&valid(56,Math.round(t))?56:
+  view===0&&(t<0||t>1042||chapter>=39)&&valid(208,Math.round(t))?208:
   view===0&&t<0&&valid(56,Math.round(t))?56:
   view===0&&t<0&&valid(123,Math.round(t))?123:
   view===2&&chapter>=12&&valid(207,Math.round(t))?207:
@@ -434,6 +435,9 @@ const Comparison=(()=>{
     chosen=selected=i<12?205:207;resetTime();return
    }
    if(view===2&&i===14){set(0);return}
+   if(view===0&&(i===42||i===47)&&!selected&&available(56)&&valid(56,Math.round(t))){
+     chosen=56;resetTime();return
+   }
    if(view===0&&(i>=39||t>1042)&&continuous())return;
    if(selected&&chosen===selected)return;
    if(enabled&&view===2&&mode===2&&(i>=7||prior>=7)){chosen=fallback();return}
