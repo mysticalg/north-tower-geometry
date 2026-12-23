@@ -542,6 +542,39 @@ const Spire=(()=>{
   }
   return new Float32Array(data);
  }
+ // Keep measured tips in the observation overlay. The final three
+ // samples of the tall edge are diffuse and briefly turn back. In the
+ // connected mesh, ease out of the last clear pose over that interval.
+ function descend(d,t,a,base){
+  const {frames,levels,last}=d;
+  if(t<=last-3)return;
+  const dt=Math.max(0,(t-last)/30);
+  const anchor=frames[frames.length-4];
+  const fit=ramp(t,last-3,last);
+  // North zoom gives the vertical displacement to tick 1017. The
+  // other two sightlines constrain the turn until the roof intervenes.
+  // Below the last visible edge, extrapolate to rest at ground level.
+  const speed=24.25;
+  for(let k=0;k<a.length;k+=3){
+   const side=(k-base)/3;
+   if(side>=0&&(side>=outerLevels.length*2||outerLevels[side%outerLevels.length]>=186))continue;
+   if(k<levels.length*3){
+    const w=fit*ramp(levels[k/3],187,245);
+    a[k]+=w*(.01*anchor[k]-.16-a[k]);
+    a[k+1]+=w*(.01*anchor[k+1]-.52-a[k+1]);
+    a[k+2]+=w*(.01*anchor[k+2]-1.98-a[k+2]);
+   }
+   if(!dt)continue;
+   const height=Math.max(0,a[k+2]),w=Math.min(1,height/195);
+   const stop=Math.max(0,(Math.sqrt(speed*speed+19.62*height)-speed)/9.81);
+   const age=Math.min(stop,dt),over=Math.max(0,dt-stop);
+   const slide=age+.36*(1-Math.exp(-over/.36));
+   a[k]-=w*slide*(1.14+.99*Math.exp(-age*.79));
+   a[k+1]-=w*slide*(2.06+1.88*Math.exp(-age*1.22));
+   const floor=.37+w*(1.17+.78*Math.sin(.378*height+.21*a[k+1]));
+   a[k+2]=Math.max(floor,height-age*(speed+4.905*age));
+  }
+ }
  function mount(gl,program,setup,common,d){
   const {levels,frames,first,last}=d,slots=levels.length*5+4*outerLevels.length;
   const vertex='#version 300 es\n'+common+`
@@ -662,29 +695,7 @@ const Spire=(()=>{
    sideFrame(t,a,levels,left.length);
    placeFrame(t,a,levels);
    const loc=use(p);
-   // The first fitted frame stays inside the tower. Continue the last
-   // resolved descent in reconstructed views, settling each joint at grade.
-   if(persistent&&t>last){
-    const dt=(t-last)/30;
-    // The lower, high-contrast edge drops about 39 projected metres
-    // over 1.30 seconds in the north recording. Keep the more diffuse
-    // silhouette above this edge in the dust layer.
-    const speed=24.25;
-    for(let k=0;k<a.length;k+=3){
-     const side=(k-left.length)/3;
-     if(side>=0&&(side>=outerLevels.length*2||outerLevels[side%outerLevels.length]>=186))continue;
-     const height=Math.max(0,a[k+2]),w=Math.min(1,height/195);
-     const stop=Math.max(0,(Math.sqrt(speed*speed+19.62*height)-speed)/9.81);
-     const age=Math.min(stop,dt),over=Math.max(0,dt-stop);
-     // Carry the lateral turn into the final drop. Shorten the slide at
-     // the foot of the frame and keep a shallow layer of folded members.
-     const slide=age+.36*(1-Math.exp(-over/.36));
-     a[k]+=w*slide*(2.07+1.54*Math.exp(-age*.46));
-     a[k+1]+=w*slide*(1.39+2.14*Math.exp(-age*.53));
-     const floor=.37+w*(1.17+.78*Math.sin(.378*height+.21*a[k+1]));
-     a[k+2]=Math.max(floor,height-age*(speed+4.905*age));
-    }
-   }
+   if(persistent)descend(d,t,a,left.length);
    gl.uniform1i(loc.persistent,persistent?1:0);
    gl.uniform3fv(loc['axis[0]'],a);gl.uniform1f(loc.time,t);gl.uniform1f(loc.inspection,inspection?1:0);
    gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);

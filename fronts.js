@@ -69,7 +69,27 @@ const GroundFront=(()=>{
   const spread=1.-Math.exp(-dt/61),billow=1.-Math.exp(-dt/11);
   const lift=1.-Math.exp(-dt/44),settle=ease((dt-44)/56);
   const originX=-16*spread,originY=-19*spread;
-  seed(fronts,1042,(x,y,z,u,v,w)=>{
+  // Sub-rolls share the motion of the crest that emitted them.
+  // Let smaller offsets evolve, but keep their inner edge in contact
+  // even when the two sides of a ridge take different streets.
+  let crown;
+  const tether=ease(dt/7);
+  function attached(x,y,z,u,v,w){
+   const [X,Y,Z,U,V,W]=crown;
+   const r=Math.hypot((x-X)/(u+U),(y-Y)/(v+V),(z-Z)/(w+W));
+   const f=r>.755?tether*(1-.755/r):0;
+   add(x+f*(X-x),y+f*(Y-y),z+f*(Z-z),u,v,w);
+  }
+  function lead(x,y,z,u,v,w){
+   crown=[x,y,z,u,v,w];
+   // Keep the high east lobe fed from its rising base, including
+   // when the crown curls back and the low front runs out ahead.
+   const tie=ease((n-1120)/732)*ease((x*scale-30)/105);
+   if(tie>.01)add(x*(1-.15*tie),y*(1-.14*tie),z*(1-.16*tie),
+                  u*(1+.14*tie),v,w*(1+.32*tie));
+   add(x,y,z,u,v,w);
+  }
+  seed(fronts,1042,(x,y,z,u,v,w,role)=>{
    const r=Math.hypot(x,y),angle=Math.atan2(y,x);
    const west=ease((.5-Math.cos(angle))*.86);
    const flank=ease((r-35)/244),low=1.-ease(z/153);
@@ -95,7 +115,7 @@ const GroundFront=(()=>{
    // Normalise the expanding footprint into the existing atlas. Undo
    // the change of units on the ray, preserving the spatial detail.
    const sz=1.+.48*lift;
-   route(add,n,px,py,pz,u*size,v*size,w*depth,x,y,scale,sz);
+   route(role===1?lead:role===2?attached:add,n,px,py,pz,u*size,v*size,w*depth,x,y,scale,sz);
   });
  }
  // The windward ridge and the lower street front separate in the
@@ -126,6 +146,12 @@ const GroundFront=(()=>{
   const high=t*west*ease((z+w-112)/79)*(1-outside);
   u*=1-high*(.08+.18*travel);
   v*=1-high*.12*travel;
+  // The pyramid remains clear in the late western frames. Let the
+  // upper return curl behind it while the low front crosses in front.
+  const late=ease((n-2040)/1310)*inland*ease((z+w-123)/82);
+  x+=late*32;
+  y-=late*26;
+  u*=1-.17*late;
   const heel=west*(1-turn)*ease((-x-131)/109)*ease((107-y)/59);
   const shelter=1-heel*t*.66;
   z*=shelter;w*=shelter;
@@ -140,9 +166,9 @@ const GroundFront=(()=>{
   if(n<304)return;
   const seconds=n/30;
   const nodes=fronts.map((group,k)=>describe(group,k,n));
-  function swell(x,y,z,a,b,c){
+  function swell(x,y,z,a,b,c,role=0){
    if(Math.min(a,b,c)<1.35||z+c<1)return;
-   add(x,y,z,a,b,c);
+   add(x,y,z,a,b,c,role);
   }
   // Site area. The descending front crosses the low rolls and loses its
   // separate outline. The two sides of the exposed spire stay uneven.
@@ -156,7 +182,7 @@ const GroundFront=(()=>{
    const a=Math.min(h*.43,(rx+ry)*.44),clock=(n-fronts[k].first)/30;
    const age=on*(.45+.55*ease((n-421)/374));
    const z=h-a-2.9*on;
-   swell(x,y,z,rx,ry,a);
+   swell(x,y,z,rx,ry,a,1);
    const pull=age*(1+.20*Math.sin(.43*clock+3.11*k));
    // Roll toe below the crest, feeding into a thicker lower body.
    const base=Math.max(1,z-.31*a);
@@ -177,7 +203,7 @@ const GroundFront=(()=>{
     const dr=Math.max(.69,1-.15*Math.max(b,0));
     const X=x+rx*w*u*reach*dr,Y=y+ry*w*v*reach*dr;
     const Z=z+a*(.81*b-.08*size);
-    swell(X,Y,Z,rx*size,ry*size,Math.min(a*size*1.07,h-Z-3.1*on));
+    swell(X,Y,Z,rx*size,ry*size,Math.min(a*size*1.07,h-Z-3.1*on),2);
    }
    for(let j=-2;j<=2;j++){
     const phase=.45*clock+k*2.5+j*4.74;
