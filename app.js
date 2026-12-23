@@ -32,7 +32,7 @@ const pages=[
    ['Falling sections',664,23.44,-7.15,152,0,222],
    ['Spreading crown',564,3.462,17.626,235,0,115.6],
    northShot('Left trails',231),northShot('Split crest',294)],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','Brief glints','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -47,12 +47,12 @@ const pages=[
    ['North crossings',276,-23.48,-9.68,27,0,0,-11],
    ['Wide dark edge',257,-23.48,-9.68,44,0,0,9],['White trails',270,-23.48,-9.68,54,0,0,-12],
    ['Two lower edges',257,-23.48,-9.68,53,0,0,-13]],
-  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','Brief glints','#fff5cc'],['features','Tracked features','#d1e0e9']]},
+  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','White flashes','#fff5cc'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1042],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Fading outline',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225],
    ['Falling sections',664,23.44,-7.15,101,0,222],['Earlier pieces',602,23.44,-7.15,96,0,204],
    ['Plume glints',628,23.44,-7.15,95,0,213]],
-  layers:[['structure','Reconstructed frame','#f2cfa7'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','Brief glints','#fff5cc']]}
+  layers:[['structure','Reconstructed frame','#f2cfa7'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc']]}
 ];
 const prefs={dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -81,7 +81,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=path==='windows.json'?'arc23':['cameras.json','debris.json','light.deflate'].includes(path)?'arc22':'arc18';
+ const version=path==='debris.json'?'arc26':path==='windows.json'?'arc23':['cameras.json','light.deflate'].includes(path)?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
@@ -920,7 +920,7 @@ function updateUI(mast){
    s=prefs.remains?'Falling sections  /  Estimated motion':'Remnants off';
    if(prefs.features&&prefs.remains)$('readings').innerHTML=describeFall();
   }
-  if(chapter===26||chapter===27)s=prefs.glints?'Brief glints  /  Estimated depth':'Brief glints off';
+  if(chapter===26||chapter===27)s=prefs.glints?'White flashes  /  Estimated depth':'White flashes off';
   if(cloudProfile())s=shot()[0]+'  /  '+(originalCloud?'13:52 build':'Estimated cloud shape');
   if(chapter===33){
    s=!prefs.dust?'Dust off':'Spreading crown  /  '+(originalCloud?'13:52 build':'Estimated opacity');
@@ -992,7 +992,7 @@ function updateUI(mast){
   }
  }else if(fallStudy()&&t>=570&&t<=735){
   s=!prefs.falling?'Falling sections off':t<626?'Earlier pieces  /  Estimated depth':'Falling sections  /  Estimated ends';
-  if(t>=626&&t<=642&&chapter===9)s=prefs.glints?'Brief glints  /  Estimated depth':'Brief glints off';
+  if(t>=626&&t<=642&&chapter===9)s=prefs.glints?'White flashes  /  Estimated depth':'White flashes off';
   $('readings').innerHTML=prefs.falling?describeFall():'<p>Enable Falling sections to follow the moving tips.</p>';
  }else{
   s=t>978?'Fading outline · May include dust':mobile?'Remnants · Estimated sections':prefs.structure?'Reconstructed frame  /  Hidden sections inferred':'Visible ridges  /  Fitted sections only';

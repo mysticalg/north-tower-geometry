@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>North Tower · Position plots</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="plots.css?v=arc26">
+<script defer src="field.js?v=arc26"></script>
+<script defer src="plots.js?v=arc26"></script>
+</head>
+<body>
+<header>
+ <a class="brand" href="./" id="home"><svg viewBox="0 0 26 48" aria-hidden="true"><path d="M2 46V10L20 4V44M8 45V14M14 44V12M12 6V0"/></svg>
+ <span>North Tower<small>WTC 1 &nbsp; / &nbsp; 11 Sep 2001</small></span></a>
+ <nav aria-label="Position plots"><a href="#flashes">White flashes</a><a href="#jets">Gas jets</a></nav>
+</header>
+<main>
+ <div id="loading" role="status">Loading positions…</div>
+ <noscript>Enable JavaScript to select positions.</noscript>
+ <div id="study" hidden>
+  <div class="intro">
+   <div><h1 id="title"></h1><p id="caveat"></p></div>
+   <button id="save">Export CSV ↓</button>
+  </div>
+  <form id="filters">
+   <label><span id="filterTitle">Recording</span><select id="group"></select></label>
+   <label>From (s)<input id="from" type="number" placeholder="Start" min="0" max="35" step="any"></label>
+   <label>To (s)<input id="to" type="number" placeholder="End" min="0" max="35" step="any"></label>
+   <button type="reset">Reset</button>
+   <output id="summary" aria-live="polite"></output>
+  </form>
+  <div class="grid">
+   <section class="primary">
+    <div class="line">
+     <h2 id="mainLabel">Elevation</h2>
+     <select aria-label="Horizontal axis" id="axis"></select>
+    </div>
+    <div class="keys" id="key"></div>
+    <svg id="mainPlot" role="img" aria-labelledby="mainLabel" aria-describedby="help"></svg>
+    <p id="help"></p>
+   </section>
+   <aside>
+    <section class="detail">
+     <div class="line">
+      <h2>Selected position</h2>
+      <div class="steps"><button id="prev" aria-label="Previous position">←</button><button id="next" aria-label="Next position">→</button></div>
+     </div>
+     <div id="selected" aria-live="polite"></div>
+     <div class="actions">
+      <a id="open" target="_blank" rel="noopener">View in 3D ↗</a>
+      <button id="follow" hidden>Plot tip path</button>
+     </div>
+    </section>
+    <section class="secondary">
+     <div class="line"><h2>Plan view</h2><span>North ↑</span></div>
+     <svg id="plan" role="img" aria-label="Estimated positions from above in metres. North is up, east is right."></svg>
+    </section>
+   </aside>
+  </div>
+  <section class="list">
+   <div class="line"><h2 id="listLabel">Positions by time</h2><span>Metres from tower centre · Z above concourse</span></div>
+   <div class="scroll">
+    <table aria-labelledby="listLabel">
+     <thead><tr><th>Time (s)</th><th id="record">Recording</th><th>X (m)</th><th>Y (m)</th><th>Z (m)</th><th id="reference">Reference</th></tr></thead>
+     <tbody id="rows"></tbody>
+    </table>
+   </div>
+  </section>
+  <p class="notes" id="method"></p>
+ </div>
+ <footer>Source tables &nbsp; <a href="data/glints.csv" download>Flashes</a> · <a href="data/jets.csv" download>Jet paths</a> · <a href="data/windows.csv" download>Window groups</a> · <a href="data/corner-wave.csv" download>West wave</a></footer>
+</main>
+</body>
+</html>

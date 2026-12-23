@@ -9,6 +9,30 @@ function crestAt(n){
  const a=y[i],b=y[i+1],v=(b-y[Math.max(0,i-1)])*.5,w=(y[i+2]-a)*.5;
  return a+(b-a)*(3-2*f)*f*f+f*(1-f)*((1-f)*v-f*w);
 }
+// The plots and the Detailed model use the same nominal roots and timing.
+// The mesh starts just inside the façade to avoid gaps at a window.
+const jetOrigins={
+ eastLobe:[-8.789,31.57,319.2],westLobe:[-11.891,31.57,319.1],
+ short:[-31.57,27.401,325.2],high:[-31.57,9.823,324.6],
+ low:[-31.57,-4.653,285.2],north:[-.517,31.57,280.3],
+ northJet:[-17.061,31.57,211.72],westJet:[-31.6,12.925,203.37]
+};
+function northFeed(t,z,slot,j){
+ const phase=slot*1.73+z*.57+t*.497;
+ return {x:(slot+.5)*1.034,phase,onset:t+j*1.35+.92*Math.sin(phase*.67)};
+}
+function westFeed(onset,z,i){
+ const primary=i>=0,slot=primary?i:-i-1;
+ const root=-1.034*(28.5-slot);
+ const phase=(z-211.94)*.248+.46*slot+(primary?0.:.48);
+ const fan=.55*Math.cos(.51*slot-.913*z)+.45*Math.sin(.751*slot+1.205*z);
+ // The far outlets start first and the release sweeps back to the rib.
+ const start=onset-(primary?.694*slot:-.38*slot)+.42*(1.-Math.cos(phase))+(primary?0.:1.38)+.38*fan;
+ return {primary,slot,root,phase,fan,start};
+}
+function cornerRoot(i){
+ return -1.034*(24.5+Math.round(1.34*Math.sin(.67*i)));
+}
 // Use one trajectory for the surface, the velocity blur and local scattering.
 function westRelease(t,track){
  if(!track||t<=track.first||t>=track.last+18)return [0,0,0,0,1];
@@ -54,7 +78,7 @@ function cornerProfiles(t,rows,visit){
   // Vary the throw by outlet, keeping travel monotonic through the turn.
   const limit=16.7+1.35*Math.sin(phase*1.82);
   const run=limit*(1.-Math.exp(-speed*a/limit));
-  const root=-1.034*(24.5+Math.round(1.34*Math.sin(.67*i)));
+  const root=cornerRoot(i);
   const lean=.79*Math.sin(phase+.085*h)+.058*h;
   const x=-31.65-run,y=root-lean*ease(run/16.);
   const depth=(.56*Math.sin(phase*2.02)-.32)*ease(run/16.)-.0051*a*a;
@@ -1109,7 +1133,7 @@ function westJet(n,track){
  const end=westRelease(n,track);
  if(!end[3])return;
  const radius=end[3],stop=end[4],age=n-track.first;
- const reach=Math.abs(end[0]+31.6);
+ const base=jetOrigins.westJet,reach=Math.abs(end[0]-base[0]);
  // A west-facing release below the overhang. The bright core is fitted
  // independently of the north puff. The flare and fading root are estimates.
  for(let j=0;j<3;j++){
@@ -1118,12 +1142,12 @@ function westJet(n,track){
    const u=k/28.,s=(1.-stop)*u;
    const phase=.13*age-2.5*s+arm*1.7;
    const cap=1.-smooth01(s*reach/(1.5*radius));
-   const x=end[0]+s*(-31.6-end[0]);
-   const y=end[1]+s*(12.925-end[1])+arm*(s*.61+.59*radius*cap)+.115*radius*Math.sin(phase)*(1.-s);
+   const x=end[0]+s*(base[0]-end[0]);
+   const y=end[1]+s*(base[1]-end[1])+arm*(s*.61+.59*radius*cap)+.115*radius*Math.sin(phase)*(1.-s);
    // Follow the curvature of the measured path back from the head.
    // The release starts higher than the body of the later plume.
    const rise=Math.min(1.,age/7)*(1.-stop);
-   const z=end[2]+s*(203.37-end[2])+rise*s*(1.-s)*(2.8-1.2*s)+(.29*arm+.12*Math.sin(phase))*radius*(1.-s);
+   const z=end[2]+s*(base[2]-end[2])+rise*s*(1.-s)*(2.8-1.2*s)+(.29*arm+.12*Math.sin(phase))*radius*(1.-s);
    // Round head, narrow feed. Keep the head spreading as it thins.
    const stem=(.73-.39*s)*(1.-stop*u);
    const r=radius*(stem+(.99-stem)*cap)*(j?.72:1.)*(1.+.073*Math.sin(phase*2.15));
@@ -1159,13 +1183,8 @@ function cornerWave(n,rows){
   const dt=n-onset;
   if(dt< -17||dt>31)continue;
   for(let i=-3;i<count;i++){
-   const primary=i>=0,slot=primary?i:-i-1;
-   const tr=slot/(primary?count:4),root=-1.034*(28.5-slot);
-   const phase=(z-211.94)*.248+.46*slot+(primary?0.:.48);
-   const fan=.55*Math.cos(.51*slot-.913*z)+.45*Math.sin(.751*slot+1.205*z);
-   // The lower edge runs diagonally from the corner down the return.
-   // The far outlets start first and the release sweeps back to the rib.
-   const a=dt+(primary?.694*slot:-.38*slot)-.42*(1.-Math.cos(phase))-(primary?0.:1.38)-.38*fan;
+   const {primary,slot,root,phase,fan,start}=westFeed(onset,z,i);
+   const tr=slot/(primary?count:4),a=n-start;
    if(a<=0.)continue;
    const stream=speed*(primary?1.:.26)*(1.+.114*Math.sin(phase*1.42)-.08*tr+.11*fan);
    const pulse=12.4+1.52*Math.cos(phase*.83)-.98*tr+1.6*fan;
@@ -1220,9 +1239,7 @@ function vents(n){
  for(const {t,z,bays,v,w} of shape.windows.groups){
   if(n<t||n>t+37)continue;
   for(let j=0;j<bays.length;j++){
-   const slot=bays[j],x=(slot+.5)*1.034;
-   const phase=slot*1.73+z*.57+t*.497,turn=Math.sin(phase);
-   const onset=t+j*1.35+.92*Math.sin(phase*.67);
+   const {x,phase,onset}=northFeed(t,z,bays[j],j),turn=Math.sin(phase);
    const age=n-onset;
    const pulse=12.9+5.7*w+2.14*Math.cos(phase);
    const life=pulse+10.6+3.9*w;
@@ -1283,7 +1300,7 @@ function jets(n){
   }
   // The late puff separates. Only the leading part of this narrow
   // connection is identifiable. Its underside and breakup are inferred.
-  const origin=[-17.061,31.57,211.72],line=[];
+  const origin=jetOrigins.northJet,line=[];
   const width=a[3]*growth,release=smooth01((n-267)/18);
   for(let k=0;k<=15;k++){
    const s=k/15,phase=6.7*s+(n-251)*.19;
@@ -1393,12 +1410,12 @@ function jets(n){
    }
   }
  }
- track('eastLobe',false,false,[-8.789,31.57,319.2],1.73,25);
- track('westLobe',false,false,[-11.891,31.57,319.1],4.51,24);
- track('short',true,false,[-31.57,27.401,325.2],3.4,22);
- track('high',true,true,[-31.57,9.823,324.6],1.17,27);
- track('low',true,true,[-31.57,-4.653,285.2],4.09,22);
- track('north',false,false,[-.517,31.57,280.3],2.14,25);
+ track('eastLobe',false,false,jetOrigins.eastLobe,1.73,25);
+ track('westLobe',false,false,jetOrigins.westLobe,4.51,24);
+ track('short',true,false,jetOrigins.short,3.4,22);
+ track('high',true,true,jetOrigins.high,1.17,27);
+ track('low',true,true,jetOrigins.low,4.09,22);
+ track('north',false,false,jetOrigins.north,2.14,25);
 }
 function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
  // 0 combined, 1 dense interior, 2 dispersing outer rolls.

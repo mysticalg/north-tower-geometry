@@ -175,6 +175,8 @@ a{color:var(--teal)}
 #filmLayout{margin-top:5px}
 .pairButtons button,#retry{border:1px solid #a6cfd332;background:#7da9bd0f;border-radius:6px;padding:5px 8px;font-size:12px}
 .pairButtons button:first-child{flex:1}
+#positionPlots a{flex:1;border:1px solid #a6cfd33d;border-radius:6px;padding:9px 0;color:#97e3d8;font-size:12px;text-align:center;text-decoration:none;white-space:nowrap}
+#positionPlots a:is(:hover,:focus-visible){background:#214247;border-color:#61b4ad}
 .pairButtons button[aria-pressed=true]{background:#214247}
 #cloudBox .pairButtons button{flex:1;white-space:nowrap;color:#aec3d0;padding:7px 4px}
 #cloudBox .pairButtons button[aria-pressed=true]{color:#a7f4e3;border-color:#61b4ad75}

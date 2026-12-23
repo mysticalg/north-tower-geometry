@@ -2154,7 +2154,8 @@ void main(){
  vec3 q=B*(xyz-target);
  vec4 p=project(q);
  vec2 side=vec2((gl_VertexID&1)==0?-1.:1.,gl_VertexID<2?-1.:1.);
- float r=max(sizeAlpha.x,pixel.y*p.w/scale.y);
+ // Give only the short exposure highlights a readable core at wide zoom.
+ float r=max(sizeAlpha.x,(pigment.a<0.?1.95:1.)*pixel.y*p.w/scale.y);
  vec2 stretch=vec2(max(.1,abs(pigment.a)),1.);
  p.xy+=side*scale*r*stretch;
  gl_Position=p;coord=side;
@@ -2214,9 +2215,9 @@ void main(){
   const tint=[.964,.982,1.];
   for(let j=-3;j<=3;j++){
    const pos=plus(center,arm,j*.56);
-   seed(pos,1.24,power*(.45-.017*j*j),0,tint,-1);
+   seed(pos,1.36,power*(.56-.021*j*j),0,tint,-1);
   }
-  seed(center,2.89,power*.092,0,tint,-1)
+  seed(center,3.12,power*.145,0,tint,-1)
  }
  function streak(t,row,index,gain){
   const track=data.parts.tipTrails[index-10];
@@ -2329,10 +2330,12 @@ void main(){
    if(!angle)continue;
    const [radius,aspect,strength,prev,next,warm]=sample.slice(8);
    const p=sample.slice(2,5),side=dt<0?prev:next,d=Math.abs(dt);
-   const power=angle*strength*(d<1.?1.-(1.-side)*ease(d):side*(1.-ease(d-1.)));
-   const tint=warm?[1.,.856,.53]:[1.,.989,.945];
-   seed(p,radius,power,0,tint,-aspect);
-   seed(p,radius*2.39,power*.19,0,tint,-Math.sqrt(aspect))
+   // Boost display contrast without moving the peak or widening its time window.
+   const gain=warm?strength:Math.min(1.22,.095+strength*1.56);
+   const power=angle*gain*(d<1.?1.-(1.-side)*ease(d):side*(1.-ease(d-1.)));
+   const tint=warm?[1.,.856,.53]:[1.,.995,.984];
+   seed(p,radius*1.13,power,0,tint,-aspect);
+   seed(p,radius*2.45,power*.26,0,tint,-Math.sqrt(aspect))
   }
   if(!dust.length&&!points.length&&!bright.length)return;
   const u=use(pass);
