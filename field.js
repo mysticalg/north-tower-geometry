@@ -332,6 +332,30 @@ const shadowRidge=[[178,-53,-2,342],[216,-72,-3,332],[240,-78,-6,328],
  [264,-87,-5,324],[276,-90,-4,323],[294,-88,-6,320],[312,-84,-6,317],
  [336,-77,-11,311],[360,-69,-16,303],[390,-61,-19,293],[414,-55,-21,285],
  [446,-49,-24,275]];
+// Top of the continuous NW highlight on the two registered elevations.
+// Fit the shared trend in BBC 16 and CBS 35. The short-lived bright
+// speck beside the corner moves independently and is excluded here.
+const visibleCorner=[[177,304],[206,282],[216,273],[226,271],[235,268],
+ [246,255],[256,246],[266,238],[276,230],[286,215],[296,200],[306,186],
+ [315,175],[323,162],[331,149]];
+function cornerHeight(n){
+ // BBC and NY1 still resolve the stripe a little above the leading
+ // edge of the hanging dust. Continue its last slope as contrast fades.
+ return n>331?149-(n-331)*1.625:knot(visibleCorner,n)[0];
+}
+// A single moving bright mark resolves in both west views. Height and
+// lateral drift are much better constrained than the distance to the wall.
+const fallingMark=[[206,-32.3,24,258.5,.32],[215,-32.7,22,248.5,.53],
+ [226,-32.9,20,236.9,.37],[236,-33.8,20,225.2,.39],[244,-35.1,21.5,215.2,.10],
+ [253,-35.9,23.5,204.4,.11],[262,-36.4,25,193.8,.42],[275,-37.5,27,178,.47],
+ [287,-37.4,30,163.1,.35],[299,-37.3,31,148.9,.43],[311,-37.8,32,135.5,0]];
+// A turning edge on the west side of the NW corner, resolved in BBC
+// and CBS. Each sample describes the same diffuse edge. Neither the
+// exact depth nor individual window openings can be resolved here.
+const westReturn=[[206,-33.2,22,282,1.2],[212,-35.8,20,278,2.1],
+ [217,-36.7,19,275,2.55],[226,-39,18.5,270.8,3.22],
+ [232,-39.6,18,266.3,3.4],[238,-38.1,19,261,3.1],
+ [245,-36.7,21,254.4,2.9],[252,-36.2,22,248,2.6],[260,-36,23,243.6,2.5]];
 // North-west corner height on the disappearing highlight (302–373).
 // Outside the measured part it is only a guide for the surrounding dust.
 function rimCorner(n){
@@ -1238,10 +1262,31 @@ function cornerWave(n,rows){
   }
  }
 }
+function westFold(n){
+ if(n<=206||n>=262)return;
+ // Lagging material stays above the turning edge. Vary the cross-section
+ // at the floor pitch as the fold runs past each row, without cutting
+ // channels in the dense cloud or generating new outlet locations.
+ const fade=smooth01((n-206)/7)*(1.-smooth01((n-246)/16));
+ for(let j=0;j<=4;j++){
+  const age=j*2.1;
+  const [x,y,z,r]=knot(westReturn,n-age);
+  const phase=(z-280.52)*Math.PI*2/3.81;
+  const w=r*fade*(1.-.12*j)*(.89+.11*Math.cos(phase));
+  const line=[];
+  for(let k=0;k<=6;k++){
+   const s=k/6;
+   const reach=s*(1.-.08*j);
+   const h=z+.48*Math.sin(phase)*s+.82*(1.-s);
+   puff(-31.65+(x+31.65)*reach,y+1.16*Math.sin(s*3.+.32*age),h,w*(.38+.61*s),line);
+  }
+ }
+}
 function vents(n){
  if(!shape.windows||n<98||n>314)return;
  westJet(n,shape.windows.westJet);
  if(!shape.showWindows)return;
+ westFold(n);
  cornerWave(n,shape.windows.wave);
  for(const {t,z,bays,v,w} of shape.windows.groups){
   if(n<t||n>t+37)continue;
@@ -1273,7 +1318,11 @@ function vents(n){
     // Fine throat and a broader, rolling front. Leave the ribs between
     // outlets intact. The stems can merge several metres farther out.
     const lip=1.-smooth01(u/.42);
-    const rad=(.236+.067*travel+flare*(.195+.19*lip))*(1.+.139*Math.sin(2.6*swirl))*gain;
+    // Broaden the rolling heads beside the NW edge as they leave the
+    // ribs. Keep the registered starts, individual speeds and mouths.
+    const rim=smooth01((t-202)/11)*smooth01((-x-9)/9);
+    const roll=rim*smooth01(travel/2.5)*(.29+.62*lip)/(1.+.08*travel);
+    const rad=(.236+.067*travel+flare*(.195+.19*lip)+roll)*(1.+.139*Math.sin(2.6*swirl))*gain;
     puff(px,py,pz,rad,line);
     if(k===0||k===3||(k%3===0&&travel>1.1)){
      const off=rad*(.66+.19*turn);
@@ -1513,7 +1562,8 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
   if(n>=41&&n<220)for(let k=0;k<23&&n-k>=41;k++){
     const q=shape.jet[Math.min(n,174)-k-41];if(!q)continue;
     const dt=Math.max(0,n-174)/30;
-    const x=q[0]+dt*6.1,y=q[1]-dt*3.4,z=q[2]-dt*1.55,r=q[3]*(1-k/28)*(1-smooth01(dt/1.43));
+    const curl=original?0:smooth01((n-116)/43);
+    const x=q[0]+dt*6.1,y=q[1]-dt*3.4,z=q[2]-dt*1.55,r=q[3]*(1-k/28)*(1-smooth01(dt/1.43))*(1.-.50*curl);
     puff(x,y,z,r)
     if(k===0){
      // The tracked highlight is part of a rising fold. Follow the crest into
@@ -1521,7 +1571,10 @@ function updateCloud(frame,mode=0,sections=null,original=false,layer=0){
      for(let l=1;l<=15;l++){
       const w=l/15;
       const tilt=smooth01((n-110)/64);
-      puff(x+w*(6.8+tilt*18)+Math.sin(w*6)*1.9,y+(5.-tilt*11)*w,z-w*clamp(z-shape.bands[n][0]+11,7,34),r*(.86+1.11*w+.18*Math.cos(w*9)))
+      // The short bright return bends back into the hollow. The tracked
+      // end stays in place as the foot turns under the rising shoulder.
+      const bend=smooth01(w/.48)*curl;
+      puff(x+w*(6.8+tilt*18-30.*curl)-3.6*bend+Math.sin(w*6)*1.9*(1.-curl),y+(5.-tilt*11+16.*curl)*w,z-w*clamp(z-shape.bands[n][0]+11,7,34),r*(.86+1.11*w+.18*Math.cos(w*9))*(1.-.33*bend))
      }
     }
   }
@@ -1895,9 +1948,13 @@ function upperLobes(frame,original=false){
  // cannot appear as a row of detached beads well below the surface.
  const tucked=original?0.:1.-smooth01((frame-113)/67.);
  const curl=original?0.:smooth01((frame-172)/61)*(1.-smooth01((frame-391)/108));
+ // The Sauret and WTCI close views resolve a pair of shoulders below
+ // the tracked cap. The outer one turns over before the lower one.
+ const open=original?0:smooth01((frame-112)/46)*(1.-smooth01((frame-223)/63));
+ const turn=smooth01((frame-153)/67);
  for(let j=0;j<count;j++){
-  const k=j*4,y=read(k+1)-250;
-  let x=read(k)-250,z=read(k+2);
+  const k=j*4;
+  let x=read(k)-250,y=read(k+1)-250,z=read(k+2);
   if(j>=29&&j<54&&tucked>0){
    x+=(36.-x)*.76*tucked;
    z+=Math.max(0.,348.-z)*tucked
@@ -1920,6 +1977,31 @@ function upperLobes(frame,original=false){
    z+=veil*back*3.;
    r*=1.-veil*back*.084;
   }
+  if(open>0&&j<29){
+   // Keep support 0 on its measured path. Separate the smaller rear
+   // returns in depth and allow them to descend behind the near rim.
+   if(j===4||j===5||j===9){
+    const edge=j===5?1:j===4?.54:.28;
+    x-=open*edge*(10.6+3.4*turn);
+    y-=open*edge*(4.2+8.*turn);
+    z+=open*edge*(3.4-11.*turn);
+    r*=1.+open*edge*.23;
+   }
+   if(j===1||j===2||j===3||j===6||j===7){
+    z-=open*(1.-turn)*(j===1?2.8:1.6);
+    r*=1.-open*.15;
+   }
+   if(j===8||j===10||j===11||j===15||j===18||j===19){
+    const phase=.046*(frame-155)+.65*(j%3);
+    y+=open*(2.6+2.1*Math.sin(phase));
+    z+=open*(1.3+2.5*Math.cos(phase));
+    if(j===18)x-=open*2.8;
+   }
+   if(j>=20){
+    y-=open*(5.6+2.4*turn);
+    r*=1.-.12*open;
+   }
+  }
   row.push([x,y,z,r]);
   puff(x,y,z,r);
   if(r<2.3)continue;
@@ -1927,9 +2009,11 @@ function upperLobes(frame,original=false){
   const age=(frame-252)/30;
   for(let h=0;h<8;h++){
    const spin=j*2.563+h*2.40+age*(j%2?.11:-.075);
-   const v=.92-.26*h;
-   const rxy=r*.91*Math.sqrt(1-v*v);
-   puff(x+rxy*Math.cos(spin),y+rxy*Math.sin(spin),z+.9*r*v,r*(.32+.116*Math.sin(j*2.3+h*1.975)));
+   const roll=j<20?open:0;
+   const v=.92-.26*h,arc=roll*(turn-.35)*1.42;
+   const rxy=r*(.91+.12*roll)*Math.sqrt(1-v*v);
+   const dy=rxy*Math.sin(spin),dz=.9*r*v;
+   puff(x+rxy*Math.cos(spin),y+dy*Math.cos(arc)+dz*Math.sin(arc),z+dz*Math.cos(arc)-dy*Math.sin(arc),r*(.32+.116*Math.sin(j*2.3+h*1.975)+.059*roll));
   }
  }
  function bridge(pts,pressure){
@@ -1955,7 +2039,7 @@ function upperLobes(frame,original=false){
  const fill=smooth01((frame-212)/118)*(1.-.76*smooth01((frame-605)/290));
  function fold(a,b,thick,drop,pull){
   const A=row[a],B=row[b],len=Math.hypot(...[0,1,2].map(k=>B[k]-A[k]));
-  const count=clamp(Math.ceil(len/1.85),6,36);
+  const count=original?clamp(Math.ceil(len/1.85),6,36):36;
   for(let k=0;k<=count;k++){
    const f=k/count,y=Math.sin(f*Math.PI),m=i=>A[i]+(B[i]-A[i])*f;
    const r=thick*m(3)*(1.+.14*Math.cos(12*f+age*.54+b));
@@ -1971,9 +2055,11 @@ function upperLobes(frame,original=false){
  }
  if(frame>93&&frame<253){
   const early=smooth01((frame-93)/43)*(1.-smooth01((frame-182)/71));
-  fold(4,31,.88*early,9,0);
-  fold(16,32,1.24*early,3,1);
-  fold(22,45,1.21*early,5,2);
+  // The space under the lip deepens as the banks part. Carry the
+  // connecting dust behind both shoulders instead of across their faces.
+  fold(4,31,.88*early*(1.-.36*open),9+9*open,-14*open);
+  fold(16,32,1.24*early*(1.-.27*open),3+10*open,1-16*open);
+  fold(22,45,1.21*early*(1.-.18*open),5+8*open,2-12*open);
  }
  const foot=knot([[5,330],[7,293],[9,270],[10.33,245],[11.53,221],[14,183],[17.33,144],[22,124],[34.74,110]],frame/30)[0];
  for(const [root,X,Y,F,curve] of [[28,9,27,.89,-1],[26,2,42,.61,1],[52,59,11,.88,-1],[51,91,12,.55,1],[53,38,25,.73,1],[46,35,5,.65,-1]]){

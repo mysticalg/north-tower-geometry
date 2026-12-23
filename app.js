@@ -313,7 +313,7 @@ function pause(){
  running=false;t=Math.round(t);resolution=1;hz=0;next=-1;transport();
 }
 function start(){
- const [a,b]=limits();if(t>=b){t=a;Comparison.resetTime()}
+ const [a,b]=Comparison.playRange(limits());if(t<a||t>=b){t=a;Comparison.resetTime()}
  running=true;epoch=performance.now();tick0=t;next=-1;paintCount=0;tStart=0;stableWindows=0;transport()
 }
 function seek(s){
@@ -323,14 +323,14 @@ function animate(now){
  requestAnimationFrame(animate);
  if(!loaded||document.hidden)return;
  if(running){
-  const [a,b]=limits();
+  const [a,b]=Comparison.playRange(limits());
   if(!needs&&next>=0&&now<next-.88)return;
   if(next<0||now-next>20)next=now;
   next+=1000/60;
   const mediaTime=Comparison.advance(now);
   if(!needs&&mediaTime===t)return;
   t=mediaTime??tick0+Math.max(0,now-epoch)*.03*rate;
-  if(t>b){
+  if(t>=b){
    if(loop){t=a+(t-a)%(b-a);epoch=now;tick0=t;Comparison.resetTime()}
    else{t=b;pause()}
   }

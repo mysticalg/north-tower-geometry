@@ -5,7 +5,7 @@ const Comparison=(()=>{
  let library,enabled=false,sbs=false,swapped=false,split=null,chosen=0,key=0,mode=-1;
  let video,stage,divider,state,picker,failed=false,awaiting=false,ready=false;
  let wanted=-1,requestTime=0,serial=0,attempt=0,delayMessage=0,clock=null,server=0,presented=-1,callback=0;
- let preroll=-1,footage=true;
+ let preroll=-1,footage=true,selected=0,unmatched=false;
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
@@ -48,12 +48,16 @@ const Comparison=(()=>{
   const u=smooth((n-v.late.start)/Math.max(1,length));
   return {frame:u<.5?a.frame:b.frame,mat:a.mat.map((x,i)=>x+(b.mat[i]-x)*u),axis:a.axis};
  }
+ function available(id){
+  if(!library[id]||!orders[view].includes(id))return false;
+  const [lo,hi]=range(id),[a,b]=head().interval;
+  return hi>=a&&lo<=b;
+ }
  function populate(){
   mode=view;picker.replaceChildren();
   for(const id of orders[view]){
-   if(!library[id])continue;
+   if(!available(id))continue;
    const [lo,hi]=range(id),[a,b]=head().interval;
-   if(hi<a||lo>b)continue;
    const item=library[id],partial=lo>a||hi<b;
    const name=item.name+' · '+item.angle+(partial?'  ('+seconds(Math.max(lo,a))+'–'+seconds(Math.min(hi,b))+' s)':'');
    picker.add(new Option(name,id));
@@ -68,7 +72,7 @@ const Comparison=(()=>{
  }
  function release(){
   if(callback)video.cancelVideoFrameCallback(callback);
-  presented=-1;callback=0;preroll=-1;
+  presented=-1;callback=0;preroll=-1;unmatched=false;
   serial++;clearTimeout(attempt);clearTimeout(delayMessage);
   key=0;ready=failed=awaiting=false;clock=null;wanted=-1;
   if(video.hasAttribute('src')){video.pause();video.removeAttribute('src');video.load()}
@@ -125,15 +129,41 @@ const Comparison=(()=>{
   else{populate();$('panel').scrollTop=0}
   invalidate()
  }
+ // A moment can suggest a recording until the viewer picks one. The
+ // selected file stays fixed, even when scrubbing outside its coverage.
+ function preferred(){
+  return available(selected)?selected:fallback();
+ }
+ function syncChoice(){
+  if(mode!==view){populate();chosen=preferred()}
+ }
+ function playRange(bounds){
+  if(!enabled||!footage)return bounds;
+  syncChoice();
+  const [lo,hi]=range(chosen),a=Math.max(lo,bounds[0]),b=Math.min(hi,bounds[1]);
+  return a<b?[a,b]:bounds;
+ }
  function ensure(){
   if(!enabled)return;
   const n=Math.round(t);
-  if(mode!==view){populate();chosen=fallback()}
-  // Keep the selection while passing a cut. Reverse scrubbing should
-  // return to the same close-up that the user selected.
-  const active=valid(chosen,n)?chosen:fallback();
+  syncChoice();
+  const active=chosen;
   if(key!==active)load(active);
-  let pose=frameAt(active,n);
+  const [lo,hi]=range(active),at=clamp(n,lo,hi);
+  let pose=frameAt(active,at);
+  // Retain the nearest measured angle, never display a still as footage
+  // from a different instant. The full study timeline remains seekable.
+  if(footage&&at!==n){
+   if(!unmatched){
+    unmatched=true;video.pause();video.style.visibility='hidden';
+    clock=null;wanted=preroll=-1;ready=false;
+    clearTimeout(attempt);clearTimeout(delayMessage);
+    $('sourceFrame').textContent='Outside clip';
+    message('Matched footage from '+seconds(lo)+' to '+seconds(hi)+' s');
+   }
+   return {...pose,id:active,n,rig:pose};
+  }
+  if(unmatched){unmatched=false;if(!failed)message('Finding frame…')}
   // Handheld registration follows the decoded image, even if the browser
   // repeats it while the model is interpolating between exposure times.
   if(running&&ready&&presented>=0&&Math.abs(pose.frame-presented)<=4&&pose.frame!==presented){
@@ -180,11 +210,10 @@ const Comparison=(()=>{
    const at=Math.round(t);preset(at<133?0:7);
    if(valid(id,at))seek(at);
   }
-  chosen=id;
+  selected=chosen=id;
   const [a,b]=limits(),[lo,hi]=range(id);
   if(hi<a||lo>b){
    if(view===1){preset(9);chosen=id}
-   else chosen=fallback();
    clock=null;invalidate();return
   }
   if(!valid(id,Math.round(t))){
@@ -245,7 +274,7 @@ const Comparison=(()=>{
  // before the WebGL draw, so the source and geometry change together.
  function prepare(){
   if(!enabled||!footage)return true;
-  const p=ensure();if(failed)return true;
+  const p=ensure();if(failed||unmatched)return true;
   const f=library[key].rate,goal=exposureTime(p.frame);
   if(!running){
    clock=null;if(!video.paused&&preroll<0)video.pause();
@@ -262,7 +291,7 @@ const Comparison=(()=>{
  // The media clock is authoritative while playing. Buffering pauses the
  // animation. Interpolate the 30 Hz model at the display refresh rate.
  function advance(now){
-  if(!enabled||!footage||failed)return null;
+  if(!enabled||!footage||failed||unmatched)return null;
   if(mode!==view||!key||!ready||video.paused||video.seeking||video.readyState<2){
    if(ready&&video.paused)playMovie();
    return t;
@@ -308,7 +337,7 @@ const Comparison=(()=>{
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
   if(footage){
    video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
-   if(!failed)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+   if(!failed&&!unmatched)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
   }
   if(pose.rig&&pose.rig.axis!==axis){
    const next=pose.rig.axis,dir=cameraAxes(next[0],next[1]);
@@ -326,11 +355,12 @@ const Comparison=(()=>{
   if(visible!==footage){release();footage=visible}
   swapped=q.get('swap')==='1';
   split=q.has('split')&&Number.isFinite(+q.get('split'))?clamp(+q.get('split'),.01,.99):null;
-  set(orders[view].includes(id)&&library[id]?id:0,q.get('layout')==='side');
+  selected=orders[view].includes(id)&&library[id]?id:0;
+  set(selected,q.get('layout')==='side');
  }
  function share(q){
   if(!enabled)return;
-  q.set('source',String(key||chosen));
+  q.set('source',String(chosen));
   q.set('footage',footage?'1':'0');
   if(sbs)q.set('layout','side');if(swapped)q.set('swap','1');
   if(split!==null)q.set('split',split.toFixed(4));
@@ -341,11 +371,19 @@ const Comparison=(()=>{
   video=$('film');stage=$('clipStage');divider=$('wipe');state=$('streamState');picker=$('camera');
   video.onloadedmetadata=()=>{if(enabled&&key&&wanted>=0)position(Math.round(exposureIndex(wanted)),true)};
   video.onseeked=video.oncanplay=video.onloadeddata=()=>{if(enabled&&key&&wanted>=0&&!video.seeking)reveal()};
-  video.onwaiting=()=>{if(enabled&&footage&&running&&!failed&&!video.seeking)message('Buffering…')};
-  video.onplaying=()=>{if(enabled&&!failed)message('')};
+  video.onwaiting=()=>{if(enabled&&footage&&running&&!failed&&!unmatched&&!video.seeking)message('Buffering…')};
+  video.onplaying=()=>{if(enabled&&!failed&&!unmatched)message('')};
   video.onerror=()=>{if(enabled&&video.error&&key)problem('Archive video unavailable. Choose another view or retry.')};
-  video.onended=()=>{if(enabled&&footage&&running){if(t>=limits()[1]-2){t=limits()[1];pause()}else problem('End of this recording. Choose another view.')}};
-  $('compare').onclick=()=>{if(!enabled)changeCameraMode(false);set(enabled?0:fallback());hidePanel()};
+  video.onended=()=>{
+   if(!enabled||!footage||!running||!video.ended)return;
+   const [a,b]=playRange(limits());
+   if(t<b-3){problem('End of this recording. Choose another view.');return}
+   if(loop){t=a;resetTime();start()}else{t=b;pause()}
+  };
+  $('compare').onclick=()=>{
+   if(enabled){set(0);return}
+   changeCameraMode(false);set(preferred());hidePanel()
+  };
   $('retry').onclick=()=>{if(enabled&&footage){load(key||chosen);invalidate()}};
   $('footage').onkeydown=e=>{if(e.key===' ')e.stopPropagation()};
   $('footage').onclick=()=>{
@@ -371,8 +409,10 @@ const Comparison=(()=>{
    }
   };
  }
- return {bind,restore,share,ensure,prepare,align,transform,advance,
+ function resetTime(){clock=null;wanted=-1;ready=false;preroll=-1}
+ return {bind,restore,share,ensure,prepare,align,transform,advance,playRange,resetTime,
   followMoment(i,prior){
+   if(selected&&chosen===selected)return;
    if(enabled&&view===2&&mode===2&&(i>=7||prior>=7)){chosen=fallback();return}
    if(enabled&&view===1&&mode===1&&(i>=3||prior>=3)){chosen=fallback();return}
    if(!enabled||view!==0||mode!==0)return;
@@ -382,6 +422,5 @@ const Comparison=(()=>{
    if(i===9&&![27,41,123].includes(chosen))chosen=fallback();
    if(i!==9&&prior===9&&[27,123].includes(chosen))chosen=146;
   },
-  resetTime(){clock=null;wanted=-1;ready=false;preroll=-1},
   get enabled(){return enabled},get ready(){return ready},get current(){return key},get side(){return enabled&&footage&&sbs}};
 })();
