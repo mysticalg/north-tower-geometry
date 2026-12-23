@@ -14,7 +14,7 @@
   if(items.some(([k])=>k===val))el.value=val;
  };
  async function read(file){
-  const response=await fetch('data/'+file+'?v=arc26');
+  const response=await fetch('data/'+file+'?v=arc109');
   if(!response.ok)throw Error('Could not load '+file);
   return file.endsWith('csv')?response.text():response.json();
  }
@@ -28,18 +28,22 @@
   });
  }
  function dataset([glints,tracks,windows,parts,cameras]){
+  const survey=parts.glintSurvey||{};
+  const faint=new Set(survey.faint);
+  cameras={...survey.sources,...cameras};
   const name=id=>cameras[id]?.name||'Recording '+id;
   const viewName=id=>[name(id),cameras[id]?.angle].filter(Boolean).join(' · ');
   const flashes=parse(glints).map((r,i)=>{
    const g=parts.glints[i],id=r.recording,tick=+r.tick;
    if(!g||g[0]!==tick||g[1]!==+id||g[2]!==+r.estimate_x)throw Error('Flash table and 3D model versions differ');
    const turn=parts.turningGlint;
-   const turning=turn.peaks[turn.views.indexOf(+id)]===tick;
+   const turning=survey.turn?survey.turn.includes(i):turn.peaks[turn.views.indexOf(+id)]===tick;
    const ref=r.reference;
    const category=ref==='dust'||ref==='plume'?0:ref==='wall'?1:2;
    return {id:'f'+i,group:id,name:name(id),tick,x:g[2],y:g[3],z:g[4],category,
     info:viewName(id)+' · frame '+r.source_frame,reference:ref,frame:r.source_frame,cameras:id,
-    note:turning?'Two views share one moving highlight.':g[13]?'Warm tip highlight.':'',
+    faint:faint.has(i),
+    note:turning?'Two views share one moving highlight.':tick<0?'Lit north window.':ref==='paired views'?'Fitted across three camera angles.':g[13]?'Warm highlight.':faint.has(i)?'Fainter or less isolated peak.':'',
     focus:turning?turn.rows[tick-turn.first].slice(0,3):g.slice(2,5),ray:g.slice(5,8)};
   });
   if(parts.glints.length!==flashes.length)throw Error('Incomplete flash table');
@@ -116,13 +120,14 @@
   document.querySelectorAll('nav a').forEach(a=>{
    if(a.hash==='#'+mode())a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
+  $('peakRanges').hidden=jets;
   $('filterTitle').textContent=jets?'Positions':'Recording';
   opts($('group'),jets?jetGroups:[['all','All recordings'],...cameraGroups],q.get('group'));
   for(const key of ['from','to'])$(key).value=q.get(key)||'';
   $('record').textContent=jets?'Feature':'Recording';
   $('method').textContent=jets?
    'Outlet positions are projected onto the 63.5 m wide faces. Principal outlets use the first fitted tip time. Window groups and west rows use model onset times. Stronger bands and short feeds reuse west outlets. Select those groups for their own timing. The 3D link advances estimates slightly so the emerging puff is visible. Some outlets may be hidden by dust.':
-   'Each row identifies a bright exposure in one recording. Depth is estimated from the model surface or a reference position. Two views can show the same highlight, including the linked peaks at 8.70 and 8.80 s. The 3D view follows the estimated sight line. The White flashes layer defaults to off with reduced motion.';
+   'Each row identifies a bright exposure. Timings before zero mark changes in already lit windows. The survey includes glints from moving objects. Some recordings are available only in the local study. Depth is estimated from the model surface or a reference position. Two views can show the same highlight, including the linked peaks at 8.70 and 8.80 s. The 3D view follows the estimated sight line. The White flashes layer defaults to off with reduced motion.';
   update(q.get('id'),q.get('axis'));
  }
  function remember(){
@@ -145,7 +150,7 @@
    (tracking?'Fitted tip positions along eight visible paths. Adjacent samples describe the same moving feature.':
     'Estimated outlets for eight fitted paths and two groups of façade puffs. The footage cannot establish individual openings or gas composition.'):
    flashes.length+' brightness peaks across '+cameraGroups.length+' recordings. The images show changes in light. Their 3D positions are estimates and their cause is unknown.';
-  const low=$('from').value||0,high=$('to').value||35;
+  const low=$('from').value||-50.27,high=$('to').value||120;
   shown=records.filter(r=>+sec(r)>=+low&&+sec(r)<=+high);
   const unit=jets?(tracking?'tip samples':'outlets'):'peaks';
   $('summary').textContent=shown.length+' of '+records.length+' '+unit;
@@ -222,15 +227,20 @@
    const span=Math.min(x1-x0,y1-y0);
    x0+=(x1-x0-span)/2;x1=x0+span;y1=y0+span;
   }
-  const extent=jets?[-70,70]:[-70,150];
+  const extent=jets?[-70,70]:[-170,220];
   // Fix the domain to the full track when the time range is narrowed.
   const detail=!plan&&tracking&&currentGroup()!=='tips';
   function bounds(get,pad){
    const vals=records.map(get);
    return [Math.min(...vals)-pad,Math.max(...vals)+pad];
   }
-  const dx=plan?extent:detail?bounds(r=>time?r.tick/30:r[axis],time?.12:1):faces?[-63.5,63.5]:single?[0,63.5]:time?[0,jets?11:22]:axis==='y'?(jets?[-40,72]:[-60,140]):(jets?[-70,40]:extent);
-  const dy=plan?extent:detail?bounds(r=>r.z,1):jets?[170,340]:[120,380];
+  // Expand a short interval so exposures a frame apart can be inspected.
+  const moments=!jets&&time&&shown.length?shown.map(r=>r.tick/30):null;
+  const span=moments?Math.max(...moments)-Math.min(...moments):0;
+  const pad=Math.max(.15,span*.055);
+  const domain=moments?[Math.min(...moments)-pad,Math.max(...moments)+pad]:[-4,42];
+  const dx=plan?extent:detail?bounds(r=>time?r.tick/30:r[axis],time?.12:1):faces?[-63.5,63.5]:single?[0,63.5]:time?(jets?[0,11]:domain):axis==='y'?(jets?[-40,72]:[-120,210]):(jets?[-70,40]:extent);
+  const dy=plan?extent:detail?bounds(r=>r.z,1):jets?[170,340]:[0,410];
   const x=v=>x0+(v-dx[0])/(dx[1]-dx[0])*(x1-x0);
   const y=v=>y1-(v-dy[0])/(dy[1]-dy[0])*(y1-y0);
   const X=r=>x(plan?r.x:faces?(r.west?r.y-half:r.x+half):single?(west?r.y:r.x)+half:time?r.tick/30:r[axis]);
@@ -248,7 +258,7 @@
   }
   function interval(range){
    const target=(range[1]-range[0])/(compact?5:9);
-   return [.2,.25,.5,1,2,2.5,5,10,20,25,50,100].find(v=>v>=target);
+   return [.05,.1,.2,.25,.5,1,2,2.5,5,10,20,25,50,100].find(v=>v>=target);
   }
   const step=plan?(jets?30:50):interval(dx);
   const rise=plan?step:interval(dy);
@@ -282,9 +292,9 @@
   }
   const marks=shown.map((r,i)=>({r,i,cx:X(r),cy:Y(r)}));
   positions.set(svg,{marks,x0,x1,y0,y1});
-  const size=jets?(tracking?(detail?3.1:1.95):plan?2.4:Math.max(1.15,Math.min(3.25,(x1-x0)/(single?180:340)))):plan?2.7:compact?3.2:4.3;
+  const size=jets?(tracking?(detail?3.1:1.95):plan?2.4:Math.max(1.15,Math.min(3.25,(x1-x0)/(single?180:340)))):shown.length>400?(plan?1.65:2.35):plan?2.7:compact?3.2:4.3;
   for(const {r,cx,cy} of marks.slice().sort((a,b)=>a.r.category-b.r.category)){
-   const s=r.category===2?size+1.55:size;
+   const s=(r.category===2?size+(jets?1.55:.7):size)*(r.faint?.76:1);
    const attrs='fill="'+colors[r.category]+'" fill-opacity=".88" stroke="#15212b" stroke-width="'+(s<2.6?.45:.8)+'"';
    out.push(r.category===0?'<circle cx="'+cx+'" cy="'+cy+'" r="'+s+'" '+attrs+'/>':
     '<rect x="'+(cx-s)+'" y="'+(cy-s)+'" width="'+2*s+'" height="'+2*s+'" '+attrs+
@@ -344,6 +354,12 @@
  $('follow').onclick=()=>{location.hash='jets?group=tip-'+choice.track+'&axis=time'};
  $('axis').onchange=()=>{draw();remember()};
  $('group').onchange=()=>update(null,jets&&$('axis').value!=='time'?null:$('axis').value);
+ $('peakRanges').onclick=e=>{
+  const b=e.target.closest('[data-range]');if(!b)return;
+  const [lo,hi]=b.dataset.range.split(',');
+  $('from').value=lo;$('to').value=hi;
+  update(null,'time');
+ };
  $('filters').onsubmit=e=>e.preventDefault();
  for(const key of ['from','to'])$(key).oninput=()=>update(choice?.id,$('axis').value);
  $('filters').onreset=e=>{

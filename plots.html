@@ -6,9 +6,9 @@
 <meta name="color-scheme" content="dark">
 <title>North Tower · Position plots</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="plots.css?v=arc26">
+<link rel="stylesheet" href="plots.css?v=arc109">
 <script defer src="field.js?v=arc27"></script>
-<script defer src="plots.js?v=arc26"></script>
+<script defer src="plots.js?v=arc109"></script>
 </head>
 <body>
 <header>
@@ -26,9 +26,14 @@
   </div>
   <form id="filters">
    <label><span id="filterTitle">Recording</span><select id="group"></select></label>
-   <label>From (s)<input id="from" type="number" placeholder="Start" min="0" max="35" step="any"></label>
-   <label>To (s)<input id="to" type="number" placeholder="End" min="0" max="35" step="any"></label>
+   <label>From (s)<input id="from" type="number" placeholder="Start" min="-50.27" max="120" step="any"></label>
+   <label>To (s)<input id="to" type="number" placeholder="End" min="-50.27" max="120" step="any"></label>
    <button type="reset">Reset</button>
+   <div id="peakRanges" role="group" aria-label="Time range">
+    <button type="button" data-range=",-0.01">Lead-in</button>
+    <button type="button" data-range="0,10">0–10 s</button>
+    <button type="button" data-range="10.01,">After 10 s</button>
+   </div>
    <output id="summary" aria-live="polite"></output>
   </form>
   <div class="grid">

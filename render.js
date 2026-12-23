@@ -2523,6 +2523,17 @@ void main(){
  }
 }
 function trailPass(gl,program,setupBuffer,data){
+ const samples=data.parts.glints||[],survey=data.parts.glintSurvey||{};
+ const faint=new Set(survey.faint),turnIndices=new Set(survey.turn),groups=new Map();
+ const feed=id=>survey.feeds?.[id]||id;
+ for(const group of survey.shared||[])for(const i of group)groups.set(i,group[0]);
+ // The observation table is ordered by time. Only a few exposures can
+ // contribute to a given frame, including when seeking backwards.
+ function startSample(time){
+  let a=0,b=samples.length;
+  while(a<b){const m=(a+b)>>>1;if(samples[m][0]<time)a=m+1;else b=m}
+  return a
+ }
  const vs=`#version 300 es
 `+common+`
 layout(location=0) in vec3 xyz;
@@ -2727,24 +2738,33 @@ void main(){
   const clock=t+30*(opts.leadTime||0),overlay=opts.allAngles;
   const glints=opts.glints&&(!opts.original||overlay);
   const turn=glints&&data.parts.turningGlint;
-  if(turn)turningHighlight(turn,clock,eye,opts.recording,overlay,height/(opts.span*(opts.pixelRatio||1)));
-  if(glints)for(const sample of data.parts.glints||[]){
-   const n=sample[0],source=sample[1],dt=clock-n;
-   if(n>clock+2.)break;
-   if(Math.abs(dt)>=2.||!overlay&&opts.recording&&source!==opts.recording)continue;
-   if(turn&&turn.peaks[turn.views.indexOf(source)]===n)continue;
-   const ray=sample.slice(5,8);
-   const angle=overlay?1:ease((dot(eye,ray)-.875)/.112);
-   if(!angle)continue;
-   const [radius,aspect,strength,prev,next,warm]=sample.slice(8);
-   const p=sample.slice(2,5),side=dt<0?prev:next,d=Math.abs(dt);
-   // Boost display contrast without moving the peak or widening its time window.
-   const gain=Math.max(overlay?.76:0,warm?strength:Math.min(1.22,.095+strength*1.56));
-   const power=angle*gain*(d<1.?1.-(1.-side)*ease(d):side*(1.-ease(d-1.)));
-   const tint=warm?[1.,.856,.53]:[1.,.995,.984];
+  const camera=feed(opts.recording);
+  if(turn)turningHighlight(turn,clock,eye,camera,overlay,height/(opts.span*(opts.pixelRatio||1)));
+  const paired=new Map();
+  function highlight(p,radius,power,tint,aspect){
    seed(p,radius*1.13,power,0,tint,-aspect);
    seed(p,radius*2.45,power*.26,1,tint,-Math.sqrt(aspect))
   }
+  if(glints)for(let i=startSample(clock-2);i<samples.length;i++){
+   const sample=samples[i],n=sample[0],source=sample[1],dt=clock-n;
+   if(n>clock+2.)break;
+   if(Math.abs(dt)>=2.||(!overlay&&camera&&feed(source)!==camera))continue;
+   if(turnIndices.has(i)||faint.has(i)&&opts.faint===false)continue;
+   const angle=overlay?1:ease((dot(eye,sample.slice(5,8))-.875)/.112);
+   if(!angle)continue;
+   const [radius,aspect,strength,prev,next,warm]=sample.slice(8);
+   const p=sample.slice(2,5),side=dt<0?prev:next,d=Math.abs(dt);
+   const floor=overlay?(faint.has(i)?.42:.76):0;
+   const gain=Math.max(floor,warm?strength:Math.min(1.22,.095+strength*1.56));
+   const power=angle*gain*(d<1.?1.-(1.-side)*ease(d):side*(1.-ease(d-1.)));
+   const tint=warm?[1.,.856,.53]:[1.,.995,.984];
+   // Use the strongest observed profile per shared position. Stacking
+   // coincident points in the overlay would invent another brighter peak.
+   const group=groups.get(i);
+   if(group===undefined)highlight(p,radius,power,tint,aspect);
+   else if(power>(paired.get(group)?.[2]||0))paired.set(group,[p,radius,power,tint,aspect]);
+  }
+  for(const args of paired.values())highlight(...args);
   if(!dust.length&&!points.length&&!bright.length)return;
   const u=use(pass);
   gl.uniform2f(u.pixel,0,2.75/height);

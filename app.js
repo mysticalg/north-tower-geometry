@@ -37,7 +37,7 @@ const pages=[
    ['Late skyline',3600,-12,-.13,1460,0,485],
    ['Lead-in',leadStart,-46.882635,-6.97641,487,0,388],
    ['Last 10 seconds',-300,-46.882635,-6.97641,487,0,388],['Onset',0,-46.882635,-6.97641,487,0,388]],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -53,7 +53,7 @@ const pages=[
    ['Wide dark edge',257,-23.48,-9.68,44,0,0,9],['White trails',270,-23.48,-9.68,54,0,0,-12],
    ['Two lower edges',257,-23.48,-9.68,53,0,0,-13],
    ['Turning rim',332,-12.09,-.13,72,0,0,13]],
-  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','White flashes','#fff5cc'],['allAngles','Flashes · all angles','#fce9b0'],['features','Tracked features','#d1e0e9']]},
+  layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[382,1200],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Lower edge',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225],
    ['Falling sections',664,23.44,-7.15,101,0,222],['Earlier pieces',602,23.44,-7.15,96,0,204],
@@ -61,9 +61,9 @@ const pages=[
    ['Outer rails',690,-42.86,-16.96,94,0,204],
    ['Upright grid',691,-42.86,-16.96,62,0,199],['Turning bays',783,-13.73,-7.79,99,-13,190],
    ['Last descent',978,-13.73,-7.79,145,0,212],['Settled members',1190,27,42,126,0,14]],
-  layers:[['structure','Reconstructed frame','#f2cfa7'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc'],['allAngles','Flashes · all angles','#fce9b0']]}
+  layers:[['structure','Reconstructed frame','#f2cfa7'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0']]}
 ];
-const prefs={allAngles:true,through:true,dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={faint:true,allAngles:true,through:true,dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=.25,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
@@ -90,7 +90,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=path==='debris.json'?'arc26':path==='windows.json'?'arc23':['cameras.json','light.deflate'].includes(path)?'arc22':'arc18';
+ const version=path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
@@ -223,6 +223,10 @@ function panel(){
  });
  for(const [key,name,ink] of head().layers){
   const b=document.createElement('button'),c=document.createElement('span');
+  if(key==='faint'){
+   b.disabled=!prefs.glints;
+   b.title='Include lower-contrast and less isolated brightness peaks.';
+  }
   if(key==='allAngles'){
    b.disabled=!prefs.glints;
    b.title='Show estimated positions through dust at every zoom. Turn off for the recorded sight lines and natural occlusion.';
@@ -231,7 +235,7 @@ function panel(){
   b.onclick=()=>{
    if(picked&&key===(picked.ids.length>1?'chips':'inferred')){inspectFragment(null);prefs[key]=false;panel();return}
    prefs[key]=!prefs[key];press(b,prefs[key]);$('details').hidden=view===0&&!prefs.features;
-   if(key==='glints')$('layers').querySelector('[data-key="allAngles"]').disabled=!prefs.glints;
+   if(key==='glints')for(const el of all('#layers [data-key="allAngles"],#layers [data-key="faint"]'))el.disabled=!prefs.glints;
    if(view===0)cloudButtons();
    if(view===1&&(key==='chips'||key==='inferred'))fragmentPanel();
    if(view===1&&fragmentGroup()&&!prefs.chips&&!prefs.inferred&&!prefs.context&&!fragments.some(([k])=>prefs[k])){
@@ -1099,7 +1103,7 @@ function render(){
   persistent:main&&prefs.inferred&&!originalCloud,
   through:main&&prefs.through&&!originalCloud,
   carryMast:view===0&&prefs.tower&&prefs.inferred&&!originalCloud&&t>d.scene.mast.length-1,
-  trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints,allAngles:prefs.allAngles,pixelRatio:world.height/Math.max(1,H),
+  trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints,faint:prefs.faint,allAngles:prefs.allAngles,pixelRatio:world.height/Math.max(1,H),
   recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
   windows:view===0&&prefs.windows,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*Math.min(1,rate):0,

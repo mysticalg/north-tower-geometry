@@ -110,3 +110,6 @@ footer{padding-bottom:15px}
  th,td{padding:7px}
  table button{min-height:34px}
 }
+
+#peakRanges:not([hidden]){display:flex;gap:5px;grid-column:1/-1}
+#peakRanges button{padding:7px 9px;font-size:13px;flex:auto}

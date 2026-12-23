@@ -17,6 +17,8 @@ const Comparison=(()=>{
  const valid=(id,n)=>library?.[id]&&range(id)[0]<=n&&range(id)[1]>=n;
  const flankSource=n=>valid(35,n)?35:valid(109,n)?109:valid(16,n)?16:146;
  const fallback=()=>view===0&&(t<0||t>1042||chapter>=39)&&valid(208,Math.round(t))?208:
+  view===0&&t<0&&valid(56,Math.round(t))?56:
+  view===0&&t<0&&valid(123,Math.round(t))?123:
   view===2&&chapter>=12&&valid(207,Math.round(t))?207:
   view===2&&chapter>=10&&valid(205,Math.round(t))?205:
   fallStudy()&&valid(146,Math.round(t))?146:
