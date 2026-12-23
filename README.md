@@ -10,6 +10,12 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 [Look at the exposed frame](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=7&t=691&speed=0.25). The starting grid uses the column locations and levels in [Project Rapunzel’s Tower A files](https://911warroom.com/model/files/WTC/MODELS/LERA.TOWER.MODELS/Tower%20A/). The left bays, rotating crosspieces and separate descending edges are visual fits. Their identities and hidden connections are uncertain. The 14th debris path, N, is generated in objects.js. The original 13 measured tracks remain in the downloadable table.
 
+## Flash review
+
+[Browse the five-frame strips](https://mysticalg.github.io/north-tower-geometry/flash-review.html) · [Lead-in](https://mysticalg.github.io/north-tower-geometry/flash-review.html#era=pre) · [After 10 seconds](https://mysticalg.github.io/north-tower-geometry/flash-review.html#era=late) · [Source only](https://mysticalg.github.io/north-tower-geometry/flash-review.html#kind=Source+only)
+
+Each strip shows five aligned 45 × 45 pixel grayscale details from the credited recording, at offsets of −3, −1, 0, +1 and +3 frames. The gold outline marks the selected frame. Filters and page number are part of the link. Choose **Locate in plot** to check the estimate, **View in 3D** to see the position or **Compare** to open the source where available. The 43 additional source-only examples are kept separate from the 1,559 placed observations. The strips load independently of the 3D viewer and full recordings.
+
 ## Position plots
 
 - [White flashes](https://mysticalg.github.io/north-tower-geometry/plots.html#flashes) plots 1,559 brightness peaks across 23 recordings, including the warm tip highlight. These are individual image observations. More than one camera can show the same feature. The depth reference explains how each point was placed in 3D. The viewer boosts display contrast without changing peak times or the source brightness data.

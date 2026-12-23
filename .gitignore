@@ -1,4 +1,4 @@
-# Keep original recordings, image crops and working caches outside this site.
+# Keep original recordings, working crops and caches outside this site.
 *.mp4
 *.mov
 *.avi
@@ -23,3 +23,6 @@ Thumbs.db
 .DS_Store
 # Approved synchronized excerpt for the viewer
 !/audio/sequence.mp3
+
+# Five-frame review strips only
+!/data/review/strips-??.webp

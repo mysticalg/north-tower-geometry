@@ -185,6 +185,8 @@
   const index=shown.indexOf(r);
   $('prev').disabled=index<=0;$('next').disabled=index<0||index===shown.length-1;
   $('open').hidden=!r;
+  $('review').hidden=!r||jets;
+  if(r&&!jets)$('review').hash='cam='+r.group+'&g='+r.frame;
   $('follow').hidden=!r?.track;
   $('rows').querySelector('[aria-current]')?.removeAttribute('aria-current');
   const panel=$('selected');

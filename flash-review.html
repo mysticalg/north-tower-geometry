@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>North Tower · Flash review</title>
+<meta name="description" content="Inspect five adjacent views of each recorded brightness change in footage of the North Tower. Filter by time, recording and frame.">
+<meta property="og:title" content="North Tower · Flash review">
+<meta property="og:description" content="Explore 1,559 observations across 23 recordings, frame by frame.">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}body{background:#121c22;color:#e9f1f4;font:15px/1.5 system-ui,sans-serif;color-scheme:dark;margin:0;padding:30px clamp(14px,4vw,65px)}main{max-width:1460px;margin:auto}header,nav,.row,.links,footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}small,label,.tag,.num{font:13px/1.5 Consolas,monospace;color:#a6c4d1}h1{font-size:clamp(26px,3vw,37px);letter-spacing:-.8px;margin:.12em 0 0}h2{font-weight:560;font-size:15px;margin:0}p{color:#bed0d9;max-width:96ch;margin:12px 0 18px}a,output{color:#96e5d6;text-underline-offset:4px}a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #ffc988;outline-offset:2px}button,select,input{font:14px/1.5 system-ui;border:1px solid #435b69;background:#23343e;border-radius:7px;padding:8px 11px;cursor:pointer;color:#ecf5f7;max-width:100%}button:hover,a:hover{color:#fff;border-color:#86d8c9}button:disabled{opacity:.33;cursor:default}input{width:92px;cursor:text}select,input{display:block;margin-top:4px}nav{justify-content:start;align-items:end;gap:10px;padding:16px 0;border-top:1px solid #354650;border-bottom:1px solid #354650}nav label{max-width:100%;min-width:0}nav output{font-variant-numeric:tabular-nums;margin-left:auto}#cards{display:grid;gap:15px;grid-template-columns:repeat(auto-fill,minmax(min(100%,375px),1fr));margin:20px 0}
+article{background:#1c2a33;padding:18px;border-radius:12px;border:1px solid #344651;display:flex;flex-direction:column;gap:7px}article .row{gap:6px}article .row strong{font:700 17px/1.5 Consolas,monospace;color:#a6e7d9}h2 span{color:#9cb6c2;font-weight:400}figure{margin:6px 0;position:relative}figure:after{content:"";pointer-events:none;width:20%;position:absolute;left:40%;top:0;aspect-ratio:1;box-shadow:inset 0 0 0 1px #f7c182}img{width:100%;display:block;background:black}figcaption{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;color:#92afba;font:12px/2 Consolas,monospace}figcaption b{color:#f7c182}.links{border-top:1px solid #334651;margin-top:auto;padding-top:10px;font-size:13px}.tag{font-size:12px;color:#d7e6eb}.extra{color:#fec88b}.source{font-size:12px;overflow-wrap:anywhere;color:#9bb4c2;margin-bottom:6px}.num{letter-spacing:1.2px}footer{justify-content:center}header a{font-size:14px}
+@media(max-width:550px){nav select{width:100%}nav label:first-child{width:100%}body{padding-top:18px}article{padding:13px}nav output{width:100%}}
+.frames{position:relative;aspect-ratio:5;overflow:hidden}.frames img{position:absolute;left:0;top:0}.frames.error::after{content:"Image unavailable. Reload to try again.";color:#ffd198;font-size:13px;position:absolute;inset:0;background:#1c2a33;display:grid;place-items:center}
+article{min-width:0}nav input{font-variant-numeric:tabular-nums}small{overflow-wrap:anywhere}
+nav select{width:100%}#cards:empty{display:none}.links a{padding:5px 0}.tag{font-size:13px}
+#notice{color:#ffcb8f}#count{font:15px/1.5 Consolas,monospace}#reset{padding:9px 16px}
+</style>
+<script defer src="flash-review.js?v=arc111"></script>
+</head>
+<body>
+<main>
+<header><div><div class="num">WTC 1 &nbsp; / &nbsp; 11 SEP 2001 &nbsp; / &nbsp; NORTH TOWER</div><h1>Flash review</h1></div>
+<div class="row"><a href="./?v=arc111">3D viewer ↗</a><a href="plots.html?v=arc111#flashes">Positions ↗</a></div></header>
+<p>Each strip follows the same small area across five frames. The outline marks the selected frame. The numbers below show its frame number and the offsets on either side. Times are relative to the start of collapse.</p>
+<noscript>Enable JavaScript to browse the review.</noscript>
+<nav aria-label="Filters">
+<label>Recording<select id="cam"><option value="">All recordings</option></select></label>
+<label>Interval<select id="era"><option value="">All times</option><option value="pre">Lead-in</option><option value="start">0–10 s</option><option value="late">After 10 s</option></select></label>
+<label>Observation<select id="kind"><option value="">All placed points</option><option>Lit window</option><option>Multiple views</option><option>Peak</option><option>Fainter glint</option><option>Source only</option></select></label>
+<label>Frame<input id="g" placeholder="Any" type="number" min="0"></label><button id="reset">Reset</button><output id="count" aria-live="polite"></output>
+</nav><p id="notice" role="status">Loading frame strips…</p>
+<section id="cards" aria-label="Exposure strips"></section>
+<footer><button id="prev">← Previous</button><small id="pg"></small><button id="next">Next →</button></footer>
+<p>Nearby frames are aligned to reduce camera shake. A single point can appear in multiple recordings. The 3D positions are estimates. <b>Source only</b> shows 43 additional examples without a 3D position, including repeating lights, fire and image artifacts.</p>
+<p>Sources include the <a href="https://archive.org/details/WTC_1_200_Collapse" rel="noopener">Internet Archive collection</a> and additional recordings credited on each card. Compare opens the archive where available. <a href="data/glints.csv" download>Download observations (CSV)</a></p></main>
+
+</body>
+</html>
