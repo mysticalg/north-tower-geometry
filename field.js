@@ -51,6 +51,9 @@ function westRelease(t,track){
  end[4]=fade((age-17)/22);
  return end;
 }
+// Join the swept sections just outside the west face. The radius at
+// this plane spans the wall even at the coarser jet atlas resolution.
+const westMouth=-31.75-.22;
 // Arrival of the stronger lobes within the faint west-facing wave.
 // V08571-32 shows the earlier return beside the southwest corner.
 // Only projected spacing is observed. Depth and speed are inferred.
@@ -1165,7 +1168,7 @@ function cornerWave(n,rows){
    const line=[];
    for(let k=0;k<=18;k++){
     const s=k/18,roll=phase+.23*h-4.61*s+.81*arm;
-    const u=x+(-31.61-x)*s;
+    const u=x+(westMouth-x)*s;
     const v=y+(q-y)*s+arm*(1.034*s+.53*r*(1.-s))+.21*r*Math.sin(roll)*(1.-s);
     // The discrete openings stay on the building. Once clear of the
     // wall the three shoulders spread and roll into neighbouring feeds.
@@ -1173,7 +1176,10 @@ function cornerWave(n,rows){
     const p=z+(height-z)*s+spread*(.32*r*Math.cos(roll*1.43)+arm*.23*r)
      -r*(1.-s)*(.38+.22*Math.sin(phase+.19*h));
     const tip=1.-smooth01(s/.39);
-    const width=r*(.329+.52*(1.-s)+.18*tip+.39*spread)*(1.+.147*Math.sin(roll*2.1))*(arm?.76:1.);
+    // A broad contact patch breaks up into folds over the first bays.
+    // The heads still roll down under their own weight farther out.
+    const contact=smooth01((s-.36)/.64);
+    const width=r*(.329+.52*(1.-s)+.18*tip+.39*spread+.39*contact)*(1.+.147*Math.sin(roll*2.1))*(arm?.76:1.);
     puff(u,v,p,width,line);
     if(k===0||k===3)puff(u+.24*r,v+.59*width*Math.sin(roll),p-.59*width*Math.cos(roll),width*.64);
    }
@@ -1210,9 +1216,10 @@ function cornerWave(n,rows){
     // Most of the downward drift occurs clear of the window mouths.
     const h=z+.051*off-.013*travel*travel+flare*(.34*Math.sin(flow)+.23*Math.cos(.47*off+phase))
      +bend*(1.06*tumble+.58*fan-(primary?1.48:.42)*smooth01(travel/12.));
-    const u=root+drift,v=31.63+off;
+    const u=root+drift,v=31.63+off+.34*(1.-smooth01(off/2.));
     const feed=1.-smooth01((next-pulse*.76)/(.24*pulse));
-    const rad=width*feed*(.318+.079*off+flare*(.23+.41*lip*tipA+(primary?.24:.1)*bend))*(1.+.14*Math.sin(2.76*flow));
+    const mouth=1.-smooth01(off/6.);
+    const rad=width*feed*(.318+.66*mouth+.079*off+flare*(.23+.41*lip*tipA+(primary?.24:.1)*bend))*(1.+.14*Math.sin(2.76*flow));
     // The short feeds roll over the lower edge of the same west face.
     // The north-facing groups below have their own registered outlets.
     const x=-v,y=u;

@@ -42,10 +42,6 @@ uniform bool fineJets,dispersing,joined;
 uniform vec4 sweepBox;
 uniform sampler2D sceneColor;
 uniform highp sampler2D sceneDepth;
-uniform sampler3D wallEdge;
-uniform sampler2D openingEdge;
-uniform vec4 wallScale,openingScale;
-uniform vec3 openProjection;
 uniform bool warm;
 uniform sampler3D lightA,lightB;
 uniform float jetExposure;
@@ -57,7 +53,6 @@ uniform float westTail,westDensity;
 
 uniform vec4 frameRidges[30];
 uniform vec3 plumeTip,shadowTip;
-uniform float earlyRim;
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
 uniform float joinZ;
@@ -271,7 +266,6 @@ float plume(vec3 p){
 // The underside is an opaque surface. Heights are measured from the clear
 // part of the wall, in world coordinates, before any camera is applied.
 uniform vec4 ribs[20];
-uniform vec4 westReturn;
 uniform vec3 lowerGrid,turnedGrid;
 float hangingFold(vec3 p,int k){
  float h=p.z-ribs[k].z;
@@ -293,193 +287,6 @@ float lowerStrands(vec3 p,float d){
  float twist=roll(.68*q)*1.36+.56*noise1(q*1.28)+.43*billow(q*2.61);
  return unionD(d,tube+1.-twist-1.34*strength,1.36);
 }
-float rimHeight(vec3 p,float d,float relief){
- if(tick<76.||tick>=433.||p.y< -182.||p.y>166.||p.z>375.)return d;
- float below=band.z-17.;
- float low=below,normalScale=1.;
- // The oblique highlight is on the outside corner. Farther in, the north
- // flutes remain visible between the two descending rolls even after the
- // corner itself is covered.
- float dt=tick-310.;
- float high=earlyRim;
- if(tick<215.&&p.x> -87.&&p.x<57.){
-  vec3 g=vec3((-p.x-wallScale.x)/wallScale.z,(p.y-wallScale.y)/wallScale.z,(tick-wallScale.w)/3.);
-  float z=240.+127.5*textureLod(wallEdge,(g+.5)/vec3(textureSize(wallEdge,0)),0.).r;
-  float span=smoothstep(-87.,-47.,p.x)*(1.-smoothstep(11.,57.,p.x));
-  float front=smoothstep(5.,32.,p.y)*(1.-smoothstep(68.,95.,p.y));
-  float west=smoothstep(16.,38.,-p.x)*smoothstep(-28.,7.,p.y)*(1.-smoothstep(42.,69.,p.y));
-  float body=smoothstep(76.,99.,tick)*(1.-smoothstep(164.,215.,tick));
-  float lift=1.3+2.42*smoothstep(105.,134.,tick);
-  lift+=4.3*smoothstep(34.,62.,p.y)*smoothstep(116.,144.,tick);
-  float rib=1.23*sin(.34*p.x+.159*p.y+.044*tick)+.68*sin(.67*p.x-.128*p.y-.063*tick);
-  low=mix(below,min(z+lift+rib,band.y+2.7),span*max(front,west)*body);
- }
- float fold=100.;
- if(tick>111.){
-  float v=p.y-31.75,w=1.+openProjection.z*v;
-  float u=(openProjection.x*v-p.x)/w;
-  vec2 uv=(vec2((u-openingScale.x)/openingScale.y,tick-openingScale.z)+.5)/vec2(textureSize(openingEdge,0));
-  float edge=(255.*textureLod(openingEdge,uv,0.).r-128.)*openingScale.w;
-  float prev=-21.3+clamp(u,-31.,31.)*.156;
-  float z=(band.y+mix(prev,edge,smoothstep(161.,218.,tick)))*w-openProjection.y*v;
-  // The visible flutes constrain the opening between the two rolls.
-  // Outside the face let the curtain descend on its own track.
-  vec2 span=vec2(25.,33.);
-  vec2 phase=clamp(vec2(u+54.,86.-u)/span,0.,1.);
-  vec2 weights=phase*phase*(3.-2.*phase);
-  float flank=weights.x*weights.y;
-  float chamfer=smoothstep(20.,34.,u)*smoothstep(157.,206.,tick);
-  float deep=smoothstep(-28.-40.*chamfer,12.-38.*chamfer,p.y)*(1.-smoothstep(118.,166.,p.y));
-  float enter=smoothstep(111.,161.,tick);
-  // Only the outer skirt descends with that highlight.
-  float offset=-1.5-20.5*(1.-smoothstep(-35.,19.,u))-14.*(1.-smoothstep(-26.,-4.,u));
-  z=mix(z,(high+offset)*w-openProjection.y*v,smoothstep(273.,312.,tick));
-  // Projected stripes constrain the upper limit of the opening.
-  // Let the two descending rolls turn into it from either side.
-  float gap=z+3.65-.00110*(v-28.)*(v-28.);
-  gap-=min(43.,.010*max(0.,u-43.)*max(0.,u-43.));
-  // The vertical corner highlight continues above the highest discernible
-  // flutes. Carry it through the turn, with the next roll down the side.
-  float h=smoothstep(16.,31.,u)*(1.-smoothstep(35.,50.,u));
-  gap+=h*smoothstep(205.,254.,tick)*(1.-smoothstep(265.,302.,tick))*1.9;
-  gap-=3.5*(1.-smoothstep(260.,279.,tick))*(1.-smoothstep(14.,29.,u))*smoothstep(2.,14.,u);
-  float ripple=3.2*sin(.23*p.x+.152*v-.053*tick)+3.16*sin(.32*p.x-.15*v+.075*tick);
-  ripple+=roll(vec3(p.xy*.262,(p.z-band.y)*.139))*5.33;
-  float side=smoothstep(38.,68.,u);
-  ripple+=side*(3.44*sin(.12*v+.226*u+.038*tick)+5.51*sin(.17*u-.103*v-.061*tick));
-  ripple+=side*5.34*noise1(vec3(p.xy*.168,(p.z-band.y)*.10));
-  gap-=1.8*smoothstep(274.,292.,tick)*(1.-smoothstep(292.,310.,tick))*
-       smoothstep(12.,29.,u)*(1.-smoothstep(39.,54.,u));
-  // On the far return a metre of horizontal motion can cross
-  // several metres of the lower envelope. Convert its vertical gap
-  // to distance along the normal before stepping through the fold.
-  vec2 derivative=6.*phase*(1.-phase)/span;
-  float slope=(derivative.x-derivative.y)*deep*enter*(gap+ripple-below);
-  normalScale=inversesqrt(1.+.64*slope*slope);
-  low=max(low,mix(below,gap+ripple,flank*deep*enter));
-  if(tick>249.&&p.x<5.&&p.y>0.){
-   // The return between G and H is visible against the wall in the west
-   // recording. The northwest angle also shows its depth beside the corner.
-   // Form a rounded, tapering space between the two banks, following
-   // their direction away from the wall. Its edges close sideways.
-   float t0=tick-301.;
-   float inner=-p.x-.432*v;
-   float lip=band.y+12.2-.316*t0;
-   // The recess travels with the two rolls. Its lateral closure must
-   // not add a second full vertical descent on their steep inner sides.
-   float elapsed=max(0.,tick-308.);
-   lip=mix(lip,206.-1.12*elapsed,smoothstep(0.,14.,elapsed));
-   vec3 drift=vec3(inner-.036*t0,v-t0*.18,p.z-lip);
-   float ripple=roll(drift*.171)+.58*noise1(drift*.34);
-   float arc=drift.x-21.6-1.05*sin(.111*drift.y-.17*drift.z)-2.35*ripple;
-   // The lower side of each roll is wider than its crown. Let the
-   // rolls spread back across the opening as they pass the roofline.
-   float pass=tick-311.;
-   float spread=.103*(pass+sqrt(pass*pass+52.));
-   float flank=sqrt(arc*arc+5.1)+spread;
-   // Continue tangentially from the central part of the notch.
-   // This bounds the slope on the long sides of the rolls.
-   float tip=min(flank,7.5);
-   float reach=.81*tip+.247*tip*tip+4.515*(flank-tip)-1.87;
-   float side=.0029*(v-23.)*(v-23.)-.143*v;
-   float slot=lip-reach-side+6.25*ripple+3.6*noise1(drift*.42);
-   float start=smoothstep(249.,282.,tick)*smoothstep(0.,28.,p.y);
-   low+=start*(1.-smoothstep(110.,162.,p.y))*max(0.,slot-low);
-  }
-  if(tick>181.&&tick<363.&&u> -33.&&u<72.)fold=min(hangingFold(p,0),hangingFold(p,10));
- }
- float returnLip=-100.;
- if(tick>143.&&p.y<47.){
-  // The far skirt is visible behind the west face. Its lower edge slopes
-  // over the adjoining street. Continue on the tangent behind the roofs.
-  float side=-dot(p.xy,vec2(.9172,.39846));
-  float gain=smoothstep(180.,215.,tick);
-  float foot=smoothstep(29.,45.,side)*(1.-smoothstep(62.,88.,side));
-  foot*=smoothstep(-182.,-118.,p.y)*(1.-smoothstep(-4.,47.,p.y));
-  float age=tick-234.;
-  float run=min(age,67.);
-  float h=222.4-1.149*age-.0063*run*(2.*age-run);
-  // The rear bank remains above the lower edge of J in the west
-  // recording. Keep the turn rounded as it recedes behind the edge.
-  h+=5.52*smoothstep(212.,253.,tick)*(1.-smoothstep(320.,385.,tick));
-  h+=.074*p.x-.24*p.y-.0026*(side-56.)*(side-56.);
-  // The overhang falls past the north end first. On the return, its
-  // lip trails the outlets and curls down farther out from the wall.
-  h+=2.68*noise1(p*.243)+2.2*sin(.143*p.x+.139*p.y-.064*age);
-  low=both(low,mix(below,h,foot*gain),.003+4.6*foot*gain);
-  // Follow the same southwest fold out to the shoulder. Blending it
-  // only into the narrow skirt buried its leading edge behind the bank.
-  // The recess travels down with the lip. Fading its height towards
-  // the much lower rear skirt used to make the last floors rush by.
-  if(p.y<1.&&p.y> -84.&&p.x< -21.&&p.x> -105.){
-   float offset=max(0.,-p.x-49.);
-   float runout=max(0.,tick-267.);
-   float toe=band.y-12.6-.014*offset*offset+2.4*sin(.17*p.y-.08*tick);
-   toe-=1.09*runout*runout/(runout+18.);
-   // Intersect distances to the lip and the walls of the recess. The
-   // step length stays bounded at the steep sides even at grazing angles.
-   vec2 shell=vec2(28.,27.)-abs(p.xy+vec2(59.,36.));
-   float side=-both(-shell.x,-shell.y,14.);
-   float rise=.68*(toe-p.z)-.82*relief;
-   returnLip=-both(-rise,-side,10.)-36.*(1.-smoothstep(143.,162.,tick));
-  }
- }
- // The corner light continues below the last clear view of the
- // north flutes. Keep a descending lip here as the two faces disappear.
- // Fit of the disappearing highlight in the oblique NW view, samples
- // 302–373. Width, depth and the runout behind the roofs are inferred.
- if(tick>271.){
-  vec2 dir=vec2(-.7014,.71275);
-  vec2 local=p.xy-vec2(-30.7,30.7);
-  float lateral=dot(local,vec2(-.71275,-.7014));
-  float outwards=dot(local,dir);
-  float s=outwards*.033;
-  float a=lateral-.47*sin(s+.083*dt);
-  float width=smoothstep(271.,306.,tick);
-  float bend=outwards*(68.-high)/594.;
-  float left=max(0.,-a-18.),right=max(0.,a-9.);
-  float hollow=.60*left+1.91*right+.93*max(0.,abs(a)-47.);
-  hollow+=5.4*(1.-smoothstep(5.,14.,abs(a+1.8)));
-  float edge=high+7.+bend-hollow-.0015*(outwards-32.)*(outwards-32.);
-  float rip=1.53*sin(.34*a+.091*dt+.84*s)+2.24*cos(.143*a-.067*dt-1.7*s);
-  rip+=3.09*roll(vec3(p.xy*.20,.152*(p.z-high)+.038*dt));
-  float face=smoothstep(-77.,-22.,outwards)*(1.-smoothstep(85.,134.,outwards));
-  low=max(low,mix(below,edge+rip,width*face));
- }
- // The shaded lip curls up towards the NW rib, then rolls down on
- // the far side of the west wall. Round its underside across the fold.
- if(tick>237.&&tick<327.&&p.x< -30.&&p.y>4.){
-  float u=-p.x-.424*(p.y-31.75);
-  float side=smoothstep(34.,46.,u)*(1.-smoothstep(58.,78.,u));
-  float depth=smoothstep(4.,27.,p.y)*(1.-smoothstep(65.,99.,p.y));
-  float rollIn=smoothstep(237.,270.,tick)*(1.-smoothstep(296.,327.,tick));
-  float lip=band.y-3.1-.012*(u-47.)*(u-47.)-.114*(p.y-32.);
-  float lift=side*depth*rollIn;
-  low+=lift*max(0.,lip-low);
-  normalScale*=1.-.39*lift;
- }
- float underside=min((.72*(low-p.z)-relief*.94)*normalScale,fold-.53*relief);
- underside=both(underside,returnLip,2.1);
- if(tick>211.&&tick<343.){
-  // The falling return behind the corner has a tilted margin of its
-  // own. Only the narrow pocket above that edge descends past the
-  // wall profile. The lighter dust on its front is integrated separately.
-  vec3 v=p-westReturn.xyz;
-  float radial=length(vec2(v.x*.92,(v.y-3.)*1.1));
-  if(radial<19.){
-   float mixIn=smoothstep(211.,235.,tick)*(1.-smoothstep(308.,343.,tick));
-   float toe=3.15+v.x*westReturn.w-.12*v.y+.026*radial*radial;
-   // Join the two surfaces by distance. Interpolating heights here
-   // can turn a small eddy into a long vertical crease.
-   vec3 a=v+vec3(.03,.04,.13)*(tick-266.);
-   float grain=roll(a*.37)*1.52+noise1(a*.84)*.81+noise1(a*1.92)*.35;
-   float pocket=both(.81*(toe-v.z),radial-9.35,3.35)-grain+15.*(1.-mixIn);
-   underside=unionD(underside,pocket,2.1);
-  }
- }
- return both(d,clamp(underside,-13.,3.6),2.35);
-}
-
 // The dark line below the bright arc shows the tilt of the lower edge.
 // It is a surface feature here. No material or identity is assigned.
 uniform vec4 innerEdge,outerEdge;
@@ -630,8 +437,9 @@ float curtain(vec3 p){
   float f=smoothstep(1.8,6.,t);
   float side=mix(l,length(q)-dot(width,vec4(.25)),.38)+mix(4.,dot(width,vec4(.076)),f);
   float core=max(side+150.*smoothstep(17.,21.,t),zcut+mix(4.,14.,f));
-  // Keep the 13:52 lower band on the walls. Only rimHeight opens
-  // the local recesses where the recordings still show the façade.
+  // Both builds carry the lower edge down the wall with the same band.
+  // Resolve opaque dust first. A visible jet or an exposed rib in one
+  // recording must never carve a hole through the falling volume.
   if(core<18.){
    // Where the descending infill meets the hollow, keep the same
    // grain moving over the outside. The strongest coarse displacement
@@ -681,7 +489,6 @@ float curtain(vec3 p){
   d-=relief;
   if(!originalCloud&&tick>324.&&tick<690.)d=foldsAt(p,d,relief);
   if(!originalCloud&&tick>312.&&tick<471.)d=tipDistance(p,d,relief);
-  if(!originalCloud&&d<4.)d=rimHeight(p,d,relief);
   // The slender parts of the two bright streaks can be thinner than the
   // cloud atlas sampling interval. Join the original sections directly
   // in 3D, interpolated in both height and time, including the taper.
@@ -902,7 +709,9 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
   vec3 p=plane+eye*s;
   float d=jetDistance(p);
   if(d>1.28){
-   s-=max(.46,(d-.44)*.84);
+   // The atlas stores only a 4.5 m border around each stream.
+   // Its empty value is not a safe distance to the next stream.
+   s-=min(3.15,(d-.44)*.84);
    continue;
   }
   float edge=spray(p,d);
@@ -931,7 +740,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    }
    ribbon*=1.-head;
    float lobe=0.;
-   if(ribbon>.01&&p.y< -16.&&p.y> -34.){
+   if(ribbon>.01&&p.y< -13.&&p.y> -35.){
     vec3 plume=p+vec3(1.27*tick,0.,0.);
     float swirl=roll(plume*.57)+.48*noise1(p*1.47);
     float curl=roll((p+vec3(.69*tick,0.,0.))*.92);
@@ -941,7 +750,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
     int level=int(floor((295.76-p.z)/3.81+.5));
     int row=level-clamp((level+1)/5,0,4);
     float bend=.69*noise1(p*.93)+1.14*swirl;
-    for(int j=-1;j<=1;j++){
+    for(int j=-2;j<=2;j++){
      int k=row+j;
      if(k<0||k>=27)continue;
      vec4 a=pulses[k];
@@ -954,12 +763,17 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
      q*=vec3(.30,.27,.438);
      lobe+=a.w*(1.-smoothstep(.12,1.21,dot(q,q)))*(1.-.81*smoothstep(.0,12.,reach));
     }
+    lobe*=smoothstep(-35.,-32.,p.y)*(1.-smoothstep(-17.,-13.,p.y));
     lobe*=ribbon*max(.0,.95+.72*swirl+.58*curl);
    }
    float density=cover*(.92-.235*away)*(.88+.41*smoothstep(-.08,1.1,-d));
    density*=clamp(.98+.61*(d-edge),.6,1.35);
-   float opening=smoothstep(1.,10.,-p.x-31.6);
-   density*=mix(1.,(flags&8)!=0?.172*(.27+.73*opening):.129*(.34+.66*opening),ribbon)+lobe*.85;
+   // The short feeders used to be nearly transparent at the window
+   // and opaque only well beyond the corner. Keep the contact dense,
+   // then allow each stream to dilute along its outward path.
+   float opening=smoothstep(.45,12.,-p.x-31.75);
+   float feed=mix(.43,(flags&8)!=0?.172:.129,opening);
+   density*=mix(1.,feed,ribbon)+lobe*.85;
    density*=mix(1.,westDensity*(.31+.32*head)*(1.+.78*eddy),plume);
    float alpha=1.-exp(-min(ds,s-farS)*density);
    float q=(1.-weight)*alpha;
@@ -1611,6 +1425,15 @@ void main(){
     shade*=1.-.42*(1.-smoothstep(0.,72.,dist))*smoothstep(69.,105.,tick);
     float bevel=smoothstep(29.48,29.96,min(abs(q.x),abs(q.y)));
     shade*=1.+.51*bevel;
+    // Resolve open bays only where the active west volume actually
+    // meets the cladding. Do not cut through an occluding corner or
+    // infer that an entire row of perimeter columns has disappeared.
+    if(fineJets&&q.x< -31.5&&q.y< -7.&&q.y> -29.65&&z<300.&&z>177.&&tick>143.){
+     vec3 root=vec3(-32.17,q.yz);
+     float throat=1.-smoothstep(-.34,.32,jetDistance(root));
+     float breaking=throat*smoothstep(.01,.23,-viewRay.x);
+     shade*=1.-breaking*(.44-.29*hit.y);
+    }
    }
   }
   if(dispersing){
@@ -2730,14 +2553,14 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  const obj=setupBuffer([3,3,3]),mass=setupBuffer([3,2]);
  let cloudCount=0,cloudFrame=-1;
  gl.useProgram(base.p);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
- function texture(id,name,a,b,d,v,scalar=false){
+ function texture(id,name,a,b,d,v){
   const tex=gl.createTexture(),t=d?gl.TEXTURE_3D:gl.TEXTURE_2D;
   gl.activeTexture(gl.TEXTURE0+id);gl.bindTexture(t,tex);
   for(const f of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(t,f,gl.LINEAR);
   for(const f of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(t,f,id===1?gl.REPEAT:gl.CLAMP_TO_EDGE);
-  if(d)gl.texImage3D(t,0,scalar?gl.R8:gl.RG8,a,b,d,0,scalar?gl.RED:gl.RG,gl.UNSIGNED_BYTE,v);
+  if(d)gl.texImage3D(t,0,gl.RG8,a,b,d,0,gl.RG,gl.UNSIGNED_BYTE,v);
   else if(v instanceof Float32Array)gl.texImage2D(t,0,gl.RGBA16F,a,b,0,gl.RGBA,gl.FLOAT,v);
-  else gl.texImage2D(t,0,scalar?gl.R8:gl.RGBA,a,b,0,scalar?gl.RED:gl.RGBA,gl.UNSIGNED_BYTE,v);
+  else gl.texImage2D(t,0,gl.RGBA,a,b,0,gl.RGBA,gl.UNSIGNED_BYTE,v);
   gl.uniform1i(base.loc[name],id);
   return tex;
  }
@@ -2763,13 +2586,6 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  texture(1,'noiseMap',64,64,64,noise);
  texture(4,'sections',218,522,0,data.hanging);
  texture(5,'outflow',404,175,0,data.outflow);
- const wall=data.parts.early,lip=curtainProfile(data.parts.opening);
- texture(10,'wallEdge',wall.nu,wall.ny,wall.floor.length,new Uint8Array(wall.floor.flat()),true);
- gl.uniform4f(base.loc.wallScale,wall.left,wall.back,wall.step,wall.first);
- texture(11,'openingEdge',lip.rows[0].length,lip.rows.length,0,
-  Uint8Array.from(lip.rows.flat(),x=>Math.round(128+2*x)),true);
- gl.uniform4f(base.loc.openingScale,-32,2,lip.first,.5);
- gl.uniform3f(base.loc.openProjection,lip.P[1],lip.P[5],lip.P[9]);
  gl.uniform1i(base.loc.probeCount,10);
  gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
  const ridgeValues=new Float32Array(120);
@@ -2980,11 +2796,6 @@ function registerRim(t,u){
     gl.uniform3fv(u.turnedGrid,dustAt(data.parts,7,t));
    }
   }
-  if(!opts.original&&t>211&&t<343){
-   const p=dustAt(data.parts,9,t);
-   const tangent=read(data.parts,Math.min(t,data.parts.spans[9][1]),9)[0];
-   gl.uniform4f(u.westReturn,p[0],p[1],p[2],tangent[5]/tangent[3]);
-  }
   if(!opts.original&&(flags&2)&&!(flags&8)&&t>153&&t<252){
    const x=volume.ridges[a%2],y=volume.ridges[b%2];
    for(let j=0;j<120;j++)ridgeValues[j]=x[j]+(y[j]-x[j])*frac;
@@ -3005,7 +2816,6 @@ function registerRim(t,u){
   }
   const weight=Math.min(1,Math.max(0,rise),Math.max(0,(479-t)/65));
   gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
-  if(!opts.original)gl.uniform1f(u.earlyRim,rimCorner(t));
   const arc2=data.scene.counterArc;
   const loc=Math.max(0,Math.min(arc2.last-arc2.first,t-arc2.first)),ix=Math.floor(loc);
   const edge=FieldParts.blend(arc2.samples[ix],arc2.samples[Math.min(arc2.samples.length-1,ix+1)],loc-ix);
@@ -3064,12 +2874,6 @@ function registerRim(t,u){
    // Only extend the façade proxy where the stationary vertical pattern
    // remains visible above the old average height of the curtain.
    stripeHeight=w*Math.max(0,5.+Math.max(y(21),y(24),y(27),y(29),y(31)));
-  }
-  if(!opts.original&&t>249&&t<372){
-   // Preserve enough wall behind the two independently moving edges.
-   // The outer corner can disappear while the flutes are still in view.
-   const open=smooth01((t-249)/30)*(1.-smooth01((t-332)/40));
-   stripeHeight=Math.max(stripeHeight,open*Math.max(0,19.-.316*(t-301)));
   }
   gl.uniform1f(u.joinZ,joint+(band[1]-joint)*f*f*(3-2*f)+stripeHeight);
   gl.uniform2f(u.res,canvas.width,canvas.height);gl.uniform1f(u.t,t/30);gl.uniform1f(u.tick,opts.original?v:t);
