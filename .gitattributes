@@ -4,3 +4,4 @@
 *.mp3 binary
 
 *.webp binary
+/data/films/*.jpg binary

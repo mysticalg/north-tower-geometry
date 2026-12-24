@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Watch four films about the North Tower reconstruction and compare specific moments with source frames, position plots and the 3D model.">
+<title>North Tower · Film guide</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<style>
+:root{--base:#101b23;--ink:#e7eef1;--muted:#adc1ce;--accent:#96e4d6;--edge:#31434e;--mono:Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{max-width:1070px;margin:auto;padding:0 clamp(16px,4vw,48px) 36px;background:var(--base);color:var(--ink);font:16px/1.5 "Segoe UI",sans-serif}
+a,summary{color:var(--accent);text-decoration:none}
+a:hover,summary:hover{text-decoration:underline;text-underline-offset:4px}
+:focus-visible{outline:2px solid #ffcf88;outline-offset:4px}
+header,nav,.brand,.play,.links,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:22px 0}
+header{border-bottom:1px solid var(--edge)}
+.brand{color:var(--ink);font-size:21px;letter-spacing:-.025em;font-weight:600;line-height:1.2;gap:9px}
+.brand svg{width:25px;color:var(--accent)}
+.brand small,.eyebrow,.duration,.time{font:13px/1.4 var(--mono);font-variant-numeric:tabular-nums}
+.brand small,small{display:block;color:var(--muted);margin-top:4px}
+.brand small,.eyebrow{letter-spacing:.09em;text-transform:uppercase}
+.brand small{font-size:11px}
+nav{gap:8px 22px;font-size:15px}
+h1,h2,p{margin:0}
+.intro{padding:26px 0}
+h1,h2{letter-spacing:-.035em;line-height:1.15;font-weight:600}
+h1{font-size:clamp(32px,5vw,43px)}
+.intro p{margin-top:10px;max-width:78ch;color:var(--muted)}
+article{border-top:1px solid var(--edge);padding:24px 0;scroll-margin-top:10px}
+.film{display:grid;grid-template-columns:minmax(260px,35%) 1fr;gap:clamp(18px,3vw,34px);align-items:center}
+.watch{position:relative;display:block;background:#20363f;border-radius:8px;overflow:hidden}
+.watch img{width:100%;height:auto;display:block}
+.duration{position:absolute;right:7px;top:7px;background:#07121beb;padding:2px 7px;border-radius:4px;color:white}
+.play{justify-content:center;background:#25484e;color:#c6f9ef;font-size:14px;line-height:1.3;padding:10px 4px;font-weight:600;gap:10px}
+.play svg{width:12px}
+.watch:hover .play,.watch:focus-visible .play{background:#32616a}
+.text{min-width:0}
+.eyebrow{color:var(--accent)}
+h2{font-size:clamp(23px,3vw,29px);margin:5px 0 10px}
+.text p{color:#c5d5de;margin-bottom:14px}
+.text>a{font-weight:600}
+details{margin:14px 0 0}
+summary{cursor:pointer;font-size:15px;padding:8px 0;width:fit-content}
+summary::marker{font-size:13px}
+.tip,footer,small{color:var(--muted);font-size:14px}
+.tip{max-width:76ch;margin:4px 0 14px}
+ol{padding:0;margin:0;list-style:none;background:#15242d;border-radius:7px}
+li{display:grid;grid-template-columns:94px 1fr auto;gap:12px 20px;align-items:center;padding:12px 20px;line-height:1.3}
+li+li{border-top:1px solid #2a3a44}
+.time{font-size:15px;color:#f5d098}
+.time small{font-size:13px}
+.links{gap:6px 15px;font-size:14px}
+.links a{padding:5px 0}
+footer{border-top:1px solid var(--edge);gap:16px}
+footer p{max-width:70ch}
+@media(min-width:711px){
+ article{display:flow-root;--poster:max(260px,35%);--gutter:clamp(18px,3vw,34px)}
+ .film{display:contents}
+ .watch{float:left;width:var(--poster);margin-right:var(--gutter)}
+ .text,summary{margin-left:calc(var(--poster) + var(--gutter))}
+ .text{padding-top:5px}
+ details{margin-top:4px}
+ .tip{clear:both;padding-top:15px}
+}
+@media(max-width:710px){
+ header{padding:16px 0;gap:14px}
+ nav{font-size:14px;gap:6px 16px}
+ .intro{padding:20px 0}
+ .film{grid-template-columns:1fr}
+ .watch{width:min(100%,440px);justify-self:center}
+ details{margin-top:6px}
+ li{grid-template-columns:78px minmax(0,1fr);gap:6px 12px;padding:13px}
+ .time{align-self:start;font-size:14px}
+ .links{grid-column:2}
+ article{padding:20px 0}
+}
+</style>
+</head>
+<body>
+<header>
+ <a class="brand" href="./"><svg aria-hidden="true" viewBox="0 0 26 48"><path d="M2 46V10L20 4V44M8 45V14M14 44V12M12 6V0" stroke="currentColor" stroke-width="2" fill="none"/></svg><span>North Tower<small>WTC 1 &nbsp; / &nbsp; 11 Sep 2001</small></span></a>
+ <nav aria-label="Study"><a href="./">3D viewer</a><a href="flash-review.html">Flash review</a><a href="plots.html#jets">Position plots</a></nav>
+</header>
+<main>
+ <div class="intro">
+  <h1>Film guide</h1>
+  <p>Watch the four films on TikTok or open the lists below to compare individual moments with the footage and the 3D model. Study time starts at the estimated onset of collapse.</p>
+ </div>
+<article id="collapse">
+ <div class="film">
+  <a class="watch" href="https://www.tiktok.com/@mystical.groove/video/7722731653818305814" aria-label="Watch The collapse in 3D on TikTok">
+   <img src="data/films/collapse.jpg" alt="" width="384" height="216">
+   <span class="duration">2:00</span>
+   <span class="play"><svg aria-hidden="true" viewBox="0 0 12 14"><path fill="currentColor" d="M1 1v12l10-6z"/></svg>Watch on TikTok <span aria-hidden="true">↗</span></span>
+  </a>
+  <div class="text">
+   <span class="eyebrow">Film 01 / 04</span>
+   <h2>The collapse in 3D</h2>
+   <p>Follow the first movement of the roof, the descent of the façade and the spread of the dust cloud over two minutes.</p>
+   <a href="./#view=0&amp;t=0&amp;speed=1">Open in 3D</a>
+  </div>
+ </div>
+ <details>
+  <summary>13 study moments</summary>
+  <p class="tip">Choose a moment to open the model at the corresponding study time. The camera can be moved independently. Each film time appears above the time in seconds from onset.</p>
+  <ol>
+    <li><span class="time">00:00.00<small>0.00 s</small></span><span class="name">Onset</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=0&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:02.73<small>+2.73 s</small></span><span class="name">Antenna tilt</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=82&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:03.43<small>+3.43 s</small></span><span class="name">Upper east patches</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=103&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:05.53<small>+5.53 s</small></span><span class="name">Mechanical band</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=166&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:06.90<small>+6.90 s</small></span><span class="name">Lower east patch</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=207&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:08.20<small>+8.20 s</small></span><span class="name">Falling panel A</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=246&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:10.80<small>+10.80 s</small></span><span class="name">North face</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=324&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:13.50<small>+13.50 s</small></span><span class="name">Dust reaches the ground</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=405&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:18.50<small>+18.50 s</small></span><span class="name">Exposed steel</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=555&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:30.00<small>+30.00 s</small></span><span class="name">Remnant descent</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=900&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:35.00<small>+35.00 s</small></span><span class="name">Cloud expansion</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=1050&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:00.00<small>+60.00 s</small></span><span class="name">One minute</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=1800&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:35.00<small>+95.00 s</small></span><span class="name">Wider view</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=2850&amp;speed=1">View in 3D</a></span></li>
+  </ol>
+ </details>
+</article>
+<article id="flashes">
+ <div class="film">
+  <a class="watch" href="https://www.tiktok.com/@mystical.groove/video/7722731642212715798" aria-label="Watch Flash positions on TikTok">
+   <img src="data/films/flashes.jpg" alt="" width="384" height="216">
+   <span class="duration">3:06</span>
+   <span class="play"><svg aria-hidden="true" viewBox="0 0 12 14"><path fill="currentColor" d="M1 1v12l10-6z"/></svg>Watch on TikTok <span aria-hidden="true">↗</span></span>
+  </a>
+  <div class="text">
+   <span class="eyebrow">Film 02 / 04</span>
+   <h2>Flash positions</h2>
+   <p>Gold rings follow changes in brightness in the footage. Cyan rings show the estimated positions in 3D. The slow comparisons begin at 01:00.</p>
+   <a href="flash-review.html">Flash review</a>
+  </div>
+ </div>
+ <details>
+  <summary>19 flash comparisons</summary>
+  <p class="tip">Open a five-frame strip or its position plot. Multiple recordings can show the same highlight. Each film time appears above the time in seconds from onset.</p>
+  <ol>
+    <li><span class="time">01:02.27<small>−2.83 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 49 · North wall</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=49">Frames</a><a href="plots.html#flashes?id=f0">Plot</a></span></li>
+    <li><span class="time">01:06.40<small>−2.37 s</small></span><span class="name">WTCI 329 #25 · Penn Plaza<small>Frame 41 · North wall</small></span><span class="links"><a href="flash-review.html#cam=206&amp;g=41">Frames</a><a href="plots.html#flashes?id=f1">Plot</a></span></li>
+    <li><span class="time">01:10.05<small>−2.33 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 64 · North wall</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=64">Frames</a><a href="plots.html#flashes?id=f2">Plot</a></span></li>
+    <li><span class="time">01:14.65<small>−2.03 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 73 · North wall</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=73">Frames</a><a href="plots.html#flashes?id=f3">Plot</a></span></li>
+    <li><span class="time">01:20.65<small>+3.37 s</small></span><span class="name">CBS · West Side Highway<small>Frame 70 · Three camera angles</small></span><span class="links"><a href="flash-review.html#cam=35&amp;g=70">Frames</a><a href="plots.html#flashes?id=f6">Plot</a></span></li>
+    <li><span class="time">01:25.12<small>+3.37 s</small></span><span class="name">Peter Damas · Northeast<small>Frame 132 · Three camera angles</small></span><span class="links"><a href="flash-review.html#cam=151&amp;g=132">Frames</a><a href="plots.html#flashes?id=f7">Plot</a></span></li>
+    <li><span class="time">01:29.13<small>+3.40 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 236 · Three camera angles</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=236">Frames</a><a href="plots.html#flashes?id=f8">Plot</a></span></li>
+    <li><span class="time">01:37.03<small>+5.77 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 307 · Modelled dust surface</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=307">Frames</a><a href="plots.html#flashes?id=f77">Plot</a></span></li>
+    <li><span class="time">01:43.65<small>+6.33 s</small></span><span class="name">Tim Main &amp; Mike Ballou · East<small>Frame 233 · Modelled dust surface</small></span><span class="links"><a href="flash-review.html#cam=129&amp;g=233">Frames</a><a href="plots.html#flashes?id=f114">Plot</a></span></li>
+    <li><span class="time">01:50.62<small>+7.67 s</small></span><span class="name">Etienne Sauret · North face<small>Frame 364 · Modelled dust surface</small></span><span class="links"><a href="flash-review.html#cam=56&amp;g=364">Frames</a><a href="plots.html#flashes?id=f249">Plot</a></span></li>
+    <li><span class="time">01:56.97<small>+8.70 s</small></span><span class="name">ABC NewsCopter 7 · Aerial<small>Frame 232 · Two views along a path</small></span><span class="links"><a href="flash-review.html#cam=2&amp;g=232">Frames</a><a href="plots.html#flashes?id=f413">Plot</a></span></li>
+    <li><span class="time">02:01.45<small>+8.80 s</small></span><span class="name">CBS · West Side Highway<small>Frame 233 · Two views along a path</small></span><span class="links"><a href="flash-review.html#cam=35&amp;g=233">Frames</a><a href="plots.html#flashes?id=f440">Plot</a></span></li>
+    <li><span class="time">02:08.57<small>+10.80 s</small></span><span class="name">CBS · West Side Highway<small>Frame 293 · Tower wall</small></span><span class="links"><a href="flash-review.html#cam=35&amp;g=293">Frames</a><a href="plots.html#flashes?id=f794">Plot</a></span></li>
+    <li><span class="time">02:15.53<small>+13.63 s</small></span><span class="name">ABC NewsCopter 7 · Dub 2<small>Frame 382 · Modelled dust surface</small></span><span class="links"><a href="flash-review.html#cam=202&amp;g=382">Frames</a><a href="plots.html#flashes?id=f1101">Plot</a></span></li>
+    <li><span class="time">02:22.50<small>+17.70 s</small></span><span class="name">Rick Siegel · Hoboken<small>Frame 519 · Modelled plume</small></span><span class="links"><a href="flash-review.html#cam=156&amp;g=519">Frames</a><a href="plots.html#flashes?id=f1353">Plot</a></span></li>
+    <li><span class="time">02:29.68<small>+20.93 s</small></span><span class="name">Onno de Jong · Northeast<small>Frame 651 · Assumed depth</small></span><span class="links"><a href="flash-review.html#cam=146&amp;g=651">Frames</a><a href="plots.html#flashes?id=f1508">Plot</a></span></li>
+    <li><span class="time">02:35.87<small>+21.30 s</small></span><span class="name">Onno de Jong · Northeast<small>Frame 662 · Assumed depth</small></span><span class="links"><a href="flash-review.html#cam=146&amp;g=662">Frames</a><a href="plots.html#flashes?id=f1516">Plot</a></span></li>
+    <li><span class="time">02:42.23<small>+24.17 s</small></span><span class="name">Tim Main &amp; Mike Ballou · East<small>Frame 767 · Assumed depth</small></span><span class="links"><a href="flash-review.html#cam=129&amp;g=767">Frames</a><a href="plots.html#flashes?id=f1554">Plot</a></span></li>
+    <li><span class="time">02:49.62<small>+39.67 s</small></span><span class="name">Spectro · Hoboken<small>Frame 2248 · Modelled plume</small></span><span class="links"><a href="flash-review.html#cam=208&amp;g=2248">Frames</a><a href="plots.html#flashes?id=f1558">Plot</a></span></li>
+  </ol>
+ </details>
+</article>
+<article id="jets">
+ <div class="film">
+  <a class="watch" href="https://www.tiktok.com/@mystical.groove/video/7722731641692556566" aria-label="Watch Dust jets and debris on TikTok">
+   <img src="data/films/jets.jpg" alt="" width="384" height="216">
+   <span class="duration">0:28</span>
+   <span class="play"><svg aria-hidden="true" viewBox="0 0 12 14"><path fill="currentColor" d="M1 1v12l10-6z"/></svg>Watch on TikTok <span aria-hidden="true">↗</span></span>
+  </a>
+  <div class="text">
+   <span class="eyebrow">Film 03 / 04</span>
+   <h2>Dust jets and debris</h2>
+   <p>Compare four frames from Onno de Jong’s recording and one north-face view. At frame 270, look for the narrowing trail above the foreground roof.</p>
+   <a href="plots.html#jets?group=frame">Position plot</a>
+  </div>
+ </div>
+ <details>
+  <summary>5 source comparisons</summary>
+  <p class="tip">Compare the footage and model side by side. Two views isolate the jets for clarity. The plotted paths are estimates. Each film time appears above the time in seconds from onset.</p>
+  <ol>
+    <li><span class="time">00:01.43<small>+3.43 s</small></span><span class="name">Two pale edges below the upper cloud<small>Onno de Jong · Frame 127</small><small>The two edges may belong to one patch. Their depth and connection to the wall are estimates.</small></span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=103&amp;source=146&amp;layout=side&amp;footage=1&amp;quality=native&amp;roofs=0&amp;glints=0&amp;aim=43.0,-16.0,328.5,59">Compare</a><a href="plots.html#jets?group=tip-eastUpper&amp;id=eastUpper-103">Upper</a><a href="plots.html#jets?group=tip-eastOuter&amp;id=eastOuter-103">Fringe</a></span></li>
+    <li><span class="time">00:07.43<small>+5.53 s</small></span><span class="name">A small patch at the mechanical floors<small>Onno de Jong · Frame 190</small><small>A faint change crosses the upper mechanical band. The view leaves the individual openings unresolved.</small></span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=166&amp;source=146&amp;layout=side&amp;footage=1&amp;quality=native&amp;roofs=0&amp;glints=0&amp;aim=43.0,-15.0,284.5,58&amp;dust=0&amp;plume=0&amp;debris=0&amp;windows=0">Compare jets</a><a href="plots.html#jets?group=tip-eastBand&amp;id=eastBand-166">Plot</a></span></li>
+    <li><span class="time">00:12.70<small>+6.90 s</small></span><span class="name">A lower patch in the haze<small>Onno de Jong · Frame 231</small><small>The bright area lies just above the foreground roof. The 3D view assumes a path out from the east face.</small></span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=207&amp;source=146&amp;layout=side&amp;footage=1&amp;quality=native&amp;roofs=0&amp;glints=0&amp;aim=42.0,-13.22,238.0,61">Compare</a><a href="plots.html#jets?group=tip-eastLower&amp;id=eastLower-207">Plot</a></span></li>
+    <li><span class="time">00:17.90<small>+8.20 s</small></span><span class="name">Dust trailing a falling frame<small>Onno de Jong · Frame 270</small><small>The bright trail narrows as it passes behind the roof. The model links the trail to a falling façade panel.</small></span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=246&amp;source=146&amp;layout=side&amp;footage=1&amp;quality=native&amp;roofs=0&amp;glints=0&amp;aim=55.0,46.0,244.0,161">Compare</a></span></li>
+    <li><span class="time">00:23.27<small>+10.80 s</small></span><span class="name">A widening patch on the north face<small>Veoh Anonymous · Frame 84</small><small>A bright patch appears near the middle of the wall. The fainter edges may be part of the same cloud.</small></span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=324&amp;source=178&amp;layout=side&amp;footage=1&amp;quality=native&amp;roofs=0&amp;glints=0&amp;aim=0.1,34.0,146.5,56&amp;dust=0&amp;plume=0&amp;debris=0&amp;windows=0">Compare jets</a><a href="plots.html#jets?group=tip-lowCentre&amp;id=lowCentre-324">Plot</a></span></li>
+  </ol>
+ </details>
+</article>
+<article id="full">
+ <div class="film">
+  <a class="watch" href="https://www.tiktok.com/@mystical.groove/video/7722731645345877270" aria-label="Watch The full sequence on TikTok">
+   <img src="data/films/full.jpg" alt="" width="384" height="216">
+   <span class="duration">2:50</span>
+   <span class="play"><svg aria-hidden="true" viewBox="0 0 12 14"><path fill="currentColor" d="M1 1v12l10-6z"/></svg>Watch on TikTok <span aria-hidden="true">↗</span></span>
+  </a>
+  <div class="text">
+   <span class="eyebrow">Film 04 / 04</span>
+   <h2>The full sequence</h2>
+   <p>The film begins 50.27 seconds before the first movement. Watch the upper floors, then follow the exposed steel as the cloud spreads.</p>
+   <a href="./#view=0&amp;shot=39&amp;t=-1508&amp;speed=1">Start at lead-in</a>
+  </div>
+ </div>
+ <details>
+  <summary>16 study moments</summary>
+  <p class="tip">Choose a moment to open the model at the corresponding study time. The camera can be moved independently. Each film time appears above the time in seconds from onset.</p>
+  <ol>
+    <li><span class="time">00:00.00<small>−50.27 s</small></span><span class="name">Lead-in</span><span class="links"><a href="./#view=0&amp;shot=39&amp;t=-1508&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:40.27<small>−10.00 s</small></span><span class="name">Last ten seconds</span><span class="links"><a href="./#view=0&amp;shot=39&amp;t=-300&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:47.43<small>−2.83 s</small></span><span class="name">North face</span><span class="links"><a href="./#view=0&amp;shot=39&amp;t=-85&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:50.27<small>0.00 s</small></span><span class="name">Onset</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=0&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:53.00<small>+2.73 s</small></span><span class="name">Antenna tilt</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=82&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:53.70<small>+3.43 s</small></span><span class="name">Upper east patches</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=103&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:55.80<small>+5.53 s</small></span><span class="name">Mechanical band</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=166&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:57.17<small>+6.90 s</small></span><span class="name">Lower east patch</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=207&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">00:58.47<small>+8.20 s</small></span><span class="name">Falling panel A</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=246&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:01.07<small>+10.80 s</small></span><span class="name">North face</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=324&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:03.77<small>+13.50 s</small></span><span class="name">Dust reaches the ground</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=405&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:08.77<small>+18.50 s</small></span><span class="name">Exposed steel</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=555&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:20.27<small>+30.00 s</small></span><span class="name">Remnant descent</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=900&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:25.27<small>+35.00 s</small></span><span class="name">Cloud expansion</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=1050&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">01:50.27<small>+60.00 s</small></span><span class="name">One minute</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=1800&amp;speed=1">View in 3D</a></span></li>
+    <li><span class="time">02:25.27<small>+95.00 s</small></span><span class="name">Wider view</span><span class="links"><a href="./#view=0&amp;shot=2&amp;t=2850&amp;speed=1">View in 3D</a></span></li>
+  </ol>
+ </details>
+</article>
+</main>
+<footer>
+ <p>The films use the low frequencies of the Spectro recording. The reconstructed paths and hidden surfaces are estimates.</p>
+ <a href="https://www.youtube.com/channel/UC0KcR0PGuVjO41O-iHJ6IpQ" rel="noreferrer">YouTube channel ↗</a>
+</footer>
+</body>
+</html>

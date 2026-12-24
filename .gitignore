@@ -26,3 +26,9 @@ Thumbs.db
 
 # Five-frame review strips only
 !/data/review/strips-??.webp
+
+# Published film guide thumbnails
+!/data/films/collapse.jpg
+!/data/films/flashes.jpg
+!/data/films/jets.jpg
+!/data/films/full.jpg

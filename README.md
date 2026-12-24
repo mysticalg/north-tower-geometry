@@ -4,6 +4,10 @@
 
 An interactive visual study of the collapse of World Trade Center 1 on September 11, 2001. The viewer opens paused. The motion estimates are based on matching features in recordings. Hidden geometry, shading and small-scale texture involve modeling choices. This study cannot identify causes, structural members or materials from their appearance.
 
+## Film guide
+
+[Watch the four films](https://mysticalg.github.io/north-tower-geometry/watch.html) and compare them with the model. The [19 flash comparisons](https://mysticalg.github.io/north-tower-geometry/watch.html#flashes) link each held frame to its five-frame strip and plotted position. The [five dust and debris comparisons](https://mysticalg.github.io/north-tower-geometry/watch.html#jets) open matching cameras and crops. Each film has its own playback clock. Signed times refer to the estimated onset in the study.
+
 ## Following the sequence
 
 [Start with the lead-in](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=39&t=-1508&speed=1). The New York clock uses 10:28:22 EDT as the reference for zero, following [NCSTAR 1, Table 6–1](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134). The timing of a particular recording can differ. Playback starts at **1×** with synchronized **Recording** audio. The player loads the excerpt when you press Play. Open the speaker menu for **Off** or **Low frequencies**. Both modes start with **Original** timing. To compare an earlier sound cue, choose **0.5 s earlier** or **1 s earlier** under Audio timing. These offsets affect sound alone and reset when you reload the viewer.
