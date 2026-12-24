@@ -3,22 +3,69 @@
  'use strict';
  const $=id=>document.getElementById(id);
  const home=$('home').getAttribute('href');
- const half=31.75;
+ const half=31.75,jetLimit=82;
  const titles={eastLobe:'Front 1',westLobe:'Front 2',short:'Short hook',high:'Upper west',
   low:'Lower west',north:'Lower front',northJet:'North puff',westJet:'West puff'};
- const colors=['#8ee3d4','#c4b4fb','#f5f7ec'],shapes=['dot','square','diamond'];
- const fixed=(x,n=2)=>Number(x).toFixed(n),sec=r=>fixed(r.tick/30);
- const label=(r)=>r.name+' · '+sec(r)+' s · Z '+fixed(r.z,1)+' m';
+ const colors=['#8ee3d4','#c4b4fb','#f5f7ec','#ffb863','#75c5ff','#ff94ac','#c1d19a'],shapes=['dot','square','diamond','dot','square','diamond','diamond'];
+ const faceName={W:'West',N:'North',E:'East',S:'South'};
+ const directions={W:'North of SW',N:'East of NW',E:'South of NE',S:'West of SE'};
+ const walls=Object.keys(faceName);
+ const wall=r=>r.face||(r.west?'W':'N');
+ const onWall=(f,u)=>f==='W'?{x:-half,y:u}:f==='N'?{x:u,y:half}:f==='E'?{x:half,y:u}:{x:u,y:-half};
+ const distanceAlong=r=>({W:r.y,N:r.x,E:-r.y,S:-r.x})[wall(r)]+half;
+ const onWallAxis=r=>walls.indexOf(wall(r))*2*half+distanceAlong(r);
+ function compareLink(source,tick,point,size,clear=false){
+  return home+'#view=0&shot=2&t='+tick+'&source='+source+'&footage=1&layout=side&quality=native&roofs=0&aim='+
+   [...point,size].join(',')+(clear?'&dust=0&plume=0&debris=0&glints=0&windows=0':'');
+ }
+ function surveyLink(r,clear=false){
+  const center=r.tip||[r.x,r.y,r.z];
+  if(r.camera)return compareLink(r.camera,r.tick,center,r.kind==='context'?93:r.camera===178?63:64,clear);
+  const at=r.seek??Math.round(r.tick);
+  const az={W:-95,N:-13,E:97,S:168}[r.face];
+  return home+'#view=0&shot=2&t='+at+'&az='+az+'&el=-6&quality=native&roofs=0&orbit=1&focus='+[...center,78,0,0,0].join(',');
+ }
+ function surveyNotes(r){
+  const notes=[];
+  if(r.camera)notes.push(data.name(r.camera)+' · frame '+r.frame);
+  if(r.kind==='frame'&&tracking){
+   notes.push(r.reference==='inferred'?'Model interpolation':r.reference==='one angle'?'Contrast in one recording':'Contrast in multiple recordings');
+   if(r.cameras)notes.push(r.cameras.split(' ').map(data.name).join(', '));
+  }else notes.push(r.reference);
+  if(r.timing&&r.tick!=null)notes.push(r.timing);
+  if(r.note)notes.push(r.note);
+  if(!tracking&&r.tip)notes.push('Estimated tip at '+r.tip.map(u=>fixed(u,1)).join(', ')+' m');
+  if(r.span)notes.push('Coordinates mark the centre of the search area.');
+  if(r.anchor)notes.push('Height inferred.');
+  return notes;
+ }
+ function extraLinks(r){
+  const source=$('citation'),isolate=$('clear');
+  const ref=jets&&r?.kind;
+  const cited=ref&&(r.kind==='nist'||r.kind==='survey');
+  $('open').textContent=cited?'View area ↗':ref?'Compare frame ↗':'View in 3D ↗';
+  source.hidden=!cited;
+  if(cited){
+   source.href=r.source;
+   source.textContent=r.kind==='nist'?'NIST report ↗':'Survey ↗';
+  }
+  isolate.hidden=!ref||r.kind!=='frame';
+  if(!isolate.hidden)isolate.href=surveyLink(r,true);
+ }
+
+ const fixed=(x,n=2)=>Number(x).toFixed(n),sec=r=>r.tick==null?'—':fixed(r.tick/30);
+ const when=r=>r.tick==null?r.timing:sec(r)+' s';
+ const label=r=>r.name+' · '+when(r)+' · Z '+fixed(r.z,1)+' m';
  const opts=(el,items,val)=>{
   el.replaceChildren(...items.map(([key,text])=>new Option(text,key)));
   if(items.some(([k])=>k===val))el.value=val;
  };
  async function read(file){
-  const response=await fetch('data/'+file+'?v=arc109');
+  const response=await fetch('data/'+file+'?v=arc146');
   if(!response.ok)throw Error('Could not load '+file);
   return file.endsWith('csv')?response.text():response.json();
  }
- // Both project CSVs contain only unquoted numbers, short labels and space-separated IDs.
+ // The project CSVs contain only unquoted numbers, short labels and space-separated IDs.
  function parse(text){
   const [head,...lines]=text.trim().split(/\r?\n/),fields=head.split(',');
   return lines.map(line=>{
@@ -27,11 +74,14 @@
    return Object.fromEntries(fields.map((key,i)=>[key,cells[i]]));
   });
  }
- function dataset([glints,tracks,windows,parts,cameras]){
+ function dataset([glints,tracks,windows,parts,cameras,surveyMap,samples]){
   const survey=parts.glintSurvey||{};
   const faint=new Set(survey.faint);
   cameras={...survey.sources,...cameras};
-  const name=id=>cameras[id]?.name||'Recording '+id;
+  // Source labels for supporting angles outside the interactive camera list.
+  const localTitles={106:'NBC with Woolworth Building',115:'NIST 10 East Partial',
+   122:'NIST 14 FDNY Tape1 54',153:'Richard Lee Brennan'};
+  const name=id=>cameras[id]?.name||localTitles[id]||'Recording '+id;
   const viewName=id=>[name(id),cameras[id]?.angle].filter(Boolean).join(' · ');
   const flashes=parse(glints).map((r,i)=>{
    const g=parts.glints[i],id=r.recording,tick=+r.tick;
@@ -80,22 +130,46 @@
     outlet(true,feed.root,z,feed.start,'west','West row '+(index+1),'Model onset',cameras.join(' '),{short,band});
    }
   });
-  const sort=(a,b)=>a.tick-b.tick;
-  return {flashes,roots:roots.sort(sort),tips:tips.sort(sort),paths,name};
+  // Preserve j0…j573 and the original tip IDs in old shared links.
+  // Area references have a display centre but no inferred point source.
+  const byKey=new Map();
+  for(const item of surveyMap.records){
+   const {id,name,kind,face,u,z,path,cameras}=item;
+   const r={...item,...onWall(face,u),group:kind,cameras:(cameras||[]).join(' '),
+    info:faceName[face]+' · '+name+' · '+item.media,category:kind==='frame'?3:kind==='nist'?4:kind==='survey'?5:6};
+   if(path){
+    r.track=id;titles[id]=name;byKey.set(id,r);
+   }
+   roots.push(r);
+  }
+  for(const row of parse(samples)){
+   const base=byKey.get(row.feature);
+   if(!base)throw Error('Unknown path in jet table');
+   const tick=+row.tick,key=base.id;
+   const tip={id:key+'-'+tick,group:key,name:base.name,tick,face:base.face,category:3,
+    kind:'frame',camera:base.camera,frame:+row.reference_frame,
+    x:+row.x_m,y:+row.y_m,z:+row.z_m,cameras:row.source_ids,reference:row.image_support,
+    info:faceName[base.face]+' · '+base.name,note:'Estimated centre. Local contrast can also come from surrounding dust.'};
+   tips.push(tip);
+   (paths[key]??=[]).push(tip);
+  }
+  const sort=(a,b)=>(a.tick??Infinity)-(b.tick??Infinity);
+  return {flashes,roots:roots.sort(sort),tips:tips.sort(sort),paths,name,unplaced:surveyMap.unplaced};
  }
 
  let data;
  try{
-  data=dataset(await Promise.all(['glints.csv','jets.csv','windows.json','debris.json','cameras.json'].map(read)));
+  data=dataset(await Promise.all(['glints.csv','jets.csv','windows.json','debris.json','cameras.json','jet-observations.json','jet-candidates.csv'].map(read)));
  }catch(err){
   $('loading').textContent=err.message+'. Reload to retry or use the source tables below.';
   return;
  }
  const {flashes,roots,tips,paths}=data;
  const cameraGroups=[...new Set(flashes.map(r=>r.group))].map(id=>[id,data.name(id)]).sort((a,b)=>a[1].localeCompare(b[1]));
- const jetGroups=[['all','All outlets'],['W','West face'],['N','North face'],['main','Eight principal outlets'],
+ const jetGroups=[['all','All positions'],['frame','New image estimates'],['nist','NIST observations'],['survey','Other survey areas'],['context','Upper plume'],
+  ...walls.map(f=>[f,faceName[f]+' face']),['original','Original outlets'],['main','Eight principal outlets'],
   ['west','Southwest wave'],['band','Stronger west band'],['shortFeed','Short west feeds'],['north','North window groups'],
-  ['tips','All fitted tips'],...Object.keys(paths).map(key=>['tip-'+key,'Tip · '+titles[key]])];
+  ['tips','Eight fitted tip paths'],['tip-estimates','Seven estimated paths'],...Object.keys(paths).map(key=>['tip-'+key,'Tip · '+titles[key]])];
  let jets,tracking,records=[],shown=[],choice=null;
  const charts=[$('mainPlot'),$('plan')],positions=new Map();
  const mode=()=>jets?'jets':'flashes';
@@ -103,9 +177,14 @@
  function source(){
   const group=currentGroup();
   if(!jets)return group==='all'?flashes:flashes.filter(r=>r.group===group);
-  if(tracking)return group==='tips'?tips:paths[group.slice(4)];
+  if(tracking){
+   if(group==='tips')return tips.filter(r=>!r.kind);
+   if(group==='tip-estimates')return tips.filter(r=>r.kind==='frame');
+   return paths[group.slice(4)];
+  }
   if(group==='all')return roots;
-  if(group==='W'||group==='N')return roots.filter(r=>r.west===(group==='W'));
+  if(walls.includes(group))return roots.filter(r=>wall(r)===group);
+  if(group==='original')return roots.filter(r=>!r.kind);
   if(group==='band'||group==='shortFeed'){
    const band=group==='band',key=band?'band':'short';
    return roots.filter(r=>r[key]!=null).map(r=>({...r,tick:r[key],reference:band?'Band midpoint':'Short feed start'})).sort((a,b)=>a.tick-b.tick);
@@ -121,12 +200,21 @@
    if(a.hash==='#'+mode())a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
   });
   $('peakRanges').hidden=jets;
+  $('jetRanges').hidden=$('unsited').hidden=!jets;
+  if(jets){
+   $('wake').href=compareLink(146,246,[57,46,243],162);
+   $('unplaced').replaceChildren(...data.unplaced.map(r=>{
+    const p=document.createElement('p'),a=document.createElement('a');
+    a.textContent=r.name+' ↗';a.href=r.source;a.target='_blank';a.rel='noopener';
+    p.append(a,' · '+r.note);return p;
+   }));
+  }
   $('filterTitle').textContent=jets?'Positions':'Recording';
   opts($('group'),jets?jetGroups:[['all','All recordings'],...cameraGroups],q.get('group'));
   for(const key of ['from','to'])$(key).value=q.get(key)||'';
   $('record').textContent=jets?'Feature':'Recording';
   $('method').textContent=jets?
-   'Outlet positions are projected onto the 63.5 m wide faces. Principal outlets use the first fitted tip time. Window groups and west rows use model onset times. Stronger bands and short feeds reuse west outlets. Select those groups for their own timing. The 3D link advances estimates slightly so the emerging puff is visible. Some outlets may be hidden by dust.':
+   'The original outlets use the first fitted tip or model onset. The new patches use a reference frame. Select a patch to compare that frame or isolate the jets. Bands mark approximate search areas. Sources may describe the same feature. A blank time means the source gives no reliable timestamp. Time filters and time plots omit those entries.':
    'Each row identifies a bright exposure. Timings before zero mark changes in already lit windows. The survey includes glints from moving objects. Some recordings are available only in the local study. Depth is estimated from the model surface or a reference position. Two views can show the same highlight, including the linked peaks at 8.70 and 8.80 s. The 3D view follows the estimated sight line. The White flashes layer defaults to off with reduced motion.';
   update(q.get('id'),q.get('axis'));
  }
@@ -143,21 +231,24 @@
   records=source();
   const walls=jets&&!tracking;
   const axes=[['x','East–west (X)'],['y','North–south (Y)'],['time','Time (s)']];
-  if(walls)axes.unshift(['faces','Both façades']);
-  if(walls&&records.every(r=>r.west===records[0].west))axes.unshift(['face',records[0].west?'West face':'North face']);
+  if(walls)axes.unshift(['faces','Four façades']);
+  if(walls&&records.length&&records.every(r=>wall(r)===wall(records[0])))axes.unshift(['face',faceName[wall(records[0])]+' face']);
   opts($('axis'),axes,axis);
   $('caveat').textContent=jets?
-   (tracking?'Fitted tip positions along eight visible paths. Adjacent samples describe the same moving feature.':
-    'Estimated outlets for eight fitted paths and two groups of façade puffs. The footage cannot establish individual openings or gas composition.'):
+   (tracking?'Samples trace the estimated centre of a moving feature. Nearby cameras can share a sightline.':
+    'Points show model positions. Bars mark reported areas. Several entries may describe one release. The footage leaves individual openings, composition and cause uncertain.'):
    flashes.length+' brightness peaks across '+cameraGroups.length+' recordings. The images show changes in light. Their 3D positions are estimates and their cause is unknown.';
   const low=$('from').value||-50.27,high=$('to').value||120;
-  shown=records.filter(r=>+sec(r)>=+low&&+sec(r)<=+high);
-  const unit=jets?(tracking?'tip samples':'outlets'):'peaks';
+  const timed=$('axis').value==='time'||$('from').value!==''||$('to').value!=='';
+  shown=records.filter(r=>r.tick==null?!timed:+sec(r)>=+low&&+sec(r)<=+high);
+  for(const b of $('jetRanges').querySelectorAll('button'))b.setAttribute('aria-pressed',String(currentGroup()===b.dataset.group));
+  const unit=jets?(tracking?'tip samples':'positions'):'peaks';
   $('summary').textContent=shown.length+' of '+records.length+' '+unit;
   $('save').disabled=!shown.length;
-  choice=shown.find(r=>r.id===id)||shown.find(r=>jets?r.track==='westJet':r.tick===219&&r.group==='35')||shown[0];
-  const keys=jets?['North face','West face',...(tracking?[]:['Principal outlet'])]:['Dust or plume','Wall','Other depth'];
-  $('key').innerHTML=keys.map((k,i)=>'<span><i class="'+shapes[i]+'" style="background:'+colors[i]+'"></i>'+k+'</span>').join('')+
+  choice=shown.find(r=>r.id===id)||shown.find(r=>jets?r.id==='eastUpper':r.tick===219&&r.group==='35')||shown[0];
+  const keys=jets?['North outlet','West outlet','Principal outlet','Image estimate','NIST','Other survey','Upper plume']:['Dust or plume','Wall','Other depth'];
+  const categories=new Set(records.map(r=>r.category));
+  $('key').innerHTML=keys.map((k,i)=>categories.has(i)?'<span><i class="'+shapes[i]+'" style="background:'+colors[i]+'"></i>'+k+'</span>':'').join('')+
    '<span><i class="dot" style="outline:2px solid #ffc37a"></i>Selected</span>';
   const body=$('rows');
   const rows=shown.map((r,i)=>{
@@ -166,13 +257,15 @@
    button.textContent=sec(r);
    button.setAttribute('aria-label','Select '+label(r));
    tr.insertCell().append(button);
-   for(const value of [r.name,fixed(r.x),fixed(r.y),fixed(r.z),r.frame?'Frame '+r.frame+' · '+r.reference:r.reference])tr.insertCell().textContent=value;
+   const numeric=v=>fixed(v,r.kind&&!tracking?1:2);
+   for(const value of [r.kind?wall(r)+' · '+r.name:r.name,numeric(r.x),numeric(r.y),numeric(r.z),r.frame!=null?'Frame '+r.frame+' · '+r.reference:r.reference])tr.insertCell().textContent=value;
    return tr;
   });
   body.replaceChildren(...rows);
   draw();select(choice);
  }
  function viewLink(r){
+  if(jets&&r.kind)return surveyLink(r);
   const center=r.focus||[r.x,r.y,r.z];
   const az=jets?(r.west?-127:-34):Math.atan2(r.ray[0],r.ray[1])*180/Math.PI;
   const el=jets?-7:Math.asin(r.ray[2])*180/Math.PI;
@@ -183,8 +276,9 @@
  function select(r,scroll=true){
   choice=r;
   const index=shown.indexOf(r);
+  $('coordinates').textContent=jets&&r?.tip?'Nominal wall position':jets&&r?.span?'Area centre':tracking?'Tip position':'Selected position';
   $('prev').disabled=index<=0;$('next').disabled=index<0||index===shown.length-1;
-  $('open').hidden=!r;
+  $('open').hidden=!r;extraLinks(r);
   $('review').hidden=!r||jets;
   if(r&&!jets)$('review').hash='cam='+r.group+'&g='+r.frame;
   $('follow').hidden=!r?.track;
@@ -198,16 +292,16 @@
     const viewport=row.closest('.scroll'),top=row.getBoundingClientRect().top-viewport.getBoundingClientRect().top;
     if(top<42||top+row.offsetHeight>viewport.clientHeight)viewport.scrollTop+=top-viewport.clientHeight*.45;
    }
-   const notes=[r.reference,r.note];
-   if(jets){
+   const notes=jets&&r.kind?surveyNotes(r):[r.reference,r.note];
+   if(jets&&!r.kind){
     if(tracking)notes[0]='Fit — '+r.reference+' · '+(r.cameras?r.cameras.split(' ').map(data.name).join(', '):'interpolated');
     else notes.push(r.west?fixed(r.y+half,1)+' m north of SW corner':fixed(r.x+half,1)+' m east of NW corner');
     if(r.short!=null)notes.push('Short feed '+fixed(r.short/30)+' s');
     if(r.band!=null)notes.push('Band midpoint '+fixed(r.band/30)+' s');
-   }else notes[0]='Depth reference — '+r.reference;
+   }else if(!jets)notes[0]='Depth reference — '+r.reference;
    panel.replaceChildren();
    const time=document.createElement('strong'),info=document.createElement('div'),note=document.createElement('p'),coords=document.createElement('div');
-   time.textContent=sec(r)+' s';info.textContent=r.info;
+   time.textContent=when(r);info.textContent=r.info;
    note.textContent=notes.filter(Boolean).join(' · ');
    coords.className='coords';
    coords.innerHTML=['x','y','z'].map(k=>'<span><b>'+k.toUpperCase()+'</b> '+fixed(r[k],1)+' m</span>').join('');
@@ -218,34 +312,34 @@
  }
 
  // Elevation and plan use actual model metres. The unfolded axis runs
- // along the west face from SW to NW and then east along the north face.
+ // clockwise from the SW corner, with north, east and south unfolded.
  function plot(svg,plan){
   const width=svg.clientWidth,height=svg.clientHeight;
   const axis=plan?'plan':$('axis').value,faces=axis==='faces',time=axis==='time';
-  const single=axis==='face',west=single&&records[0].west;
+  const single=axis==='face';
   const compact=width<510;
   let x0=40,x1=width-16,y0=26,y1=height-39;
   if(plan){
    const span=Math.min(x1-x0,y1-y0);
    x0+=(x1-x0-span)/2;x1=x0+span;y1=y0+span;
   }
-  const extent=jets?[-70,70]:[-170,220];
+  const extent=jets?[-jetLimit,jetLimit]:[-170,220];
   // Fix the domain to the full track when the time range is narrowed.
-  const detail=!plan&&tracking&&currentGroup()!=='tips';
+  const detail=!plan&&tracking&&!['tips','tip-estimates'].includes(currentGroup());
   function bounds(get,pad){
    const vals=records.map(get);
    return [Math.min(...vals)-pad,Math.max(...vals)+pad];
   }
   // Expand a short interval so exposures a frame apart can be inspected.
-  const moments=!jets&&time&&shown.length?shown.map(r=>r.tick/30):null;
+  const moments=time&&shown.length?shown.map(r=>r.tick/30):null;
   const span=moments?Math.max(...moments)-Math.min(...moments):0;
   const pad=Math.max(.15,span*.055);
   const domain=moments?[Math.min(...moments)-pad,Math.max(...moments)+pad]:[-4,42];
-  const dx=plan?extent:detail?bounds(r=>time?r.tick/30:r[axis],time?.12:1):faces?[-63.5,63.5]:single?[0,63.5]:time?(jets?[0,11]:domain):axis==='y'?(jets?[-40,72]:[-120,210]):(jets?[-70,40]:extent);
-  const dy=plan?extent:detail?bounds(r=>r.z,1):jets?[170,340]:[0,410];
+  const dx=plan?extent:detail?bounds(r=>time?r.tick/30:r[axis],time?.12:1):faces?[0,254]:single?[0,63.5]:time?domain:jets?extent:axis==='y'?[-120,210]:extent;
+  const dy=plan?extent:detail?bounds(r=>r.z,1):jets?[128,402]:[0,410];
   const x=v=>x0+(v-dx[0])/(dx[1]-dx[0])*(x1-x0);
   const y=v=>y1-(v-dy[0])/(dy[1]-dy[0])*(y1-y0);
-  const X=r=>x(plan?r.x:faces?(r.west?r.y-half:r.x+half):single?(west?r.y:r.x)+half:time?r.tick/30:r[axis]);
+  const X=r=>x(plan?r.x:faces?onWallAxis(r):single?distanceAlong(r):time?r.tick/30:r[axis]);
   const Y=r=>y(plan?r.y:r.z);
   const out=[];
   const line=(a,b,c,d,attr='')=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" '+attr+'/>';
@@ -255,7 +349,7 @@
   if(!time){
    const l=faces||single?x0:x(-half),u=faces||single?x1:x(half),top=plan?y(half):y0,btm=plan?y(-half):y1;
    out.push('<rect class="building" x="'+l+'" y="'+top+'" width="'+(u-l)+'" height="'+(btm-top)+'"/>');
-   if(faces)out.push(line(x(0),y0,x(0),y1,'stroke="#87a7b5" stroke-width="2"'));
+   if(faces)for(const k of [63.5,127,190.5])out.push(line(x(k),y0,x(k),y1,'stroke="#87a7b5" stroke-width="2"'));
    if(plan)text(x(0),y(0)+4,'WTC 1','middle','caption');
   }
   function interval(range){
@@ -266,11 +360,12 @@
   const rise=plan?step:interval(dy);
   const grid=[];
   if(faces){
-   text(x(-half),16,'West face','middle','caption');text(x(half),16,'North face','middle','caption');
-   for(const [v,name] of [[-63.5,'SW'],[0,'NW'],[63.5,'NE']])text(x(v),y1+18,name);
-   if(!compact)for(const v of [-half,half]){
-    grid.push(line(x(v),y0,x(v),y1));text(x(v),y1+18,'31.75 m');
+   for(let k=0;k<4;k++){
+    const u=half+63.5*k;
+    text(x(u),16,faceName[walls[k]],'middle','caption');
+    if(!compact&&width>700)grid.push(line(x(u),y0,x(u),y1));
    }
+   ['SW','NW','NE','SE','SW'].forEach((c,i)=>text(x(i*63.5),y1+18,c));
   }else{
    for(let v=Math.ceil(dx[0]/step)*step;v<=dx[1];v+=step){
     grid.push(line(x(v),y0,x(v),y1));text(x(v),y1+17,+fixed(v));
@@ -281,7 +376,7 @@
   }
   const unit=plan?'Y (m)':'Z (m)';
   text(1,14,unit,'start','caption');
-  const distance=west?'North of SW corner (m)':'East of NW corner (m)';
+  const distance=single?directions[wall(records[0])]+' corner (m)':'';
   text((x0+x1)/2,height-3,faces?'Each face spans 63.5 m':single?distance:time?'Sequence time (s)':axis==='y'?'Y · north (m)':'X · east (m)','middle','caption');
   out.splice(time?0:1,0,'<g class="gridlines">'+grid.join('')+'</g>');
   if(tracking){
@@ -292,15 +387,20 @@
    }
    for(const points of lines.values())out.push('<polyline points="'+points.join(' ')+'" fill="none" stroke="#e1f3ef" stroke-width="1.2"/>');
   }
+  if(jets&&!tracking&&!time)for(const r of shown){
+   if(!r.span)continue;
+   const [p,q]=r.span.map(u=>({...r,...onWall(wall(r),u)}));
+   out.push(line(X(p),Y(p),X(q),Y(q),'stroke="'+colors[r.category]+'" stroke-width="3" opacity=".62" stroke-linecap="round"'));
+  }
   const marks=shown.map((r,i)=>({r,i,cx:X(r),cy:Y(r)}));
   positions.set(svg,{marks,x0,x1,y0,y1});
   const size=jets?(tracking?(detail?3.1:1.95):plan?2.4:Math.max(1.15,Math.min(3.25,(x1-x0)/(single?180:340)))):shown.length>400?(plan?1.65:2.35):plan?2.7:compact?3.2:4.3;
   for(const {r,cx,cy} of marks.slice().sort((a,b)=>a.r.category-b.r.category)){
-   const s=(r.category===2?size+(jets?1.55:.7):size)*(r.faint?.76:1);
+   const s=(r.category>=2?size+(jets?(r.category===3?2.1:1.55):.7):size)*(r.faint?.76:1);
    const attrs='fill="'+colors[r.category]+'" fill-opacity=".88" stroke="#15212b" stroke-width="'+(s<2.6?.45:.8)+'"';
-   out.push(r.category===0?'<circle cx="'+cx+'" cy="'+cy+'" r="'+s+'" '+attrs+'/>':
+   out.push(shapes[r.category]==='dot'?'<circle cx="'+cx+'" cy="'+cy+'" r="'+s+'" '+attrs+'/>':
     '<rect x="'+(cx-s)+'" y="'+(cy-s)+'" width="'+2*s+'" height="'+2*s+'" '+attrs+
-    (r.category===2?' transform="rotate(45 '+cx+' '+cy+')"':'')+'/>');
+    (shapes[r.category]==='diamond'?' transform="rotate(45 '+cx+' '+cy+')"':'')+'/>');
   }
   if(!shown.length)text((x0+x1)/2,(y0+y1)/2,'No matching positions','middle','caption');
   out.push('<g class="selection"></g><circle class="candidate" r="8" visibility="hidden"/>');
@@ -313,8 +413,16 @@
    const hit=marks.find(p=>p.r===choice),overlay=svg.querySelector('.selection');
    if(!hit){overlay.replaceChildren();continue}
    const {cx,cy}=hit;
+   const tip=svg===charts[1]&&choice.tip&&!tracking?choice.tip:null;
    overlay.innerHTML='<path class="cross" d="M'+x0+' '+cy+'H'+x1+'M'+cx+' '+y0+'V'+y1+'"/>'+
     '<circle class="picked" cx="'+cx+'" cy="'+cy+'" r="9"/>';
+   if(tip){
+    // A leader shows the separation of a nominal wall position and
+    // the estimated centre in the air, to scale in the plan.
+    const tx=cx+(tip[0]-choice.x)*(x1-x0)/(2*jetLimit),ty=cy-(tip[1]-choice.y)*(y1-y0)/(2*jetLimit);
+    overlay.innerHTML+='<path d="M'+cx+' '+cy+'L'+tx+' '+ty+'" stroke="#ffc37a" stroke-width="1.7"/>'+
+     '<circle cx="'+tx+'" cy="'+ty+'" r="3.5" fill="#ffc37a" stroke="#11252f"/>';
+   }
   }
  }
  function draw(){
@@ -353,8 +461,16 @@
  };
  $('prev').onclick=()=>select(shown[shown.indexOf(choice)-1]);
  $('next').onclick=()=>select(shown[shown.indexOf(choice)+1]);
- $('follow').onclick=()=>{location.hash='jets?group=tip-'+choice.track+'&axis=time'};
- $('axis').onchange=()=>{draw();remember()};
+ $('follow').onclick=()=>{
+  const id=choice.kind==='frame'?'&id='+choice.track+'-'+choice.tick:'';
+  location.hash='jets?group=tip-'+choice.track+'&axis=time'+id;
+ };
+ $('axis').onchange=()=>update(choice?.id,$('axis').value);
+ $('jetRanges').onclick=e=>{
+  const b=e.target.closest('button[data-group]');if(!b)return;
+  $('group').value=b.dataset.group;$('from').value=$('to').value='';
+  update();
+ };
  $('group').onchange=()=>update(null,jets&&$('axis').value!=='time'?null:$('axis').value);
  $('peakRanges').onclick=e=>{
   const b=e.target.closest('[data-range]');if(!b)return;
@@ -369,9 +485,11 @@
  };
  $('save').onclick=()=>{
   const cols=['type','label','seconds','estimated_x_m','estimated_y_m','estimated_z_m','reference','recording_ids','source_frame','short_feed_s','band_midpoint_s'];
-  const data=[cols,...shown.map(r=>[jets?(tracking?'tip':'outlet'):'peak',r.name,fixed(r.tick/30,5),
+  if(jets)cols.push('id','face','observation','timing','span_from_m','span_to_m','reference_recording','tip_x_m','tip_y_m','tip_z_m','source','notes');
+  const data=[cols,...shown.map(r=>[jets?(tracking?'tip':r.kind||'outlet'):'peak',r.name,r.tick==null?'':fixed(r.tick/30,5),
    fixed(r.x,4),fixed(r.y,4),fixed(r.z,4),r.reference,r.cameras,r.frame,
-   r.short==null?'':fixed(r.short/30,5),r.band==null?'':fixed(r.band/30,5)])];
+   r.short==null?'':fixed(r.short/30,5),r.band==null?'':fixed(r.band/30,5),
+   ...(jets?[r.id,wall(r),r.media,r.timing||(tracking?'Path sample':r.kind?'Reference frame':r.reference),r.span?.[0],r.span?.[1],r.camera,...(r.tip||['','','']),r.source,r.note]:[])])];
   const csv=data.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));

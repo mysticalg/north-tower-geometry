@@ -6,9 +6,9 @@
 <meta name="color-scheme" content="dark">
 <title>North Tower · Position plots</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="plots.css?v=arc111">
-<script defer src="field.js?v=arc27"></script>
-<script defer src="plots.js?v=arc121"></script>
+<link rel="stylesheet" href="plots.css?v=arc146">
+<script defer src="field.js?v=arc146"></script>
+<script defer src="plots.js?v=arc146"></script>
 </head>
 <body>
 <header>
@@ -34,6 +34,12 @@
     <button type="button" data-range="0,10">0–10 s</button>
     <button type="button" data-range="10.01,">After 10 s</button>
    </div>
+   <div id="jetRanges" hidden role="group" aria-label="Jet references">
+    <button type="button" data-group="frame">New patches</button>
+    <button type="button" data-group="nist">NIST</button>
+    <button type="button" data-group="survey">Other reports</button>
+    <a id="wake" target="_blank" rel="noopener">Wake · 8.20 s ↗</a>
+   </div>
    <output id="summary" aria-live="polite"></output>
   </form>
   <div class="grid">
@@ -49,13 +55,15 @@
    <aside>
     <section class="detail">
      <div class="line">
-      <h2>Selected position</h2>
+      <h2 id="coordinates">Selected position</h2>
       <div class="steps"><button id="prev" aria-label="Previous position">←</button><button id="next" aria-label="Next position">→</button></div>
      </div>
      <div id="selected" aria-live="polite"></div>
      <div class="actions">
       <a id="open" target="_blank" rel="noopener">View in 3D ↗</a>
       <a id="review" hidden target="_blank" rel="noopener" href="flash-review.html">Review frames ↗</a>
+      <a id="clear" hidden target="_blank" rel="noopener">Isolate jets ↗</a>
+      <a id="citation" hidden target="_blank" rel="noopener noreferrer"></a>
       <button id="follow" hidden>Plot tip path</button>
      </div>
     </section>
@@ -75,8 +83,12 @@
    </div>
   </section>
   <p class="notes" id="method"></p>
+  <details class="notes" id="unsited" hidden>
+   <summary>Reports without a firm position</summary>
+   <div id="unplaced"></div>
+  </details>
  </div>
- <footer>Source tables &nbsp; <a href="data/glints.csv" download>Flashes</a> · <a href="data/jets.csv" download>Jet paths</a> · <a href="data/windows.csv" download>Window groups</a> · <a href="data/corner-wave.csv" download>West wave</a></footer>
+ <footer>Source tables &nbsp; <a href="data/glints.csv" download>Flashes</a> · <a href="data/jets.csv" download>Jet paths</a> · <a href="data/windows.csv" download>Window groups</a> · <a href="data/corner-wave.csv" download>West wave</a> · <a href="data/jet-candidates.csv" download>New paths</a> · <a href="data/jet-observations.json" download>Source notes</a></footer>
 </main>
 </body>
 </html>

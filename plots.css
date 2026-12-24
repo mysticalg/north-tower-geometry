@@ -115,3 +115,17 @@ footer{padding-bottom:15px}
 #peakRanges button{padding:7px 9px;font-size:13px;flex:auto}
 
 #review{color:var(--mint);font-weight:600;align-self:center;text-underline-offset:4px}
+
+#jetRanges:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+#jetRanges button{padding:6px 9px;font-size:13px;min-height:36px}
+#jetRanges [aria-pressed=true]{color:var(--mint);background:#234345;border-color:#467a78}
+#jetRanges a{font-size:14px;padding:5px 4px}
+.actions{flex-wrap:wrap;align-items:center}
+.actions a{white-space:nowrap}
+#clear,#citation{padding:7px 1px}
+#unsited summary{color:var(--mint);cursor:pointer}
+#unsited p{margin:7px 0}
+@media (max-width:710px){
+ #jetRanges button{flex:auto;min-height:42px}
+ #jetRanges a{flex-basis:100%}
+}

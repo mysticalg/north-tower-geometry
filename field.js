@@ -1595,6 +1595,59 @@ function vents(n){
  }
 }
 
+// Surveyed contrast patches. The numbers describe a moving highlight,
+// not a measured window. Release only into the detailed façade volume.
+// Outward travel, cross-flow and the connection back to the wall are
+// inferred, including the short roll-off after the last visible tip.
+function supplementaryJets(n){
+ if(!shape.showCandidates||!shape.jetTraces)return;
+ for(const {face,u,z,path} of shape.jetTraces){
+  const first=path[0][0],last=path.at(-1)[0];
+  if(n<=first||n>=last+16)continue;
+  const east=face==='E',age=n-first,tail=Math.max(0,n-last);
+  const stage=Math.min(n,last);
+  let i=1;
+  while(i<path.length-1&&path[i][0]<stage)i++;
+  const a=path[i-1],b=path[i];
+  const f=(stage-a[0])/(b[0]-a[0]);
+  const end=b.slice(1,4).map((v,j)=>a[j+1]+(v-a[j+1])*f);
+  const outward=east?0:1,across=1-outward;
+  const span=last-path[Math.max(0,path.length-6)][0];
+  const speed=(path.at(-1)[outward+1]-path[Math.max(0,path.length-6)][outward+1])/span;
+  end[outward]+=speed*tail*(1.-.022*tail);
+  end[2]-=.008*tail*tail;
+  const weight=1.-smooth01(tail/16);
+  const radius=(a[4]+(b[4]-a[4])*f)*weight*(1.+.024*tail);
+  const length=end[outward]-31.58;
+  const loose=smooth01((n-last+9)/23);
+  const phase=.112*age+.59*u+.031*z;
+  const steps=Math.max(5,Math.ceil(length/.41)),line=[];
+  for(let k=0;k<=steps;k++){
+   const s=loose+(1.-loose)*k/steps;
+   const t=s*(1.-s),turn=phase-4.9*s;
+   const shift=u+(end[across]-u)*s+radius*t*.67*Math.sin(turn);
+   const h=z+(end[2]-z)*s+radius*t*(.68+.57*Math.cos(turn));
+   const run=31.58+s*length,arm=east?run:shift,side=east?shift:run;
+   const r=radius*(.19+.29*s+.36*smooth01((s-.54)/.39)+.1*Math.sin(2.*turn)+.055*Math.cos(3.8*turn+phase));
+   puff(arm,side,h,r,line);
+  }
+  // Three uneven rolls fold back around the advancing edge. Give each
+  // its own phase so two adjacent crests do not appear as identical jets.
+  for(let k=0;k<3;k++){
+   const p=end.slice();
+   const angle=k*2.23+u+.28*phase;
+   const turn=phase+k*1.71+Math.sin(phase*.31);
+   p[across]+=radius*(.7+.23*Math.cos(turn))*Math.cos(angle);
+   p[outward]-=radius*(.46+.57*Math.cos(turn));
+   p[2]+=radius*(.08+.82*Math.sin(angle)+.22*Math.sin(turn));
+   puff(...p,radius*(.58+.17*Math.sin(turn)));
+   p[outward]-=.67*radius;
+   p[2]+=.19*radius*Math.sin(turn);
+   puff(...p,radius*(.28+.13*Math.sin(turn+.63)));
+  }
+ }
+}
+
 function jets(n){
  vents(n);
  if(!flow)return;
@@ -1760,6 +1813,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
  if(!emit)volume.fill(255)
  if(mode===2&&!original){
   jets(frame);
+  supplementaryJets(frame);
   return volume
  }
  if(t>=1.22&&frame<=(original?604:824)){

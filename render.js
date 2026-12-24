@@ -50,6 +50,60 @@ const bakeMediumGL=`
 uniform vec3 turnOrigin,turnLong,turnCross;
 uniform vec2 turnSlopes;
 uniform sampler3D releaseGrid;
+// Bright edge above the outer rail of A in the northeast recordings.
+// The paired centres follow the same falling frame. Shape the cross-
+// section once in world space, before integration and depth testing.
+uniform vec4 railSamples[21]; // inner XY, outer XY, every 6 m above the rail
+uniform vec2 railBase;        // rail height, support
+float railSection(vec3 p,float d,out vec2 light){
+ light=vec2(0.);
+ float h=p.z-railBase.x;
+ if(railBase.y<=0.||h<=0.||h>=120.||p.x<14.||p.x>126.||p.y<14.||p.y>124.)return d;
+ float u=h/6.;
+ int i=min(19,int(floor(u)));
+ vec4 xy=mix(railSamples[i],railSamples[i+1],fract(u));
+ vec2 right=p.xy-xy.xy,left=p.xy-xy.zw;
+ vec2 outward=vec2(.567,.824);
+ vec2 q=.5*(right+left);
+ float across=dot(q,vec2(outward.y,-outward.x));
+ float along=dot(q,outward);
+ if(abs(across)>31.||along< -22.||along>59.)return d;
+ float rise=smoothstep(0.,9.,h);
+ float plume=railBase.y*rise*(1.-smoothstep(83.,120.,h));
+ plume*=1.-smoothstep(302.,339.,p.z);
+ if(plume<.001)return d;
+ // Young dust clings to the actual end. Above it two thinner lit
+ // borders break into separate rolls. The scallops descend more
+ // slowly than the rail, as seen on the broken inner edge.
+ vec3 material=vec3(p.xy,p.z+tick*.68);
+ float swirl=roll(material*.32)+.43*noise1(material*.75);
+ float ripple=.78*roll(material*.59)+.34*noise1(material*1.16);
+ float twist=sin(material.z*.39+sin(material.z*.45)+.21*right.x+.29*right.y+2.74*swirl);
+ float spread=smoothstep(3.,64.,h);
+ float radius=1.86+3.07*spread+swirl*2.05+ripple*1.35;
+ float finger=length(left)-max(1.36,radius);
+ float curls=length(right)-(1.5+2.4*spread+1.21*twist+2.05*swirl+1.27*ripple);
+ float inner=smoothstep(8.,32.,h);
+ float exposed=min(finger,curls+9.*(1.-inner));
+ // Restrict the broad, previously inferred infill to the trailing side
+ // of the section. A low saddle of suspended dust bridges the two edges.
+ float extent=smoothstep(-16.,-4.,along)*(1.-smoothstep(31.,59.,along));
+ extent*=1.-smoothstep(10.,27.,abs(across)+2.*swirl);
+ float shoulder=along+3.2-2.84*swirl+1.37*twist;
+ float bank=max(d,shoulder);
+ float veil=length(q*vec2(.72,.83)+outward*6.4)-5.6-2.33*spread-1.68*swirl;
+ float core=min(bank,min(veil,exposed));
+ d=mix(d,min(9.85,core),plume*max(extent,1.-smoothstep(1.,6.,exposed)));
+ // In the recording the outward shoulder is sunlit all the way down
+ // to the falling end. Smaller broken patches lie alongside it.
+ float side=1.-smoothstep(-.5,2.8,finger);
+ float other=(1.-smoothstep(-.5,2.1,curls))*inner*max(0.,.34+.32*twist+.24*swirl);
+ float direct=clamp(.76+.071*left.x+.28*swirl+.21*ripple,.27,1.);
+ light.x=plume*max(side*direct,other);
+ light.y=plume*max(side,other);
+ return d;
+}
+
 // Resolve the early, north-facing folds in the same density field as
 // the later curtain. These limits travel with the leading and trailing
 // edges. None of the camera transforms enter the density estimate.
@@ -132,6 +186,8 @@ void main(){
  // The calibrated sections give a spatial falloff, never a visible
  // intersection. They are converted into optical depth on the view ray.
  float d=rolledBank(p,curtain(p),true);
+ vec2 exposureA;
+ d=railSection(p,d,exposureA);
  // The suspended atlas uses a saturated +9.9 m value for empty space.
  // Preserve that empty state as the late volume grows coarser.
  if(tick>304.){
@@ -187,6 +243,8 @@ void main(){
   bounce*=1.-.87*cover;
   skyFill*=1.-.86*cover;
  }
+ light=mix(light,1.16,exposureA.x);
+ bounce=max(bounce,.92*exposureA.y);
  color=vec4(clamp(d*.05/spread+.5,0.,1.),sqrt(light),bounce,skyFill);
 }`;
 const sampleVolume=`
@@ -1351,7 +1409,16 @@ float jetDistance(vec3 p){
  if(max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5))>.495)return 4.;
  return (field(uvw,jetGrid,jetsA,jetsB)*255.-128.)*(2.65/34.);
 }
+// In the added east and low north regions the eight earlier head
+// velocities do not apply. Use a short local advection at the cap.
+bool eastPatch(vec3 p){return p.x>30.&&p.y<.0;}
 float spray(vec3 p,float base){
+ if(eastPatch(p)||p.z<167.){
+  vec3 drift=eastPatch(p)?vec3(7.3,.25,.8):vec3(0.,9.1,-2.9);
+  vec3 body=(p-drift*t)*1.72;
+  float curl=1.15*roll(body)+.54*noise1(body*2.37)+.33*billow(body.zxy*4.13);
+  return base-curl*smoothstep(.18,2.7,block(p.xy))-.054;
+ }
  bool west=p.x< -29.&&p.y<32.;
  bool late=tick>188.||(tick>143.&&west&&p.y< -8.);
  vec3 flow=late?(west?vec3(-22.7,.19,-5.81):vec3(-4.,13.2,-4.6)):west?vec3(-15.7,1.22,-6.5):vec3(.44,16.,-8.1);
@@ -1382,6 +1449,8 @@ float spray(vec3 p,float base){
 float shutter(vec3 p,vec3 front,float center,float feather){
  if(jetExposure<=0.)return 1.-smoothstep(-feather,feather,center);
  vec4 velocity=jetVelocity[jetId(p)];
+ if(eastPatch(p))velocity.xyz=vec3(.243,.008,.027);
+ if(p.z<167.)velocity.xyz=vec3(0.,.303,-.097);
  if(tick>143.&&p.x< -31.4&&p.y< -8.)velocity.xyz=vec3(-2.79,-.093,-.14);
  vec3 blur=velocity.xyz-front*dot(velocity.xyz,front);
  vec3 dx=blur*jetExposure*.39*smoothstep(.25,4.,block(p.xy));
@@ -1473,13 +1542,14 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    float opening=smoothstep(.45,12.,-p.x-31.75);
    float feed=mix(.43,(flags&8)!=0?.172:.129,opening);
    density*=mix(1.,feed,ribbon)+lobe*.85;
+   if(eastPatch(p)||p.z<167.)density*=.53-.20*smoothstep(4.,24.,block(p.xy));
    density*=mix(1.,westDensity*(.31+.32*head)*(1.+.78*eddy),plume);
    float alpha=1.-exp(-min(ds,s-farS)*density);
    float q=(1.-weight)*alpha;
    float a=jetDistance(p+.69*sun);
    float b=jetDistance(p+1.73*sun);
    float soft=clamp(.54*(a-d)+.17*(b-d)+.34,0.,1.);
-   float primary=latePuff(p);
+   float primary=(eastPatch(p)||p.z<167.)?.86:latePuff(p);
    float rib=.87+.28*billow((p-vec3(1.,8.,-3.)*t)*4.14);
    float scatter=(.43+.59*soft+.53*(d-edge))*(.57+.41*primary)*rib;
    vec3 tint=mix(vec3(.77,.75,.71),vec3(1.,.94,.84),soft);
@@ -1493,6 +1563,10 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    mist+=.077*dustFill*lobe*(.81+.23*soft+.53*(d-edge));
    if(ribbon>.02)mist*=1.04+.73*roll(p*.71+vec3(tick*.43,0.,0.))+.51*noise1(p*1.85+vec3(.88*tick,0.,0.));
    vec3 shade=mix(tint*scatter,.44*dustFill*(.71+.44*soft+.31*(d-edge)+.13*head+.41*eddy),plume);
+   if(eastPatch(p)||p.z<167.){
+    float rim=.43*smoothstep(-.46,.78,d-edge)+.64*soft;
+    shade*=vec3(.96,1.,1.07)*(.93+.34*rim);
+   }
    light+=q*mix(shade,mist,ribbon);
    first+=s*q;
    weight+=q;
@@ -3139,7 +3213,48 @@ void main(){
  // A small edge first draws a narrow streak. The slower, widening part
  // curls away from the falling end and breaks into rounder eddies.
  const center=[0,0,0],direction=[0,0,0];
- function shed(t,track){
+ // A's original fill and its resolved bright margins describe the same
+ // dust. Shift the fine material from the generic fan to these margins.
+ // Sample by the time of release so the eddies travel with the fall.
+ function fan(t,rail){
+  const {xy,z,gain}=rail;
+  const pt=[0,0,0],up=[0,0,0];
+  const top=Math.floor(t);
+  for(let j=top;j>t-112;j--){
+   const age=t-j;
+   const h=age*(1.18-.0015*age);
+   if(h>119.9)break;
+   const k=4*Math.min(19,Math.floor(h/6)),f=h/6-k/4;
+   const start=smooth01(h/5),s=smooth01(h/56);
+   const leading=gain*start*(1.-smooth01((h-78)/42))*(1.-smooth01((z+h-301)/38));
+   if(leading<.001)continue;
+   for(let i=0;i<2;i++){
+    const b=k+2*i;
+    const x=xy[b+4]-xy[b],y=xy[b+5]-xy[b+1];
+    const mag=1./Math.max(6,Math.hypot(x,y,6));
+    up[0]=x*mag;up[1]=y*mag;up[2]=6*mag;
+    const phase=j*.36+Math.sin(.156*j)+i*4.7;
+    const spin=phase+.068*age+.79*Math.sin(j*.51);
+    const curl=Math.cos(spin),wave=Math.sin(spin*1.64);
+    const width=start*(1.91+2.77*s);
+    const puff=.53+.32*Math.sin(phase*.82)+.19*wave;
+    const r=i?1.04+width*(.41+.16*wave+.13*curl):1.5+width*(.205+.44*puff);
+    const material=i?.44+.09*curl:smooth01((h-8)/16)*(.03+.87*puff*puff);
+    const mass=leading*material*(1.-.47*s);
+    if(mass<.003)continue;
+    pt[0]=xy[b]+f*x+width*(.44+.25*curl);
+    pt[1]=xy[b+1]+f*y+width*(.68+.35*wave);
+    pt[2]=z+h+.49*width*wave;
+    const light=i?1.27+.27*curl-.13*s:.43+.98*puff;
+    deposit(pt,up,r,r*(i?1.67-.56*s:1.09),mass,age/30,j*.275+3*i,light);
+    // The thin, steam-like edge breaks into shorter, uneven turrets.
+    pt[0]+=r*(.77+.34*wave);pt[1]+=r*(.33+.53*curl);
+    pt[2]+=.33*r*curl;
+    deposit(pt,up,.63*r,r*(1.71-.86*s),mass*.83,age/30,j*.34+6*i,light*1.08)
+   }
+  }
+ }
+ function shed(t,track,rail){
   const {start,fragment}=track;
   if(t<start)return;
   const lifetime=fragment?46:74;
@@ -3154,7 +3269,7 @@ void main(){
    const film=fade*smooth01((dt+.02)/.078)/(.81+.52*dt+.59*dd);
    for(const b of history){
     const {a,v,flow,strength,light,lane,radial,fall}=b;
-    const tau=strength*film*(track.i===13?1.-.7*smooth01((dt-.44)/1.5):1.);
+    const tau=strength*film*(track.i===0?1.-.977*rail.gain:1.)*(track.i===13?1.-.7*smooth01((dt-.44)/1.5):1.);
     if(tau<.003)continue;
     const side=lane.side;
     const curvature=side*dt*(2.12+b.turn)+b.baseAngle;
@@ -3201,12 +3316,13 @@ void main(){
    }
   }
  }
- return function draw(opts,use,depthBuffer,pitch,dim,tiles,origin){
+ return function draw(opts,use,depthBuffer,pitch,dim,tiles,origin,rail){
   const {axes,t}=opts;
   if(opts.isolated||opts.original||t<=78||t>=675)return;
   count=0;eye=[axes[2],axes[5],axes[8]];
   if(opts.trails&&opts.showHeads){
-   if(t>121)for(const track of tracks)shed(t,track);
+   if(rail.gain>0)fan(t,rail);
+   if(t>121)for(const track of tracks)shed(t,track,rail);
    if(opts.windows&&!opts.hideJets)facade.trail(t,deposit)
   }
   if(opts.windows&&!opts.hideJets)facade.breathe(t,deposit);
@@ -3527,13 +3643,15 @@ function prepareWakes(scene,parts){
  }
 }
 function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
- const box=small?[-20,22,175,116]:[0,0,-7.95,413.4];
+ // The old atlas cut off at X +38 m and Z 175 m. Extend it by
+ // whole cells, keeping the old pitch and west/north lattice points.
+ const box=small?[-5.5,14.75,131.5,145]:[0,0,-7.95,413.4];
  const pad=small?4.5:9.98;
  const unit=small?8:2;
  const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
- const fine=max>=5928&&!(navigator.deviceMemory<=3);
- const dim=small?(fine?256:144):(fine?312:156);
- const depth=small?(fine?400:225):(fine?328:164),cols=Math.ceil(Math.sqrt(depth)),rows=Math.ceil(depth/cols);
+ const fine=max>=(small?7040:5928)&&!(navigator.deviceMemory<=3);
+ const dim=small?(fine?320:180):(fine?312:156);
+ const depth=small?(fine?464:261):(fine?328:164),cols=Math.ceil(Math.sqrt(depth)),rows=Math.ceil(depth/cols);
  const w=dim*cols,h=dim*rows;
  const normal={dim,depth,cols,rows,box,pad,pitch:box[3]/dim};
  const [vao,instance]=setupBuffer([4,1,4]),fb=gl.createFramebuffer(),slices=[];
@@ -3573,7 +3691,7 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  });
  function upload(n,mode=0,original=false){
   const slot=n%2;
-  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0))*2048;
+  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0)+(small&&scene.showCandidates?12:0))*2048;
 
   if(keys[slot]===key)return;
   if(small){
@@ -3968,13 +4086,50 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  gl.uniform1i(bake.loc.sections,4);gl.uniform1i(bake.loc.outflow,5);
  gl.uniform4f(bake.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
  const northBank=releaseField(gl,bake);
+ // The long section uses height relative to the moving top of the outer
+ // crosspiece. Interpolate on the study clock, including fractional frames.
+ const railValues=new Float32Array(84),rail={xy:railValues,z:0,gain:0};
+ function setRail(t){
+  const curve=data.edgeWake;
+  const u=bake.loc;
+  if(!curve||t<=curve.start||t>=386){
+   rail.gain=0;gl.uniform2f(u.railBase,0,0);return;
+  }
+  const {start,every,positions}=curve;
+  const last=positions.length-1,end=start+every*last;
+  const j=Math.min(last,(t-start)/every),k=Math.min(last-1,Math.floor(j)),a=positions[k],b=positions[k+1];
+  for(let i=0;i<railValues.length;i++)railValues[i]=a[i]+(b[i]-a[i])*(j-k);
+  const pose=FieldParts.panelPose(data.parts,t,0)[0];
+  const z=pose[2]+pose[5];
+  // Behind the foreground roofs continue with the panel. Older dust
+  // lags the acceleration and joins the spreading ground cloud.
+  if(t>end){
+   const old=read(data.parts,end,0)[0];
+   const drop=old[2]+old[5]-z;
+   for(let k=0;k<=20;k++){
+    const w=smooth01(k/17),v=Math.max(0,k-drop*w*.121);
+    const l=Math.floor(v),f=v-l;
+    for(let c=0;c<4;c++){
+     const i=c%2,scale=c<2?.33:1;
+     const tip=pose[i]+pose[i+3]*scale;
+     const shift=tip-old[i]-old[i+3]*scale;
+     const lag=b[l*4+c]*(1.-f)+b[Math.min(20,l+1)*4+c]*f;
+     railValues[4*k+c]=k?lag+shift*(1.-w)+w*(i?-.053:.084)*(t-end):tip;
+    }
+   }
+  }
+  const gain=smooth01((t-start)/24)*(1.-smooth01((t-325)/61));
+  rail.z=z;rail.gain=gain;
+  gl.uniform2f(u.railBase,z,gain);
+  gl.uniform4fv(u['railSamples[0]'],railValues)
+ }
  function depositDust(t,pitch,origin){
   if(t===fogTime)return;
   gl.bindFramebuffer(gl.FRAMEBUFFER,fogBuffer);
   gl.viewport(0,0,atlasSize,atlasSize);
   gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
   gl.useProgram(bake.p);
-  northBank(t);
+  northBank(t);setRail(t);
   gl.uniform4f(bake.loc.lattice,resolution,tiles,pitch,origin);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.DITHER);
@@ -4056,6 +4211,7 @@ function registerRim(t,u){
  const speeds=new Float32Array(32);
 
  data.scene.windows=data.windows;
+ data.scene.jetTraces=(data.jetObservations?.records||[]).filter(r=>r.path);
  const tracks=['eastLobe','westLobe','short','high','low','north','northJet'].map(k=>data.parts.jets[k]).concat(data.windows.westJet);
  function wallDust(u,opts,active,a,b){
   const {t,flags}=opts;
@@ -4208,7 +4364,7 @@ function registerRim(t,u){
   };
   const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
   const sampled=Math.min(1042,t),a=Math.floor(sampled),b=Math.min(a+1,1042),frac=sampled-a;
-  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>88&&t<315;
+  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>54&&t<373;
   let banksVisible=canScatter&&!opts.original&&(flags&10)===2&&t>=37;
   const expansion=smooth01((t-421.)/469.);
   const driftScale=1.-Math.exp(-Math.max(0,t-1042.)/1860.);
@@ -4235,6 +4391,7 @@ function registerRim(t,u){
    }
    if(fineJets){
     data.scene.showWindows=opts.windows!==false;
+    data.scene.showCandidates=!!opts.candidates;
     jets.upload(a,2);
     if(tween)jets.upload(b,2)
    }
@@ -4491,7 +4648,7 @@ function registerRim(t,u){
    gl.uniform1i(u.followSteel,opts.through?1:0);
    gl.uniform1i(u.windowEdge,opts.windows&&!opts.hideJets?1:0);
    composite();
-   fineWakes(opts,use,back[1],pitch,resolution,tiles,origin);
+   fineWakes(opts,use,back[1],pitch,resolution,tiles,origin,rail);
    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,planes[0]);
    gl.depthFunc(gl.LEQUAL);
   }

@@ -40,7 +40,7 @@ const pages=[
    ['North · floor 92',-85,-7,-7,51,0,351],['West · floor 104',-528,-77,-8,59,0,381],
    ['South · fires',-270,172,-7,81,0,365],['East · floor 98',-71,103,-5,76,0,372],
    ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353]],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['candidates','Additional estimates','#e6c284'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -66,7 +66,7 @@ const pages=[
    ['Last descent',978,-13.73,-7.79,145,0,212],['Settled members',1190,27,42,126,0,14]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0']]}
 ];
-const prefs={fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,candidates:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=1,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
@@ -93,7 +93,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=path==='fires.json'?'arc119':path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
+ const version=path==='edge-wake.json'||path==='jet-observations.json'?'arc146':path==='fires.json'?'arc119':path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
@@ -118,7 +118,7 @@ function parseMotion(bytes){
 async function boot(){
  try{
   const prepared=Graphics.prepare(world);
-  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire,smallParts,light,windows,fires]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true),asset('fragments.json',true),asset('light.deflate'),asset('windows.json',true),asset('fires.json',true)]);
+  const [scene,parts,steel,profiles,ridges,hanging,cameras,crown,outflow,ground,spire,smallParts,light,windows,fires,edgeWake,jetObservations]=await Promise.all([asset('scene.json',true),asset('debris.json',true),asset('remnants.json',true),asset('profiles.bin'),asset('ridges.bin'),asset('hanging.bin'),asset('cameras.json',true).catch(()=>null),asset('crown.bin'),asset('outflow.bin'),asset('fronts.json',true),asset('spire.json',true),asset('fragments.json',true),asset('light.deflate'),asset('windows.json',true),asset('fires.json',true),asset('edge-wake.json',true),asset('jet-observations.json',true)]);
   FieldParts.addLip(parts);
   scene.fork=ground.fork;scene.counterArc=ground.counterArc;
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
@@ -126,7 +126,7 @@ async function boot(){
   const north=smallParts.filter(p=>p.north);
   const northSpan=[Math.min(...north.map(p=>p.start)),Math.max(...north.map(p=>p.end))];
   const earlySpan=[Math.min(...earlyPieces.map(p=>p.start)),Math.max(...earlyPieces.map(p=>p.end))];
-  d={scene,parts,smallParts,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,light,windows,fires,spire:Spire.decode(spire)};credits();
+  d={scene,parts,smallParts,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,light,windows,fires,edgeWake,jetObservations,spire:Spire.decode(spire)};credits();
   // Fetch optional layers while the GPU works. A missing layer must
   // neither block the first frame nor switch off a preference too early.
   const tracks=asset('motion.deflate').then(parseMotion).catch(()=>null);
@@ -743,7 +743,7 @@ function labelAt(pos,col,s,dx,dy,marker=true){
  ctx.beginPath();ctx.roundRect(u-w/2,v-11,w,22,5);ctx.fillStyle='#0b171ff0';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle=col;ctx.fillText(s,u,v+.6)
 }
-const jetTime=()=>originalCloud?t>=134&&t<213:t>=88&&t<315;
+const jetTime=()=>originalCloud?t>=134&&t<213:t>54&&t<373;
 const studyingJets=()=>!originalCloud&&view===0&&prefs.jets&&((chapter===1||chapter===14||chapter===18)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
 const jetLabels=[
  ['eastLobe','Front 1',-83,-30],['westLobe','Front 2',-71,33],
@@ -1117,7 +1117,7 @@ function render(){
   carryMast:view===0&&prefs.tower&&prefs.inferred&&!originalCloud&&t>d.scene.mast.length-1,
   trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints,faint:prefs.faint,allAngles:prefs.allAngles,pixelRatio:world.height/Math.max(1,H),
   recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
-  windows:view===0&&prefs.windows,
+  windows:view===0&&prefs.windows,candidates:view===0&&prefs.candidates,
   fires:view===0&&!originalCloud&&prefs.fires&&prefs.tower,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*Math.min(1,rate):0,
   marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil:view===0&&prefs.remains,precise:!running});
@@ -1177,6 +1177,26 @@ function controls(){
  $('reset').onclick=()=>{const [,,a,e,r,p,h]=shot();az=a;elev=e;span=picked?clamp(picked.length*3.35,10,21):r;pan=p;z=h;fixedCamera=null;invalidate()};
 }
 
+// A plot link names a point in world space. Intersect the corresponding
+// camera ray with the pan plane of the current shot, then let Follow,
+// zoom and the existing share controls work normally.
+function aimComparison(q){
+ if(view!==0||chapter!==2||!Comparison.enabled||freeOrbit||!q.has('aim'))return;
+ const v=q.get('aim').split(',').map(Number);
+ if(v.length!==4||!v.every(Number.isFinite))return;
+ const {target}=fitCamera(),axis=Comparison.ensure()?.axis;
+ if(!axis)return;
+ const [right,,front]=cameraAxes(axis[0],axis[1]);
+ const eye=plus(axis.slice(3),front,axis[2]);
+ const ray=sub(v.slice(0,3),eye),normal=[front[0],front[1],0];
+ const distance=dot(ray,normal);
+ if(Math.abs(distance)<1)return;
+ const point=plus(eye,ray,dot(sub(target,eye),normal)/distance);
+ pan=clamp(pan+dot(sub(point,target),right),-1720,1720);
+ z=clamp(z+point[2]-target[2],-580,1390);
+ span=clamp(span*v[3]/displayedCamera.size,5,2350);
+}
+
 function restore(){
  const q=new URLSearchParams(location.hash.slice(1));
  const renderMode=q.get('quality');
@@ -1209,7 +1229,7 @@ function restore(){
     size:clamp(f[3],4,3400),lens:[clamp(f[4],-2,2),clamp(f[5],-2,2),clamp(f[6],0,.004)]};
   }
  }
- Comparison.restore(q);cameraUI();panel();transport();
+ Comparison.restore(q);aimComparison(q);cameraUI();panel();transport();
 }
 async function share(){
  const q=new URLSearchParams({view,shot:chapter,t:Math.round(t),az:az.toFixed(1),el:elev.toFixed(1),s:span.toFixed(1),p:pan.toFixed(1),z:z.toFixed(1),speed:rate,loop:+loop});
