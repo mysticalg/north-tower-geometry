@@ -41,6 +41,29 @@ const reference=sample(203,true);
 assert(reference.some(([p,v,r,l,m])=>p[0]<-34&&l>r*4&&m>.3&&v[0]<-.92));
 for(let n=78;n<=428;n+=2)sample(n);
 assert.deepEqual(sample(203,true),reference);
+// The secondary east patches must disappear when estimates are off.
+// Their fringe and the primary streams must also agree across seeks.
+const tracks=JSON.parse(read('data/debris.json')).jets;
+const extras=JSON.parse(read('data/jet-observations.json')).records.filter(r=>r.path);
+function streams(n,estimates){
+ const list=[];
+ front.early(n,(p,v,r,l,mass,age,seed,light)=>{
+  assert([...p,...v,r,l,mass,age,seed,light].every(Number.isFinite));
+  assert(Math.abs(Math.hypot(...v)-1)<1e-6&&r>0&&l>=0&&mass>=0);
+  list.push([p,v,r,l,mass])
+ },tracks,estimates&&extras);
+ return list
+}
+const early=streams(96,true);
+assert(early.some(([p,v,r,l])=>p[0]>33&&v[0]>.9&&l>2*r));
+assert(streams(117,false).some(([p,v])=>p[0]<-32&&v[0]<-.92));
+for(let t=54;t<=172;t+=.5){
+ const all=streams(t,true),observed=streams(t,false);
+ assert.deepEqual(all.slice(0,observed.length),observed);
+ assert(all.slice(observed.length).every(([p])=>p[0]>29));
+}
+assert.deepEqual(streams(96,true),early);
+assert.equal(streams(172,true).length,0);
 // Leave at least a third of the shared fine-wake buffer for other parts.
 assert(peak<32768*2/3);
 console.log(lingering+' rows with residual dust, peak '+peak+' window parcels, repeat seek matched');

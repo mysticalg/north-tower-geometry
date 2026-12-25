@@ -777,6 +777,26 @@ function tumblingCenter(n){
          353.67123-6.64405*t-6.72289*h-1.1*(1.-Math.exp(-6.*out))];
 }
 
+// The visible fringe and the denser jet use one interpolated centre.
+// Widths are rendering estimates. No change to measured positions or times.
+function extraJetAt(n,face,path){
+ const first=path[0][0],last=path.at(-1)[0];
+ if(n<=first||n>=last+16)return;
+ const eastWest=face==='E'||face==='W',sign=face==='S'||face==='W'?-1:1;
+ const age=n-first,tail=Math.max(0,n-last),stage=Math.min(n,last);
+ let i=1;
+ while(i<path.length-1&&path[i][0]<stage)i++;
+ const a=path[i-1],b=path[i],f=(stage-a[0])/(b[0]-a[0]);
+ const end=b.slice(1,4).map((v,j)=>a[j+1]+(v-a[j+1])*f);
+ const outward=eastWest?0:1,across=1-outward;
+ const before=path[Math.max(0,path.length-6)];
+ const speed=(path.at(-1)[outward+1]-before[outward+1])/(last-before[0]);
+ end[outward]+=speed*tail*(1.-.022*tail);
+ end[2]-=.008*tail*tail;
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3.-2.*x);
+ const radius=(a[4]+(b[4]-a[4])*f)*(1.-ease(tail/16))*(1.+.024*tail);
+ return {eastWest,sign,age,end,across,outward,radius,length:sign*end[outward]-31.58,loose:ease((n-last+9)/23)}
+}
 function makeField(shape, ridgeFit, refinement=1, emit=null, diffuse=null) {
 const NX=156*refinement, NZ=164*refinement, pitch=2.65/refinement, rad=Math.PI/180, mod=v=>(v+3600)%360, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 let volume,frameIndex=0,gridScale=1,emittingFall=false,fallingBy=0,expansion=1;
@@ -1546,6 +1566,15 @@ function puff(x,y,z,r,previous=null,bank=!freeTip){
    r-=Math.min(r*.24,.16*rise);
   }
  }
+ // Leave the lower outline of the west overhang above the first
+ // short and high streams. The outboard head remains below the shade.
+ if(bodyFit&&bank&&frameIndex>84&&frameIndex<157&&x-r< -26&&z-r<339&&z+r>305){
+  const phase=smooth01((frameIndex-84)/23)*(1.-smooth01((frameIndex-128)/29));
+  const corner=smooth01((-x+r-26)/14)*smooth01((y+r-3)/17)*(1.-smooth01((y-r-32)/14));
+  const edge=329.-.38*(frameIndex-117);
+  const rise=Math.min(8.,excess(edge-z+r,4.))*phase*corner;
+  z+=.83*rise;r-=Math.min(.13*r,.17*rise)
+ }
  if(crestLag&&!freeTip&&z+r>347.&&y+r>18.){
   const high=smooth01((z+r-347.)/26.)*smooth01((y+r-18.)/19.);
   const north=1.-smooth01((Math.abs(x)-18.)/26.);
@@ -1985,25 +2014,9 @@ function supplementaryJets(n){
  if(!(shape.showCandidates||shape.showSouthTest)||!shape.jetTraces)return;
  for(const {id,face,u,z,path,tentative} of shape.jetTraces){
   if(!(tentative?shape.showSouthTest:shape.showCandidates))continue;
-  const first=path[0][0],last=path.at(-1)[0];
-  if(n<=first||n>=last+16)continue;
-  const eastWest=face==='E'||face==='W',sign=face==='S'||face==='W'?-1:1;
-  const age=n-first,tail=Math.max(0,n-last);
-  const stage=Math.min(n,last);
-  let i=1;
-  while(i<path.length-1&&path[i][0]<stage)i++;
-  const a=path[i-1],b=path[i];
-  const f=(stage-a[0])/(b[0]-a[0]);
-  const end=b.slice(1,4).map((v,j)=>a[j+1]+(v-a[j+1])*f);
-  const outward=eastWest?0:1,across=1-outward;
-  const span=last-path[Math.max(0,path.length-6)][0];
-  const speed=(path.at(-1)[outward+1]-path[Math.max(0,path.length-6)][outward+1])/span;
-  end[outward]+=speed*tail*(1.-.022*tail);
-  end[2]-=.008*tail*tail;
-  const weight=1.-smooth01(tail/16);
-  const radius=(a[4]+(b[4]-a[4])*f)*weight*(1.+.024*tail);
-  const length=sign*end[outward]-31.58;
-  const loose=smooth01((n-last+9)/23);
+  const state=extraJetAt(n,face,path);
+  if(!state)continue;
+  const {eastWest,sign,age,end,across,outward,radius,length,loose}=state;
   const phase=.112*age+.59*u+.031*z;
   const steps=Math.max(5,Math.ceil(length/.41)),line=[];
   for(let k=0;k<=steps;k++){
@@ -2019,7 +2032,10 @@ function supplementaryJets(n){
     +stem*.43*smooth01(radius/1.07);
    // Both WCBS patches turn down across the first few metres. Avoid
    // pinching the neck below a voxel in the steep part of that turn.
-   const r=tentative?Math.max(section,stem*Math.min(.97,radius*.61)):section;
+   // Broader east shoulders, with the same tip centre and aperture trace.
+   const early=id==='eastOuter'||id==='eastUpper';
+   const spread=early?1.+(id==='eastOuter'?.26:.14)*smooth01(s/.54):1.;
+   const r=tentative?Math.max(section,stem*Math.min(.97,radius*.61)):section*spread;
    puff(arm,side,h,r,line);
    if(probing){
     probing(id,eastWest?sign*31.58:u,eastWest?u:sign*31.58,z,r*(1.-smooth01(loose/.06)));
@@ -2755,8 +2771,14 @@ function earlyBanks(n){
  const crest=h+4.1*rise-2.2*(1.-smooth01((n-227)/29));
  sweep([[x+42,y-6,h-31,12],[x+32,y+4,crest-18,10.2],[x+21,y+6,crest-12,9.5],
   [x+12,y+5,crest-9,7.9],[x+6,y+3,crest-9,6.2],[x+1,y+2,crest-4,4.3],[x-4,y+2,crest-7,3.7],[x-9,y+4,h-16,5.4]],lip,1.3,1,334);
- sweep([[x+22,y+8,h-17,9.2],[x+17,y+17,h-10,7.6],[x+15,y+26,h-15,8.],
-  [x+16,y+33,h-27,9.1],[x+16,y+39,h-49,8.8],[x+18,y+41,h-68,6.3]],lip,4.75,1.15,320);
+ // The outer fold is still tucked against the bank in Air 11 at
+ // 6–8 s. Spread and lengthen it with the descending edge. A fixed
+ // 41 m offset left the entire lower strand suspended out in the sky.
+ const unfurl=smooth01((n-196)/120),fall=smooth01((n-189)/90);
+ sweep([[x+22,y+8,h-17,9.2],[x+17,y+10+7*unfurl,h-10,7.6],
+  [x+15,y+13+13*unfurl,h-15,8.],[x+16,y+15+18*unfurl,h-25-2*fall,9.1],
+  [x+16,y+18+21*unfurl,h-31-18*fall,8.8],[x+18,y+14+27*unfurl,h-38-30*fall,6.3]],
+  lip,4.75,1.15,320);
  sweep([[x+32,y+11,crest-18,4.1],[x+24,y+10,crest-9,4.4],[x+13,y+10,crest-7,3.4],
   [x+6,y+6,crest-6,2.9],[x+1,y+6,crest-3,3.4],[x-4,y+7,crest-4,2.1],
   [(x+u)*.5,(y+v)*.5,crest*.55+z*.45+1,1.91],[u+4,v-4,z-3,3.7]],lip,6.9,1.11,327);
@@ -2773,8 +2795,11 @@ function earlyBanks(n){
  if(split>0){
   const [a,b,c]=knot([[169,27,49,319],[187,34,61,314],[210,38,74,314],
    [226,39,80,317],[246,39,87,316],[270,36,96,309],[312,31,107,290]],n);
-  sweep([[a+23,b-4,c-9,6.3],[a+10,b+1,c-6,6.7],[a+4,b+4,c-3,4.8],
-   [a,b+4,c,3.7],[a-6,b+3,c+1.7,3.4],[a-12,b+3,c,2.7],[a-18,b-1,c-3,2.55]],split,3.2,.94);
+  // At first this ridge only grazes the main fold. Carry it
+  // outward with the lower edge as that edge broadens in Air 11.
+  const outerB=b-12.6*(1.-smooth01((n-226)/61));
+  sweep([[a+23,outerB-4,c-9,6.3],[a+10,outerB+1,c-6,6.7],[a+4,outerB+4,c-3,4.8],
+   [a,outerB+4,c,3.7],[a-6,outerB+3,c+1.7,3.4],[a-12,outerB+3,c,2.7],[a-18,outerB-1,c-3,2.55]],split,3.2,.94);
   const [l,m,h]=knot([[169,53,33,314],[187,64,46,312],[210,71,56,314],
    [222,74,60,312],[240,80,66,309],[269,86,73,298],[312,99,82,273]],n);
   sweep([[l-16,m-12,h+8,5.6],[l-6,m-6,h+6,5.4],[l,m,h,4.1],

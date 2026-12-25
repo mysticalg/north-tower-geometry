@@ -468,6 +468,16 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
    fleck=1.41*roll(jet*.48)+.88*billow(jet*1.24)+.43*noise1(jet*2.54);
    edge-=collar*(.61+2.74*fleck);
   }
+  // The west face has a short interval of clear air beneath the roll.
+  // Keep the lip uneven as it overtakes the two earlier narrow jets.
+  if(turn>.001&&p.x< -17.&&p.y> -12.&&p.z<344.&&p.z>294.){
+   float outlet=turn*smoothstep(294.,312.,p.z)*smoothstep(17.,32.,-p.x)*(1.-smoothstep(58.,77.,-p.x))*
+     smoothstep(-12.,5.,p.y)*(1.-smoothstep(50.,80.,p.y));
+   float rim=328.6-.33*(tick-117.)-.012*pow(max(0.,tick-119.),2.);
+   vec3 v=p+vec3(4.2,1.7,4.1)*t;
+   float relief=roll(v*.28)*3.67+noise1(v*.83)*1.47;
+   edge=mix(edge,max(edge,rim+relief-p.z),outlet);
+  }
   float ds=min(s-end,stride+.21*clamp(edge-1.7,0.,4.));
   if(edge<3.9){
    float grain=mix(noise1(loc*1.94)+.48*noise1(loc.yzx*4.14),
@@ -1656,12 +1666,20 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    vec3 mist=.404*dustFill*(.66+.221*soft+.21*(d-edge)+.204*clamp(-d,0.,1.));
    mist+=.096*dustFill*lobe*(.81+.33*soft+.41*(d-edge));
    mist+=.073*dustFill*opening*(.38+.72*soft);
+   // Scattered sky light on the short westward jets. A bright narrow
+   // core softens into the shaded fringe well before its leading edge.
+   float spill=smoothstep(147.,164.,tick)*(1.-smoothstep(281.,318.,tick))*
+    smoothstep(30.5,32.6,-p.x)*(1.-smoothstep(30.,35.,abs(p.y)));
+   float shaft=spill*(1.-smoothstep(4.5,18.,block(p.xy)));
+   vec3 gas=vec3(.845,.86,.87)*(.5+.285*soft+.22*(d-edge)+.09*clamp(-d,0.,1.));
+   mist=mix(mist,gas,.62*shaft);
    if(ribbon>.02)mist*=1.04+.73*roll(p*.71+vec3(tick*.43,0.,0.))+.51*noise1(p*1.85+vec3(.88*tick,0.,0.));
    vec3 shade=mix(tint*scatter,.44*dustFill*(.71+.44*soft+.31*(d-edge)+.13*head+.41*eddy),plume);
    if(extraPatch(p)){
     float rim=.43*smoothstep(-.46,.78,d-edge)+.64*soft;
     shade*=vec3(.96,1.,1.07)*(.93+.34*rim);
    }
+   shade=mix(shade,gas,.49*shaft*(1.-plume));
    light+=q*mix(shade,mist,ribbon);
    first+=s*q;
    weight+=q;
@@ -3552,6 +3570,30 @@ void main(){
  // volume diffuses. Keep their phase locked to emission, not playback.
  // Haze passing the exposed section. Leave the very end clear at
  // first. Once the end tips over, older folds overtake its lower half.
+ // A wispy margin travels with the low, west-facing edge visible
+ // in Air 11. Follow existing histories through the turn. The pieces
+ // retain their individual motion, and only shed dust hangs behind.
+ const margin=data.smallParts.filter(p=>['M004','M012','M024','M029','M100'].includes(p.id));
+ function driftMargin(t){
+  for(const [j,part] of margin.entries()){
+   const last=Math.min(262,part.end);
+   for(let tick=part.start;tick<=Math.min(last,t);tick+=3){
+    const age=(t-tick)/30;
+    if(age>1.87)continue;
+    const p=part.poses[tick-part.start],prev=part.poses[Math.max(0,tick-part.start-1)];
+    const roll=1.-Math.exp(-age*3.1),spin=tick*.58+j*2.83+age*1.6;
+    const weight=smooth01((tick-part.start)/6)*(1.-smooth01((tick-last+8)/10))*
+      smooth01(age/.17)*(1.-smooth01((age-.77)/1.1));
+    if(weight<.015)continue;
+    const stretch=4.2*roll;
+    const center=[p[0]+stretch*(p[0]-prev[0])-roll*(1.5+Math.cos(spin)),
+     p[1]+stretch*(p[1]-prev[1])+roll*(2.8+Math.sin(spin)),
+     p[2]+stretch*(p[2]-prev[2])-1.93*age*age+2.4*roll];
+    const r=2.2+5.1*roll+4.5*age+.64*Math.cos(spin);
+    deposit(center,[0,.36,.933],r,1.52*r,.095*weight/(.65+age),age,tick*.23+j,.305+.037*Math.sin(spin))
+   }
+  }
+ }
  function shoulderHaze(t){
   for(let stamp=Math.max(150,Math.ceil(t-31));stamp<=Math.min(t,249);stamp+=1){
    const age=(t-stamp)/30,flow=-Math.expm1(-3.8*age);
@@ -3761,9 +3803,13 @@ void main(){
    if(rail.gain>0)fan(t,rail);
    if(t>121)for(const track of tracks)shed(t,track,rail);
    if(t>150&&t<280)shoulderHaze(t);
+   if(t>206&&t<319)driftMargin(t);
    if(opts.windows&&!opts.hideJets)facade.trail(t,deposit)
   }
-  if(opts.windows&&!opts.hideJets)facade.breathe(t,deposit);
+  if(!opts.hideJets){
+   facade.early(t,deposit,data.parts.jets,opts.candidates&&data.scene.jetTraces);
+   if(opts.windows)facade.breathe(t,deposit)
+  }
   if(!count)return;
   order.length=count;
   order.sort((a,b)=>depth[a]-depth[b]);
@@ -4343,6 +4389,44 @@ function prepare(canvas){
  }
  return {gl,wait,base:()=>finish(trace),light:()=>finish(surface),bank:()=>finish(bank),bake:()=>finish(bake),program:(vs,fs)=>finish(link(vs,fs))};
 }
+// Late in the Hoboken recording the right side of the suspended column
+// folds in above the roofs. The old fit spans a gap in the shadow by
+// holding a broad horizontal shelf until tick 800. Preserve the measured
+// crown and the later narrow foot. Vary both radii and the centreline.
+function suspendedSections(source){
+ const out=new Float32Array(source.length);
+ for(let i=0;i<source.length;i++)out[i]=source[i]/255;
+ const stride=218*4;
+ const channels=[0,1,2,436,437];
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+ for(let row=213;row<442;row++){
+  const n=row*2,open=ease((n-426)/129),close=1.-ease((n-792)/84);
+  // The last clear contours are staggered in height. Use a common
+  // temporal window through the change of support (~26–27 s).
+  const smooth=ease((n-690)/61)*(1.-ease((n-842)/42));
+  const heel=row*stride+11*4; // 178 m, below the break in coverage
+  for(let z=134,j=0;z<334;z+=4,j++){
+   const i=row*stride+4*j;
+   const blur=smooth*(1.-ease((z-265)/69));
+   const start=183.+44.*ease((n-482)/206)+6.*ease((n-700)/110);
+   const foot=open*close*(1.-ease((z-start)/61));
+   if(blur+foot===0)continue;
+   const lift=ease((z-141)/91);
+   const base=[-3.-2.*lift,-7.8-1.8*lift,9.+10.3*lift,-6.*lift,0];
+   for(let k=0;k<channels.length;k++){
+    const c=channels[k],b=i+c;
+    let v=source[b];
+    if(blur>0){
+     let total=0;
+     for(let h=-30;h<=30;h++)total+=source[b+h*stride]*(31-Math.abs(h));
+     v+=blur*(total/961-v)
+    }
+    out[b]=(v+foot*(source[heel+c]+base[k]-v))/255
+   }
+  }
+ }
+ return out
+}
 // The four silhouette measurements include tips crossing the body. A
 // narrow one can add several metres of apparent width at just one height.
 // Only the recessed fill uses this estimate. Average along the motion of
@@ -4615,7 +4699,8 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  const legacyWidth=texture(0,'profile',226,421,0,data.profiles);
  const fillWidth=texture(0,'profile',226,421,0,interiorWidths(data.profiles,data.scene.bands));
  texture(1,'noiseMap',64,64,64,noise);
- texture(4,'sections',218,522,0,data.hanging);
+ const oldSections=texture(4,'sections',218,522,0,data.hanging);
+ const plumeSections=texture(4,'sections',218,522,0,suspendedSections(data.hanging));
  texture(5,'outflow',404,175,0,data.outflow);
  gl.uniform1i(base.loc.probeCount,10);
  gl.uniform4f(base.loc.grid,volume.dim,volume.depth,volume.cols,volume.rows);
@@ -4855,6 +4940,7 @@ function registerRim(t,u){
   }
   gl.bindVertexArray(null);gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.ALWAYS);
   const bands=data.scene.bands;
+  gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,opts.original||t<=426||t>=884?oldSections:plumeSections);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,opts.original?legacyWidth:fillWidth);
   const band=bands[n].map((x,k)=>x+(bands[m][k]-x)*s);
   const mast=opts.mast||mastPose(data.scene,t);

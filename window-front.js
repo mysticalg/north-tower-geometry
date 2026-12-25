@@ -176,19 +176,19 @@ function windowFront(windows){
    if(d<.24||r<.075)return;
    const org=[-31.75,u,h],end=[x,y,z];
    const axis=unit(diff(end,org)),reach=Math.hypot(...diff(end,org));
-   const amount=ease(r/1.24)*(.33+.21*power);
+   const amount=ease(r/1.24)*(.27+.17*power);
    const drop=ease((above-11.)/12.);
    const k=.47-.25*drop;
-   const width=.24+.53*r;
+   const width=.20+.46*r;
    deposit(plus(end,axis,-reach*k),axis,width,reach*(k+.09),
-     1.54*amount*(1.-drop),.14,phase,.429);
+     1.54*amount*(1.-drop),.14,phase,.516);
    const theta=phase+.18*above;
    const roll=plus(end,axis,-r*.38);
    roll[2]+=.38*r*Math.sin(theta);
-   deposit(roll,axis,1.06*r,1.52*r,amount*1.53,.37+.013*above,phase+2.,.491,true);
+   deposit(roll,axis,.92*r,1.44*r,amount*1.35,.37+.013*above,phase+2.,.597,true);
    const side=plus(roll,vertical,-r*Math.cos(theta)*.71);
    side[1]+=.57*r*Math.sin(theta);
-   deposit(side,axis,r*.71,r*.89,amount,.41+.011*above,phase+.79,.448)
+   deposit(side,axis,r*.71,r*.89,amount,.41+.011*above,phase+.79,.541)
   });
   for(const [onset,z,count,strength,speed] of windows.wave){
    if(t<onset-16||t>onset+49)continue;
@@ -197,7 +197,7 @@ function windowFront(windows){
     const age=t-start;
     if(age<=0||age>=47)continue;
     const pulse=12.4+1.52*Math.cos(phase*.83)-.98*j/count+1.6*fan;
-    const dose=strength*(.98+.25*fan)*ease(age/3.2)*(1.-ease((age-pulse-6.)/26.));
+    const dose=strength*(.85+.21*fan)*ease(age/3.2)*(1.-ease((age-pulse-6.)/26.));
     if(dose<.018)continue;
     const slip=a=>a*speed*.65/(1.+.115*a);
     const stop=Math.max(0,age-pulse);
@@ -207,21 +207,21 @@ function windowFront(windows){
     const axis=unit([-1,.068*Math.cos(phase),nz]);
     const p=[-31.81,root+.41,z+.19*Math.cos(phase)];
     const point=s=>plus(p,axis,tail+s*(lead-tail));
-    const r=.31+.51*strength+.48*spread;
-    const light=.327+.036*Math.cos(phase)+.038*fan;
+    const r=.25+.431*strength+.295*spread;
+    const light=.537+.046*Math.cos(phase)+.052*fan;
     deposit(point(.26),axis,r*.76,.33*(lead-tail),.77*dose,age/113,phase*3.31,light);
     const stem=point(.69);
     stem[2]+=.47*Math.sin(phi)*spread;
-    deposit(stem,axis,r*1.19,.42*(lead-tail),.86*dose,age/53.,phase*3.31+1.,light*1.09);
+    deposit(stem,axis,r*1.1,.42*(lead-tail),.79*dose,age/53.,phase*3.31+1.,light*1.09);
     const roll=point(.97);
     roll[1]+=1.23*Math.cos(phi)*spread;
     roll[2]+=.93*Math.sin(phi)*spread;
-    deposit(roll,axis,r*(1.31+.58*spread),r*(2.04+.62*spread),.97*dose,age/30,phase+3.,light*1.16,true);
+    deposit(roll,axis,r*(1.08+.36*spread),r*(2.21+.68*spread),.64*dose,age/30,phase+3.,light*1.16,true);
     // Shed a broad, low-speed eddy into the gap behind the rolling head.
     const shoulder=plus(p,axis,Math.min(.48*lead,1.+.14*age));
     shoulder[2]-=.049*age;
-    const f=ease((age-4)/15),width=.97+1.55*f+.31*Math.cos(phi);
-    deposit(shoulder,axis,width,width*1.51,.68*dose*f,age/37,phase+9.,light*.94)
+    const f=ease((age-4)/15),width=.78+1.1*f+.24*Math.cos(phi);
+    deposit(shoulder,axis,width,width*1.67,.26*dose*f,age/37,phase+9.,light*.94)
    }
   }
  }
@@ -245,16 +245,19 @@ function windowFront(windows){
    // The front moves fastest at the opening. Its momentum decays as
    // the neck lengthens. Keep it narrow for the first few metres.
    const d=age*speed/(1.+1.09*age);
-   const r=.147+(.54+.232*d+.61*ease(age/.21))*(.46+.72*scale)*run;
-   const light=[.343,.58,.44,.293][face]*(.94+.14*Math.sin(seed));
+   const r=.123+(.41+.143*d+.48*ease(age/.21))*(.46+.66*scale)*run;
+   const light=[.455,.622,.471,.558][face]*(.96+.119*Math.sin(seed));
    const head=plus(plus(pos,axis,d),vertical,-2.68*age*age);
    const flow=unit(plus(axis,vertical,-.44*age));
-   const amount=power*2.13/(1.+2.8*age*age);
-   deposit(head,flow,r,r*1.31,amount,age,seed,light,true);
+   const amount=power*1.68/(1.+3.15*age*age);
+   // The illuminated shoulder trails the head along its own axis.
+   // Keep its forward limit as the leading edge stretches.
+   const elongation=Math.min(.74*r,.23*d);
+   deposit(plus(head,flow,-elongation),flow,.86*r,r*1.19+elongation,.62*amount,age,seed,light,true);
    if(power>.38){
     const phase=seed+age*4.;
     const side=plus(plus(head,along,.69*r*Math.sin(phase)),vertical,r*(.78*Math.cos(phase)+.36));
-    deposit(side,flow,r*.72,r*.95,amount*.8*ease((power-.38)/.32),age,seed+.76,light*1.17,true)
+    deposit(side,flow,r*.51,r*.88,amount*.44*ease((power-.38)/.32),age,seed+.76,light*1.17,true)
    }
    // A tapered, nearly axial feed. The trailing end clears the window
    // after the pulse and catches the slowing head without retracting.
@@ -264,10 +267,10 @@ function windowFront(windows){
     const strength=power*ease((power-.085)/.23)/(1.+4.3*after);
     const root=plus(plus(pos,axis,tail),vertical,-2.68*after*after);
     const neck=plus(root,axis,.36*span);
-    const width=.20+.29*scale+.061*span+.46*after;
-    deposit(neck,axis,width,.45*span,.99*strength,after+.13*age,seed+4.8,.93*light);
+    const width=.18+.26*scale+.058*span+.38*after;
+    deposit(neck,axis,width,.45*span,1.27*strength,after+.13*age,seed+4.8,.93*light);
     const flare=plus(plus(pos,axis,tail+.72*span),vertical,-1.36*age*age-1.32*after*after);
-    deposit(flare,flow,width*1.49,.38*span,.83*strength,.53*age,seed+2.26,light);
+    deposit(flare,flow,width*1.49,.38*span,.98*strength,.53*age,seed+2.26,light);
    }
    // A slower pocket of suspended dust near the sill. Adjacent pockets
    // overlap across the ribs as the streams above and below turn over.
@@ -278,12 +281,12 @@ function windowFront(windows){
     const swirl=seed+age*2.7;
     const pocket=plus(plus(plus(pos,axis,drift),along,.64*age*Math.sin(swirl)),vertical,
       age*(.46*Math.cos(swirl)-1.19*age));
-    const blur=.45+(.9+.58*scale)*ease(age/.39)+1.01*age;
-    deposit(pocket,axis,blur,blur*1.31,1.03*linger/(1.+.68*age*age),age,seed+.58,.87*light);
+    const blur=.36+(.72+.42*scale)*ease(age/.39)+.74*age;
+    deposit(pocket,axis,blur,blur*1.31,.324*linger/(1.+.89*age*age),age,seed+.58,.87*light);
     if((north&&pos[0]<-26)||(west&&pos[1]>26)){
      const spill=plus(pocket,along,(north?1.:-1.)*Math.min(5.,age*5.4));
      spill[2]+=.38*blur*Math.cos(swirl);
-     deposit(spill,along,1.06*blur,1.46*blur,.67*linger,age,seed+.19,.91*light)
+     deposit(spill,along,1.06*blur,1.46*blur,.28*linger,age,seed+.19,.91*light)
     }
    }
   })
@@ -321,5 +324,59 @@ function windowFront(windows){
    }
   })
  }
- return {breathe,trail,steel}
+ // Early north pair, two west streams and the two pale eastern
+ // estimates. Draw the slow, expanding fringe around each tracked
+ // path, tapering the stream as the last material exits the opening.
+ function early(t,deposit,tracks,estimates){
+  if(t<=55||t>=171)return;
+  const stream=(base,tip,r,start,tail,seed,light,strength)=>{
+   const v=diff(tip,base),length=Math.hypot(...v);
+   if(length<.3||r<.08||strength<.01)return;
+   const axis=unit(v),side=unit(cross(axis,vertical));
+   const dt=t-start,wave=seed+.112*dt;
+   const reach=length*(1.-tail);
+   const mass=strength*ease(length/3.5)*ease(r/1.21);
+   const place=u=>plus(tip,axis,-reach*(1-u));
+   // Narrow opening flaring into an uneven pair of rolling shoulders.
+   const middle=place(.37);
+   middle[2]+=.11*r*Math.cos(wave);
+   deposit(middle,axis,.17+.44*r,.46*reach,1.01*mass,.16,seed,.96*light);
+   const feeder=plus(place(.45),vertical,-.33*r);
+   deposit(feeder,axis,.38*r,.49*reach,.39*mass,.18,seed+.57,.88*light);
+   const neck=plus(place(.72),side,.21*r*Math.cos(wave*.81));
+   neck[2]+=.24*r*Math.sin(wave-1.);
+   deposit(neck,axis,.63*r,.34*reach+.2*r,.81*mass,.29,seed+1.6,.96*light);
+   deposit(tip,axis,1.04*r,r*1.38,.79*mass,.37,seed+2.,light,true);
+   for(let i=0;i<5;i++){
+    const phi=2.4*i+seed+.058*dt;
+    const u=Math.sin(phi*.74+wave);
+    const roll=plus(plus(tip,axis,r*(.58*u-.32)),side,1.03*r*Math.cos(phi));
+    roll[2]+=r*(.78*Math.sin(phi)+.18*Math.sin(2.17*phi));
+    const w=r*(.67+.17*Math.sin(phi*1.7+.28*wave));
+    deposit(roll,axis,w,1.42*w,.41*mass,.21+i*.09,seed+i*.71,light*(.98+.17*u),true)
+   }
+  };
+  for(const [key,seed,light,width] of [['high',1.17,.54,1.05],['short',3.4,.65,1.24],
+    ['eastLobe',1.73,.63,1.38],['westLobe',4.51,.61,1.41]]){
+   const {points,first,last}=tracks[key];
+   if(t<first-5||t>=last+6)continue;
+   const at=Math.max(0,Math.min(t,last)-first),i=Math.floor(at),u=at-i;
+   const a=points[i],b=points[Math.min(points.length-1,i+1)];
+   const grow=ease((t-first+5)/5),fade=1.-ease((t-132)/23);
+   const base=jetOrigins[key];
+   const tip=base.map((v,j)=>mix(v,mix(a[j],b[j],u),grow));
+   const r=mix(a[3],b[3],u);
+   if(key==='high')tip[0]+=.78*r*grow;
+   stream(base,tip,r*width,first,0,seed,light,1.15*grow*fade*(1.-ease((t-last)/6)))
+  }
+  if(estimates)for(const {id,face,path} of estimates){
+   if(id!=='eastOuter'&&id!=='eastUpper')continue;
+   const state=extraJetAt(t,face,path);
+   if(!state)continue;
+   const outer=id==='eastOuter';
+   stream(path[0].slice(1,4),state.end,state.radius*(outer?1.32:1.12),path[0][0],state.loose,
+     outer?6.94:4.65,outer?.769:.69,outer?1.06:.89)
+  }
+ }
+ return {breathe,trail,steel,early}
 }

@@ -1,5 +1,11 @@
 # North Tower releases
 
+## v1.4.2
+
+- In **Detailed**, the jets below the leading edge have lighter, narrower streams and less dust pooled against the wall. The early east jet reaches farther and the west corner stays visible under the overhang.
+- The outer streamer in WPIX Air 11 now descends with the bank. A thin veil follows the five tracked fragments at the opposite edge.
+- The foot of the suspended plume narrows earlier and turns gradually through the gap in the Hoboken silhouette measurements. The late outline is unchanged.
+
 ## v1.4.1
 
 - In **Detailed**, the leading window puffs form short jets that widen at the tip. Slower dust hangs over the façade while the next rows open. Watch the west corner around +6.77 s.
