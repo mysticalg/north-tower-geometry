@@ -1,5 +1,10 @@
 # North Tower releases
 
+## v1.3.0
+
+- The Main & Ballou east comparison starts at −1.43 s. It now includes the antenna and roof at onset, a briefly obstructed view and the exposure recovery before the previous +2.20 s start.
+- The comparison panel gives an approximate time in Main & Ballou 17.avi alongside the Archive clip frame. Both transfers count as one camera direction.
+
 ## v1.2.0
 
 - **South test** animates one possible interpretation of two pale areas in WCBS Chopper 2. Switch it on to compare the upper and lower paths in the first five seconds. Both openings and both depths are estimates.

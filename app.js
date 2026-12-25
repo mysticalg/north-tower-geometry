@@ -97,7 +97,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=path==='core-stock.json'||path==='hat-motion.deflate'?'frame155':path==='jet-observations.json'?'south166':path==='edge-wake.json'?'arc146':path==='fires.json'?'arc119':path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
+ const version=path==='core-stock.json'||path==='hat-motion.deflate'?'frame155':path==='jet-observations.json'?'south166':path==='edge-wake.json'?'arc146':path==='fires.json'?'arc119':path==='cameras.json'?'reel17':path==='debris.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();

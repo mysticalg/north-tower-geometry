@@ -78,7 +78,23 @@ const Comparison=(()=>{
   if(state.textContent!==s)state.textContent=s;
   state.hidden=!s;
  }
+ // The clip and the longer reel are transfers of the same view.
+ // Only the streamed clip drives playback. The longer time is a locator.
+ function sourceReadout(frame){
+  $('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+  const reel=library[key].reel;
+  if(!reel||!ready){$('reelInfo').hidden=true;return}
+  const seconds=Math.round(10*(frame+reel.offset)/reel.rate)/10;
+  const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+(seconds%60).toFixed(1).padStart(4,'0');
+  const note=reel.notices.find(([start,end])=>frame>=start&&frame<=end);
+  $('reelTime').textContent=reel.label+'  ≈ '+clock;
+  $('reelInfo').title='Approximate time in '+reel.file+' · same camera';
+  $('reelNotice').hidden=!note;
+  $('reelNotice').textContent=note?.[2]||'';
+  $('reelInfo').hidden=false;
+ }
  function release(){
+  $('reelInfo').hidden=true;
   if(callback)video.cancelVideoFrameCallback(callback);
   presented=-1;callback=0;preroll=-1;unmatched=false;endedAt=Infinity;
   serial++;clearTimeout(attempt);clearTimeout(delayMessage);
@@ -124,6 +140,7 @@ const Comparison=(()=>{
  const showing=()=>enabled&&footage&&!unmatched&&!failed;
  function showFootage(){
   stage.hidden=divider.hidden=!showing();
+  if(stage.hidden)$('reelInfo').hidden=true;
   $('filmLayout').hidden=!footage;
   press($('footage'),footage);
   $('footage').querySelector('span').textContent=footage?'On':'Off';
@@ -248,7 +265,7 @@ const Comparison=(()=>{
   if(!running&&Math.abs(video.currentTime-wanted)>.47/library[key].rate&&presented!==Math.round(exposureIndex(wanted)))return;
   clearTimeout(attempt);clearTimeout(delayMessage);
   ready=true;video.style.visibility='visible';message('');
-  $('sourceFrame').textContent='Frame '+Math.round(exposureIndex(wanted));
+  sourceReadout(Math.round(exposureIndex(wanted)));
   if(running)playMovie();
  }
  function playMovie(){
@@ -359,7 +376,7 @@ const Comparison=(()=>{
   const tx=cx-A*u-C*v,ty=cy-B*u-E*v;
   if(footage){
    video.style.transform='matrix('+[A,B,C,E,tx,ty].join(',')+')';
-   if(!failed&&!unmatched)$('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
+   if(!failed&&!unmatched)sourceReadout(frame);
   }
   if(pose.rig&&pose.rig.axis!==axis){
    const next=pose.rig.axis,dir=cameraAxes(next[0],next[1]);

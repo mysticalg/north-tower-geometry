@@ -188,6 +188,8 @@ a{color:var(--teal)}
 .sourceMeta,.pairButtons{display:flex;align-items:center;justify-content:space-between;gap:4px}
 .sourceMeta{margin:10px 1px;color:#a4bccc;font-size:11px}
 #sourceFrame{font:10px var(--mono)}
+#reelInfo{margin:-3px 1px 10px;font:11px/1.5 var(--mono);color:#b8d5e1}
+#reelNotice{display:block;color:#ffd395;font:12px/1.5 var(--sans,system-ui)}
 #through{margin-top:6px}#through:disabled{opacity:.55;cursor:default}
 :is(#footage,#through){display:flex;align-items:center;justify-content:space-between;width:100%;padding:6px 8px;font-size:12px;border:1px solid #a6cfd332;border-radius:6px;background:#7da9bd0f}
 :is(#footage,#through) span{display:flex;gap:6px;align-items:center;font:11px var(--mono);color:#b0c4cf}

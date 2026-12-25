@@ -346,6 +346,14 @@ With **Source footage** on, the [comparison view](https://mysticalg.github.io/no
 
 In Follow mode the two sides share a perspective projection, a time mapping and a pan/zoom center. The recording is shown at the estimated pose for the current sample. Black margins mark the limits of its image. Playback and repeat use the full range of the current study. Outside a recording’s matched interval the model continues at full width with the nearest measured camera angle. Seeking back into the interval restores the same recording and comparison layout. Camera motion, cuts, changing exposure, occlusion and source-frame duplication can all affect the alignment. Source frames are numbered from zero.
 
+### Main & Ballou 17
+
+[Before onset](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=6&t=-43&source=129&layout=side&speed=0.25) · [Early split](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=49&t=210&source=129&layout=side&speed=0.25) · [East arc](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=20&t=380&source=129&layout=side&speed=0.25) · [Upright](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=4&t=773&source=129&layout=side&speed=0.25)
+
+The longer **Main & Ballou 17.avi** from NIST Release 14 and the Archive clip (camera 129) show the same view. The antenna, foreground buildings, changing cloud edges and a short obstruction match. The viewer streams the Archive clip. Its frame number plus about 3,524 frames at 29.97 frames/s locates the corresponding shot in the longer transfer. Study zero falls near Archive frame 43 and AVI frame 3,567 (1:59). Differences of a frame or more can occur. The AVI clock is a search aid.
+
+The comparison now begins at Archive frame 0. The first 44 images use the nearby camera calibration adjusted by tracking stationary foreground buildings. Ticks 1–49 use the existing registration. The camera pose is interpolated through ticks 50–65. A foreground obstruction crosses frames 91–104 and the exposure changes briefly afterward. Playback retains those frames and flags them in the panel. They provide no continuous track of the hidden structure. The registration from tick 66 onward is unchanged.
+
 ## Files
 
 | File | Contents |
