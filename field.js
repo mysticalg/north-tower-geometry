@@ -642,7 +642,9 @@ for(const q of southTips){
  q.contact=q.last+30*(vz+Math.sqrt(vz*vz+19.62*(z-.185)))/9.81;
 }
 function southFace(i,n){
- const q=southTips[i],t=(Math.min(q.last,Math.max(n,q.first))-297)/30;
+ const q=southTips[i];
+ if(q.approach&&n<q.approach.join)return q.approach.pose(n);
+ const t=(Math.min(q.last,Math.max(n,q.first))-297)/30;
  const end=Math.min(n,q.contact),dt=Math.max(0,(end-q.last)/30);
  const p=q.p.map((v,j)=>v+t*(q.v[j]+q.a[j]*t));
  if(n<q.first){

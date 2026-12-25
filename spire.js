@@ -132,6 +132,11 @@ const Spire=(()=>{
  // the northern rows of the LERA plan as a dimensional template. This
  // correspondence is a fit to the outline, not a positive identification.
  const axes=[501,503,601,602,504,506,606,507,607];
+ // Intact heights covered by this mesh, including the two inclined returns.
+ // The complementary core stops at these exact cuts, with no duplicate posts.
+ const tops={501:285,502:CoreLayout.z[59]+.34,503:241,504:219,505:184.93,506:231.6,
+  507:185.56+35.94,508:184.68,601:241,602:230,603:212.58,604:190.01,605:179.28,
+  606:228.2,607:185.56+6*3.6576};
  const ramp=(x,l,h)=>{const f=Math.min(1,Math.max(0,(x-l)/(h-l)));return f*f*(3-2*f)};
  function placeFrame(t,a,levels){
   // Follow the exposed corner flange between the two observed edges.
@@ -152,7 +157,7 @@ const Spire=(()=>{
    const [,x,y]=CoreLayout.at(axes[j]);
    for(const h of j<5?levels:outerLevels){
     const stationary=j>=7&&h>=195?185.56+(h-195)*.785:h;
-    const motion=ramp(t,291,382)*(j>=7?1:ramp(h,74,j<5?184:186));
+    const motion=ramp(t,291-.56*Math.max(0,h-186),382)*(j>=7?1:ramp(h,74,j<5?184:186));
     a[k]=x+motion*(a[k]-x);a[k+1]=y+motion*(a[k+1]-y);
     a[k+2]=stationary+motion*(a[k+2]-stationary);
     k+=3;
@@ -169,8 +174,10 @@ const Spire=(()=>{
   });
   return d;
  }
+ const cache=new WeakMap();
  function members(levels){
-  const data=[];
+  if(cache.has(levels))return cache.get(levels).data;
+  const data=[],profiles={};
   let seed=35874831;
   const random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
   const rnd=(a,b)=>a+random()*(b-a);
@@ -182,7 +189,20 @@ const Spire=(()=>{
   };
   // A joint stores two samples on the centrelines, a weight, and a 3D offset.
   const p=(i,h,x=0,y=0,z=0,j=i,f=0)=>[index(i,h),index(j,h),f,x,y,z];
-  const offset=(p,x=0,y=0,z=0)=>[p[0],p[1],p[2],p[3]+x,p[4]+y,p[5]+z];
+  const offset=(p,x=0,y=0,z=0)=>{
+   const q=[p[0],p[1],p[2],p[3]+x,p[4]+y,p[5]+z];
+   q.rest=p.rest;return q
+  };
+  // The offsets and mixtures below describe the exposed, already distorted
+  // frame. Store the inverse plan correction per end so the same girders
+  // and flanges return to their own column centres before the disturbance.
+  const idAt=j=>axes[j<levels.length*5?Math.floor(j/levels.length):
+    5+Math.floor((j-5*levels.length)/outerLevels.length)];
+  function align(q,id){
+   const a=CoreLayout.at(idAt(q[0])),b=CoreLayout.at(idAt(q[1])),c=CoreLayout.at(id);
+   q.rest=[1,2].map(i=>c[i]-a[i]-(b[i]-a[i])*q[2]-q[i+2]);
+   return q
+  }
   const dark=[.4,.48,.56],steel=[.62,.69,.74],weather=[.61,.59,.55],edge=[.79,.81,.78];
   const main=[.96,.74,.52],short=[.48,.8,.9],upright=[.68,.83,.67],inside=[.84,.78,.61],side=[.77,.69,.81];
   const height=j=>{
@@ -194,9 +214,11 @@ const Spire=(()=>{
   function rod(a,b,w,d,c,tw=0,part=Math.min(5,Math.floor(a[0]/levels.length))){
    // Keep the reference height with the moving material, including
    // after a member bends over or drops below the initial tip.
-   data.push(...a,...b,w,d,tw,...c,height(a[0]),height(b[0]),part);
+   data.push(...a,...b,w,d,tw,...c,height(a[0]),height(b[0]),part,...(a.rest||[0,0]),...(b.rest||[0,0]));
   }
   function line(verts,w,d,col,tw=0){
+   const id=idAt(verts[0][0]);
+   for(const v of verts)align(v,id);
    for(let i=1;i<verts.length;i++)rod(verts[i-1],verts[i],w,d,col,tw);
   }
   // Paired seams and sheared narrow flanges on the tip.
@@ -230,6 +252,8 @@ const Spire=(()=>{
   // while exposed edges, splits, local folds and displacements are fitted.
   function post(at,id,top,col,part,base=0){
    const cuts=[top,...CoreLayout.z.slice(1).filter(z=>z<top-.1&&z>base+.1).reverse(),base];
+   const outline=profiles[id]??=[];
+   for(const h of cuts)if(outline.at(-1)?.[0]!==h)outline.push([h,at(h)]);
    for(let j=1;j<cuts.length;j++){
     const hi=cuts[j-1],lo=cuts[j],h=(hi+lo)*.5;
     const [,width,depth,flange,web]=CoreLayout.box(id,h);
@@ -263,7 +287,7 @@ const Spire=(()=>{
   const ridge=h=>p(0,h);
   const g=CoreLayout.at(501),w=CoreLayout.at(502),e=CoreLayout.at(503);
   const ratio=(w[1]-g[1])/(e[1]-g[1]),rise=w[2]-(g[2]+ratio*(e[2]-g[2]));
-  const inner=h=>p(0,h,-.23*span(h,140,205),rise,0,1,ratio-.056*span(h,152,201));
+  const inner=h=>align(p(0,h,-.23*span(h,140,205),rise,0,1,ratio-.056*span(h,152,201)),502);
   const near=h=>p(2,h);
   const rib=h=>p(1,h,.28,-.48,0,3,.34);
   // The nearest pair of secondary uprights is tied to the back of
@@ -274,18 +298,18 @@ const Spire=(()=>{
    const f=.17+.51*ramp(h,160,213);
    const r=span(h,18,222);
    const dx=x-fx-(bx-fx)*f,dy=y-fy-(by-fy)*f;
-   return p(front,h,dx*(1.-.81*r),dy*(1.-.63*r),0,back,f);
+   return align(p(front,h,dx*(1.-.81*r),dy*(1.-.63*r),0,back,f),j);
   }
   const next=h=>behind(603,1,3,h);
   const lower=h=>behind(604,4,3,h);
   const shadow=[.26,.33,.39],zinc=[.83,.85,.86];
   const cap=(a,b,w,d,col,tw=0)=>rod(a,b,w,d,col,tw,7);
   for(let j=0;j<axes.length;j++){
-   const high=[285,241,241,230,219,231.6,228.2,186.57,184.64][j];
+   const high=j>=7?185.56:tops[axes[j]];
    const col=[main,short,upright,inside,side,side,steel,inside,steel][j];
    if(j===5||j===6){
     post(h=>p(j,h),axes[j],high,j===5?edge:dark,j===5?9:8,186);
-    post(h=>p(j,h),axes[j],185.9,col,5);
+    post(h=>p(j,h),axes[j],186,col,5);
    }else post(h=>p(j,h),axes[j],high,col,j===0?6:Math.min(j,5));
   }
   post(inner,502,CoreLayout.z[59]+.34,steel,7);
@@ -486,15 +510,15 @@ const Spire=(()=>{
   const between=(n,a,b)=>{
    const [,x,y]=CoreLayout.at(n),[,x0,y0]=CoreLayout.at(axes[a]),[,x1,y1]=CoreLayout.at(axes[b]);
    const f=(x-x0)/(x1-x0),off=y-y0-f*(y1-y0);
-   return h=>p(a,h,0,off*(1-.69*ramp(h,127,182)),0,b,f);
+   return h=>align(p(a,h,0,off*(1-.69*ramp(h,127,182)),0,b,f),n);
   };
   const mid=between(505,4,5),back=between(605,4,6);
   post(mid,505,184.93,weather,7);
   post(back,605,179.28,dark,8);
   const left=h=>p(7,h),other=h=>p(8,h);
   const front=h=>p(5,h),rear=h=>p(6,h);
-  const returnPost=h=>p(7,h,-4.48-.41*Math.sin(h*.112),.23,0,8,.23);
-  post(returnPost,507,184.68,steel,8);
+  const returnPost=h=>align(p(7,h,-4.48-.41*Math.sin(h*.112),.23,0,8,.23),508);
+  post(returnPost,508,tops[508],steel,8);
   for(let k=50;k>=2;k--){
    const h=CoreLayout.z[k]-.32;
    const a=front(h),b=rear(h-.13),u=left(h-.29),v=other(h-.71);
@@ -535,12 +559,22 @@ const Spire=(()=>{
    if(k<6||k===8)rod(arm(a,0),arm(a+.11,k<6?1:.34),.31,.32,dark,-10,8);
    if(k===2||k===4)rod(arm(a,.07),arm(b,1),.24,.16,steel,-10,8);
   }
+  for(const [id,u,count] of [[507,0,10],[607,1,6]]){
+   const head=[];
+   for(let k=count;k>0;k--){
+    const h=Math.min(35.94,k*pitch);
+    head.push([185.56+h,arm(h,u)])
+   }
+   profiles[id].unshift(...head)
+  }
   // Torn outer lips at the abbreviated left break, within the same bays.
   for(const [m,h,f,l] of [[7,186.15,8,.34],[8,184.57,7,.21],[7,178.28,8,.47],[5,181.3,6,.4],[8,166.78,7,.63]]){
    const at=(z,r,x=0)=>p(m,z,x,0,0,f,r);
    line([at(h,0),at(h-.27,l),at(h-1.01,l+.03,-.21),at(h-2.36,l-.01,.1)],.22,.26,weather);
   }
-  return new Float32Array(data);
+  const result={data:new Float32Array(data),profiles};
+  cache.set(levels,result);
+  return result.data
  }
  // Keep measured tips in the observation overlay. The final three
  // samples of the tall edge are diffuse and briefly turn back. In the
@@ -575,6 +609,80 @@ const Spire=(()=>{
    a[k+2]=Math.max(floor,height-age*(speed+4.905*age));
   }
  }
+ // Use the same solved axes for the draw, its guides, and the heels of
+ // attached columns. Keep the original recorded tips in the overlays.
+ function state(d,t,persistent=true,target){
+  const {levels,frames,first,last}=d;
+  const a=target||new Float32Array(frames[0].length+12*outerLevels.length);
+  const idx=Math.max(0,Math.min(t,last)-first),i=Math.floor(idx),u=idx-i;
+  const left=frames[i],right=frames[Math.min(i+1,frames.length-1)];
+  for(let k=0;k<left.length;k++)a[k]=(left[k]+u*(right[k]-left[k]))*.01;
+  sideFrame(t,a,levels,left.length);
+  placeFrame(t,a,levels);
+  if(persistent)descend(d,t,a,left.length);
+  return a
+ }
+ function profile(d,column){
+  if(!cache.has(d.levels))members(d.levels);
+  return cache.get(d.levels).profiles[column]
+ }
+ function point(axes,t,[height,j]){
+  function at(i,k){
+   const a=Math.floor(i),s=i-a;
+   const u=axes[a*3+k],v=axes[a*3+k+3];
+   return u+(v-u)*s
+  }
+  const f=1-ramp(t,291-.56*Math.max(0,height-186),382)*ramp(height,74,185);
+  return [0,1,2].map(k=>{
+   const a=at(j[0],k),b=at(j[1],k);
+   return a+(b-a)*j[2]+j[k+3]+(j.rest?.[k]||0)*f
+  })
+ }
+ function stations(d,column,t){
+  const a=state(d,t);
+  return profile(d,column).map(node=>point(a,t,node))
+ }
+ function tip(d,column,t,axes=state(d,t)){
+  return point(axes,t,profile(d,column)[0])
+ }
+ // Five of the fifteen upper outlines have tip picks. The others
+ // are connected members of the reconstruction. Do not count an
+ // interpolated post as a new image detection in the trajectory view.
+ function study(d,steel){
+  const titles={501:'Tall upright',503:'Short upright',601:'Frame edge',602:'Inner upright',
+   504:'Side prong',506:'Outer rail',606:'Rear rail',507:'Long return',607:'Short return'};
+  const tracked=[501,503,601,602,504];
+  const ids=[...tracked,...Object.keys(tops).map(Number).filter(id=>!tracked.includes(id))];
+  return ids.map(column=>{
+   const idx=tracked.indexOf(column),obs=idx<0?{}:idx<3?steel.frames[idx]:d.hits[idx-3];
+   const ns=Object.keys(obs).map(Number),hi=tops[column],lo=0;
+   const name=titles[column]||'Support';
+   const firstSeen=ns.length?ns[0]:null;
+   const side=column===506||column===606,ret=column===507||column===607;
+   const start=Math.floor(291-.56*Math.max(hi-186,0));
+   const points=[];
+   function marker(t){
+    if(!Number.isInteger(t))return tip(d,column,t);
+    return points[t]??=tip(d,column,t)
+   }
+   let ground;
+   function landing(){
+    if(ground)return ground;
+    // Ground event means the tip reaches its modelled settling height.
+    const stopHeight=marker(1200)[2]+.04;
+    let a=815,b=1200;
+    while(b-a>1){
+     const mid=(a+b)>>1;
+     if(marker(mid)[2]<=stopHeight)b=mid;else a=mid
+    }
+    return ground={hit:b,stop:Math.min(1200,b+40)}
+   }
+   return {post:true,id:'C'+column,column,hi,lo,floor:OriginFit.floor(hi),marker,
+    home:{p:marker(0)},start,join:382,firstSeen,end:ns.at(-1)??(side?815:ret?748:d.last),landing,
+    seen:n=>!!obs[n],bendAt:side||ret?382:null,formed:side?783:ret?748:null,
+    title:name+' · '+column,feature:side?'Turn near 186 m':ret?'Inclined return near 186 m':''}
+  })
+ }
  function mount(gl,program,setup,common,d){
   const {levels,frames,first,last}=d,slots=levels.length*5+4*outerLevels.length;
   const vertex='#version 300 es\n'+common+`
@@ -585,6 +693,8 @@ const Spire=(()=>{
   layout(location=4) in vec3 size;
   layout(location=5) in vec3 tint;
   layout(location=6) in vec3 material;
+  layout(location=7) in vec4 toPlan;
+  uniform float time;
   uniform vec3 axis[${slots}];
   out vec3 N,C,world;
   out vec3 samplePoint;
@@ -592,6 +702,9 @@ const Spire=(()=>{
   vec3 joint(vec3 j){return mix(at(j.x),at(j.y),j.z);}
   void main(){
    vec3 a=joint(jointA)+shiftA,b=joint(jointB)+shiftB;
+   vec2 undo=1.-smoothstep(291.-.56*max(vec2(0.),material.xy-186.),vec2(382.),vec2(time))
+    *smoothstep(vec2(74.),vec2(185.),material.xy);
+   a.xy+=toPlan.xy*undo.x;b.xy+=toPlan.zw*undo.y;
    vec3 t=b-a;float len=length(t);
    t=len<.0001?vec3(0.,0.,1.):t/len;
    vec3 q=vec3(cos(size.z),sin(size.z),0.);
@@ -682,25 +795,20 @@ const Spire=(()=>{
    color=vec4(c,alpha);
   }`;
   const p=program(vertex,fragment);
-  const [vao,buffer]=setup([3,3,3,3,3,3,3]);
+  const [vao,buffer]=setup([3,3,3,3,3,3,3,4]);
   const data=members(levels),a=new Float32Array(slots*3);
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
-  for(let k=0;k<7;k++)gl.vertexAttribDivisor(k,1);
+  for(let k=0;k<8;k++)gl.vertexAttribDivisor(k,1);
   gl.bindVertexArray(null);
   return function draw(t,inspection,use,persistent){
    if(!persistent&&(t<first||t>last+.999))return;
-   const idx=Math.max(0,Math.min(t,last)-first),i=Math.floor(idx),u=idx-i;
-   const left=frames[i],right=frames[Math.min(i+1,frames.length-1)];
-   for(let k=0;k<left.length;k++)a[k]=(left[k]+u*(right[k]-left[k]))*.01;
-   sideFrame(t,a,levels,left.length);
-   placeFrame(t,a,levels);
+   state(d,t,persistent,a);
    const loc=use(p);
-   if(persistent)descend(d,t,a,left.length);
    gl.uniform1i(loc.persistent,persistent?1:0);
    gl.uniform3fv(loc['axis[0]'],a);gl.uniform1f(loc.time,t);gl.uniform1f(loc.inspection,inspection?1:0);
    gl.enable(gl.BLEND);gl.depthFunc(gl.LEQUAL);
    gl.bindVertexArray(vao);
-   gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/21);
+   gl.drawArraysInstanced(gl.TRIANGLES,0,36,data.length/25);
    gl.disable(gl.BLEND);
   };
  }
@@ -778,5 +886,5 @@ const Spire=(()=>{
   };
  }
 
- return {decode,mount,dust};
+ return {decode,mount,dust,tops,members,profile,state,stations,tip,study};
 })();

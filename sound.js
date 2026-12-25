@@ -6,7 +6,7 @@ const ArchiveSound=(()=>{
  // The first source packet begins 3043 samples after picture start.
  // The excerpt already contains 270 samples of leading silence.
  const sourceDelay=(3043-270)/44100;
- let flat=0,last=NaN,loading=false,track='',advance=0;
+ let flat=0,last=NaN,loading=false,track='',advance=1;
  function show(open){
   $('soundPanel').hidden=!open;
   $('sound').setAttribute('aria-expanded',String(open));

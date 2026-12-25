@@ -43,6 +43,7 @@ const SmallParts=(()=>{
  function carry(a,t){
   if(t>=a.start&&t<=a.end)return pose(a,t);
   const f=flight(a);
+  if(f.approach)return t<a.start?f.approach.pose(t):{...f.approach.landing().at(t),track:a,mask:0};
   if(t<f.launch)return;
   if(t<a.start){
    const u=(a.start-t)/(30*f.duration),s=u*u*(3.-2.*u);
@@ -119,19 +120,26 @@ const SmallParts=(()=>{
   }
   const g=new Float32Array(out);cache.set(track,g);return g
  }
- function emit(rows,t,mesh,draws,marked,focus,persist=false,small=false){
+ function emit(rows,t,mesh,draws,marked,focus,persist=false,small=false,solid=false,selected=null){
   // Group equal fade weights. Keep fragments behind the reconstructed
   // surface occluded. The selected piece is also drawn in the hidden pass.
   const buckets=new Map();
   for(const r of rows){
-   const m=r.track,f=persist||focus||m.continuous?1:Math.min(1,(t-m.start+.5)/3.5,(m.end-t+.5)/3.5);
+   const m=r.track;
+   let f=r.alpha??(persist||focus||m.continuous?1:Math.min(1,(t-m.start+.5)/3.5,(m.end-t+.5)/3.5));
+   if(solid){
+    const age=t-flight(m).approach.start;
+    if(age<=0)continue;
+    f=Math.min(1,age/6)
+   }
    if(!buckets.has(f))buckets.set(f,[]);
    buckets.get(f).push(r)
   }
   for(const [f,list] of buckets){
    const begin=mesh.length/9;
-   for(const {track,p,x,y,z} of list){
-    const g=shape(track,small),rgb=marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):
+   for(const {track,p,x,y,z,active} of list){
+    const highlight=active||selected&&selected===track.id;
+    const g=shape(track,small&&!highlight),rgb=highlight?[1.25,.72,.18]:marked?(track.ids.length>1?[.61,.94,.95]:[.88,.74,.52]):
      track.continuous?[.322,.339,.358]:persist?(track.side===1?[.31,.326,.36]:[.38,.392,.41]):track.depth?[.206,.231,.256]:track.start<195?[.452,.48,.507]:[.68,.72,.75];
     for(let j=0;j<g.length;j+=7){
      for(let k=0;k<3;k++)mesh.push(p[k]+x[k]*g[j]+y[k]*g[j+1]+z[k]*g[j+2]);
@@ -170,5 +178,5 @@ const SmallParts=(()=>{
   const f=a===b?0:(t-a[0])/(b[0]-a[0]),s=lens[3]+FieldParts.dot(lens,target);
   return [1,2,3].map(i=>s*(a[i]+(b[i]-a[i])*f))
  }
- return {sample,pose,carry,flight,emit,pick,registration}
+ return {sample,pose,carry,flight,shape,emit,pick,registration}
 })();

@@ -2802,25 +2802,12 @@ function forkHead(track,t){
 }
 // Small plates inferred from the dark tips in the south view. Reuse the
 // fragment mesh and the same pose used to deposit the broad wakes.
-const firstPlate=Math.min(...southTips.map(q=>q.start));
 const fingerChip={continuous:true,length:3.4,width:1.45,depth:.66,ids:[],
  profile:[[0,.41],[.09,.94],[.11,.83],[.02,.95],[0,1.],[-.19,.86],[-.11,.77],[-.16,.81],[-.08,.49]]};
 const southPlates=southTips.map(q=>({
  start:q.start,end:Infinity,continuous:true,length:q.width,width:q.depth,depth:.37,ids:[36],
  profile:[[0,.72],[.035,.98],[.03,.94],[0,1.],[0,.98],[0,.99],[-.01,.92],[0,.97],[.02,.83]]
 }));
-function southDebris(t,mesh,draws){
- const rows=[];
- // Only the short exposure before the tip disappears into the curtain.
- if(t>192&&t<295){
-  const w=smooth01((t-192)/14)*smooth01((295-t)/22);
-  rows.push({track:{...fingerChip,length:3.4*w,width:1.45*w,depth:.66*w},...fingerPose(t)});
- }
- southPlates.forEach((track,i)=>{
-  if(t>=track.start&&t<=track.end)rows.push({track,...southFace(i,t)});
- });
- if(rows.length)SmallParts.emit(rows,t,mesh,draws,false,null);
-}
 // An observed tip is the leading contact of a trail. The small solid
 // just ahead of it has estimated size, spin and post-track motion.
 // Its last measured velocity continues into the obscured part of the fall.
@@ -2837,7 +2824,6 @@ function forkFlight(track,index){
   [3.25,1.44,.89,0,.62,55],[3.64,1.78,.84,0,.58,59],
   [2.61,1.43,.7,0,.66,54],[1.67,1.26,.83,0,.53,58]
  ][index];
- const v=leave[2],hang=(v+Math.sqrt(v*v+19.62*(samples.at(-1)[2]-lift-depth*.5)))/9.81;
  // Vary the cut, thickness and vertical bend at each station. Keep
  // the leading edge partly enveloped rather than a straight dark rail.
  const profile=Array.from({length:9},(_,i)=>{
@@ -2855,7 +2841,21 @@ function forkFlight(track,index){
   along:along*length,side,rise,turn,
   track:{...tip,length:length*span,width:width*(k===1?1.:.7),profile:k===2?[...profile].reverse():profile}
  })):null;
- f={first,last,tip,chips,path,lift,index,track,light,lifetime,fringe:track.fringe,hit:track.arc?track.arc.crossing(lift+depth*.5):last+30*hang};
+ // At rest, pitch and roll vanish. Use the actual low point of the
+ // tapered cross-section. The two lighter tips of the wide group settle
+ // independently once the lowest one touches the reference plane.
+ const footprint=piece=>{
+  const g=SmallParts.shape(piece,false);
+  let base=-Infinity;
+  for(let j=2;j<g.length;j+=7)base=Math.max(base,-g[j]);
+  return base
+ };
+ const atRest=chips?Math.max(...chips.map(c=>footprint(c.track)-c.rise)):footprint(tip);
+ if(chips)for(const c of chips)c.rest=footprint(c.track)-atRest;
+ const v=leave[2],floor=lift+atRest;
+ const hang=(v+Math.sqrt(v*v+19.62*(samples.at(-1)[2]-floor)))/9.81;
+ f={first,last,tip,chips,path,lift,index,track,light,lifetime,fringe:track.fringe,
+  hit:track.arc?track.arc.crossing(floor):last+30*hang};
  forkFlights.set(track,f);return f
 }
 function forkPose(f,t){
@@ -2876,32 +2876,18 @@ function forkPose(f,t){
  const y=[-s,c,0.],z=[-h*c,-h*s,d],r=Math.sin(roll),a=Math.cos(roll);
  return {track:f.tip,p,x:[c*d,s*d,h],y:y.map((v,i)=>a*v+r*z[i]),z:z.map((v,i)=>a*v-r*y[i])}
 }
-function forkDebris(scene,t,mesh,draws){
- const rows=[];
- for(const [index,track] of forkBranches(scene).entries()){
-  const f=forkFlight(track,index);
-  if(t<(index?f.first:f.first-25))continue;
-  const pose=forkPose(f,t);
-  if(!f.chips){rows.push(pose);continue}
-  const {p,x,y,z}=pose;
-  for(const chip of f.chips){
-   const {along,side,rise,turn,track}=chip;
-   const c=Math.cos(turn),s=Math.sin(turn);
-   rows.push({track,p:p.map((v,i)=>v+along*x[i]+side*y[i]+rise*z[i]),
-    x:x.map((v,i)=>c*v+s*y[i]),y:y.map((v,i)=>c*v-s*x[i]),z});
-  }
- }
- if(rows.length)SmallParts.emit(rows,t,mesh,draws,false,null);
-}
 // A short exposed section in Sauret, separate from the much faster
 // tumbling fleck beyond it. The camera never enters the pose calculation.
 function shoulderAxis(t){
  const turn=smooth01((t-174)/61);
  return unit([.475-.034*turn,-.13-1.26*turn,-1]);
 }
-function leaningEdge(t,mesh,draws){
- const first=mesh.length/9,head=shoulderEnd(t),axis=shoulderAxis(t);
- const across=unit(cross(axis,[0,1,0]));
+function shoulderPose(t){
+ const x=shoulderAxis(t),y=unit(cross(x,[0,1,0]));
+ return {p:shoulderEnd(t),x,y,z:cross(x,y)}
+}
+function leaningEdge({p:head,x:axis,y:across},mesh){
+
  const normal=cross(across,axis);
  const at=(h,u,v)=>plus(plus(plus(head,axis,h),across,u),normal,v);
  const member=(a,b,w,k)=>bars([[...a,...b],0,0,0,0,w],0,mesh,[k,k*1.06,k*1.12]);
@@ -2911,24 +2897,103 @@ function leaningEdge(t,mesh,draws){
  }
  member(at(.13,0,-.18),at(17.3,0,-.18),1.18,.175);
  member(at(.35,-.9,0),at(.35,.9,0),1.27,.09);
- const alpha=smooth01((t-158)/10)*(1.-smooth01((t-218)/31));
- draws.push([first,mesh.length/9-first,alpha,true]);
 }
 // The projected width changes as the piece turns end-on. Rotate a
 // fixed span by the fitted rotation vector from the two camera views.
-function tumblingStrip(n,mesh,draws){
+function tumblingPose(n){
  // The spin slows in the last single-view samples.
- const first=mesh.length/9,late=Math.max(0,(n-244)/30);
+ const late=Math.max(0,(n-244)/30);
  const t=(n-210)/30-.34*(late+.13*Math.expm1(-late/.13)),h=.5*t*t;
  const v=[.9377*t+.20707*h,2.06685*t-.75437*h,-.21115*t+.35729*h];
  const span=[-2.00428,3.34928,-.18989],angle=Math.hypot(...v);
  const w=cross(v,span);
  const axis=angle<1e-8?span:plus(plus(span,w,Math.sin(angle)/angle),cross(v,w),
   (1.-Math.cos(angle))/(angle*angle));
- const p=tumblingCenter(n),a=plus(p,axis,-.5),b=plus(p,axis,.5);
- bars([[...a,...b],0,0,0,0,.57],0,mesh,[.122,.139,.161]);
- const alpha=smooth01((n-175)/10)*(1.-smooth01((n-271)/20));
- draws.push([first,mesh.length/9-first,alpha,true]);
+ return OriginFit.frame(tumblingCenter(n),axis,[0,0,1])
+}
+function tumblingStrip({p,x},mesh){
+ const a=plus(p,x,-1.956),b=plus(p,x,1.956);
+ bars([[...a,...b],0,0,0,0,.57],0,mesh,[.122,.139,.161])
+}
+// Reuse the same geometry for both the contact solver and the actual draw.
+function edgeVertices(draw){
+ const mesh=[],out=[];
+ draw({p:[0,0,0],x:[1,0,0],y:[0,1,0]},mesh);
+ for(let i=0;i<mesh.length;i+=9)out.push(...mesh.slice(i,i+3),0,0,0,0);
+ return out
+}
+// The camera follows a visible rim. Its backing pieces are estimates.
+// Finish each approach before its first trail sample so dirt is always
+// shed from the moving face, including on a direct seek to a late frame.
+function leadingPieces(scene){
+ const heads=[
+  {id:'Shoulder',title:'Sauret · Leaning edge',face:3,u:27,h:358,vertical:true,
+   width:3.35,length:19.75,mid:8.55,start:107,join:158,end:270,firstSeen:166,lastSeen:236,
+   raw:shoulderPose,draw:leaningEdge,vertices:edgeVertices(leaningEdge)},
+  {id:'Turn',title:'Sauret · Tumbling strip',face:3,u:13,h:355,
+   width:.71,length:3.99,start:96,join:175,end:290,firstSeen:186,lastSeen:244,
+   raw:tumblingPose,draw:tumblingStrip,vertices:edgeVertices(tumblingStrip)},
+  {id:'Finger',title:'ABC · Early finger',face:0,u:7,h:340,
+   width:1.8,length:3.66,start:103,join:184,end:294,firstSeen:210,lastSeen:270,
+   raw:fingerPose,track:fingerChip,vertices:SmallParts.shape(fingerChip,false)}
+ ];
+ for(const [i,q] of southTips.entries()){
+  const track=southPlates[i];
+  heads.push({id:'South'+(i+1),title:'WCBS · '+['Upper','Middle','Lower','Low edge'][i],
+   face:3,u:q.origin[1],h:q.origin[2],length:q.width+.5,width:q.depth*1.07,
+   start:q.start,join:q.first,end:q.last,firstSeen:q.first,lastSeen:q.last,
+   raw:n=>southFace(i,n),stop:q.contact,attach:q,track})
+ }
+ const titles=['Broad edge','Outer hook','Opposite shoulder','East curtain 1','East curtain 2',
+  'East curtain 3','Upper step','Second step','Inside tip','Lowest tip'];
+ for(const [i,track] of forkBranches(scene).entries()){
+  const branch=forkFlight(track,i),{first,last,tip,hit}=branch;
+  const east=i>=3&&i<=5;
+  const [u,h,start]=[[-11,325,189],[-11,311,259],[-19,320,254],[-4,330,222],
+   [-6,329,220],[-8,329,218],[-11,305,258],[-13,303,257],[-11,300,260],[-12,297,259]][i];
+  heads.push({id:'Fork'+(i+1),title:'Fork · '+titles[i],face:east?1:0,u,h,start,
+   join:i?first:first-25,end:last,firstSeen:i===0?325:i===1?373:null,lastSeen:i===0?401:i===1?421:null,
+   width:1.32*tip.width,length:tip.length+.16*tip.width,
+   raw:n=>forkPose(branch,n),stop:hit,settle:branch.chips?10:0,branch,track:tip})
+ }
+ return heads
+}
+function edgeRows(q,t){
+ const pose=q.pose(t),chips=q.branch?.chips;
+ if(!chips)return [{...pose,track:q.track}];
+ const {p,x,y,z}=pose,open=smooth01((t-q.start)/(q.join-q.start));
+ return chips.map(({along,side,rise,turn,track,rest})=>{
+  const height=rise+(rest-rise)*smooth01((t-q.stop)/10);
+  const c=Math.cos(turn*open),s=Math.sin(turn*open);
+  return {track,p:p.map((v,i)=>v+along*x[i]+open*(side*y[i]+height*z[i])),
+   x:x.map((v,i)=>c*v+s*y[i]),y:y.map((v,i)=>c*v-s*x[i]),z}
+ })
+}
+function drawEdges(heads,t,mesh,draws,plates,solid,banks,selected){
+ const rows=[];
+ for(const q of heads){
+  if(solid&&t<=q.start)continue;
+  const alpha=solid?smooth01((t-q.start)/6):1;
+  const active=q.id===selected;
+  if(q.draw){
+   const from=mesh.length/9;
+   q.draw(q.pose(t),mesh);
+   if(active)studyTint(mesh,from,true);
+   draws.push([from,mesh.length/9-from,alpha,true])
+  }else for(const row of edgeRows(q,t))rows.push({...row,alpha,active})
+ }
+ if(!rows.length)return;
+ const first=draws.length;
+ SmallParts.emit(rows,t,mesh,draws,false,null,true);
+ if(banks)for(let i=first;i<draws.length;i++)plates.add(draws[i][0])
+}
+function studyTint(mesh,from,active){
+ const rgb=active?[1.35,.79,.24]:[.4,.54,.62];
+ const values=mesh.data||mesh;
+ for(let i=from*9+6;i<mesh.length;i+=9){
+  const shade=.63+.42*values[i+1];
+  for(let j=0;j<3;j++)values[i+j]=rgb[j]*shade
+ }
 }
 function bars(rec,i,mesh,tint=paints[i]){
  if(!rec||rec[0].length<6)return;
@@ -4370,6 +4435,9 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
  const accents=trailPass(gl,program,setupBuffer,data);
  const drift=Spire.dust(gl,program,setupBuffer,common,data.spire);
  const structure=Spire.mount(gl,program,setupBuffer,common,data.spire);
+ const core=CoreFrame.mount(gl,program,setupBuffer,common,data);
+ const wallGuide=CoreFrame.reference(gl,program,setupBuffer,common,data.parts.assembly.used);
+ const frameGuide=CoreFrame.reference(gl,program,setupBuffer,common,[data.parts.assembly.panels[0].box]);
  const lower=lowerField(gl,program,setupBuffer,base,data.ground);
  const context=blocks(gl,program,setupBuffer,data.ground.roofs);
  data.scene.turning=data.smallParts.find(r=>r.id==='M105');
@@ -4411,7 +4479,7 @@ function setup(canvas,data,invalidate=()=>{},job=prepare(canvas)){
   // Behind the foreground roofs continue with the panel. Older dust
   // lags the acceleration and joins the spreading ground cloud.
   if(t>end){
-   const old=read(data.parts,end,0)[0];
+   const old=FieldParts.panelPose(data.parts,end,0)[0];
    const drop=old[2]+old[5]-z;
    for(let k=0;k<=20;k++){
     const w=smooth01(k/17),v=Math.max(0,k-drop*w*.121);
@@ -4830,43 +4898,49 @@ function registerRim(t,u){
    if(opts.visible)gl.enable(gl.SCISSOR_TEST);
   }
   lightSurface(banksVisible?under:null);
+  const frameA=!opts.original&&(opts.persistent||opts.inspection&&opts.structure&&opts.openFrame);
+  if(opts.structure&&!opts.original){
+   const stop=joint+(band[1]-joint)*f*f*(3-2*f);
+   core(t,opts.inspection,use,mast,stop,opts.inspectHat,frameA&&opts.openFrame?.kind==='core');
+  }
   mesh.length=0;
   const draws=[],plates=new Set();
+  // The intact wall is already opaque here. Keep the fitted meshes in
+  // the assembly, but avoid rendering a second skin at the same depth.
+  const covered=opts.persistent&&!!(flags&1);
+  const assembly=data.parts.assembly;
   rows.forEach((row,k)=>{
+   const piece=k===0&&opts.openFrame?opts.openFrame:assembly.panels[k];
+   if(k===0&&opts.inspection&&!frameA)return;
+   if(k===0&&(frameA||row&&!opts.original))row=FieldParts.panelPose(data.parts,t,0,piece);
+   if(covered&&t<=piece.start)return;
    if(opts.persistent&&(!row||k===9))row=FieldParts.panelPose(data.parts,t,k);
    if(!row)return;
    const from=mesh.length/9,[start,end]=data.parts.spans[k];
    if(banksVisible&&(k<10&&t>=(k===1?185:start-22)||k===13&&t>=start))plates.add(from);
-   build(row,k,opts.isolated||opts.marked&&!!rows[k],mesh,opts.persistent);
+   build(row,k,opts.inspectWall||opts.isolated||opts.marked&&!!rows[k],mesh,opts.persistent);
+   if(opts.inspectWall||opts.inspection&&k===0)studyTint(mesh,from,opts.originPiece===piece.id);
    // Lose sight of the pieces over a few samples in the combined view.
    // The open frame and strip end with explicitly marked continuations.
    // Inspection shows every sample.
    const loss=k===0?21:k===1?8:k===9?16:6;
-   let a=opts.isolated||opts.persistent?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/loss);
+   let a=opts.isolated||opts.persistent||k===0&&frameA?1:Math.min(1,(t-start+.25)/6,(end-t+.25)/loss);
+   if(covered)a=Math.min(a,(t-piece.start)/7);
    draws.push([from,mesh.length/9-from,a*a*(3.-2.*a),!opts.isolated&&(!opts.marked||!rows[k])]);
   });
   if(opts.showHeads&&!opts.original&&opts.windows&&!opts.hideJets)facade.steel(t,mesh,draws);
-  if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected,opts.persistent,opts.persistent&&span/canvas.height>.105);
-  if(opts.showHeads&&!opts.original){
-   if(t>158&&t<249)leaningEdge(t,mesh,draws);
-   if(t>175&&t<291)tumblingStrip(t,mesh,draws);
-  }
-  if(opts.showHeads&&!opts.original&&t>=firstPlate){
-   if(banksVisible)plates.add(mesh.length/9);
-   southDebris(t,mesh,draws)
-  }
-  if(opts.falling?.length)FallingSections.emit(opts.falling,mesh,draws,opts.inspection||opts.marked);
+  if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected,
+   opts.persistent,opts.persistent&&span/canvas.height>.105,covered,opts.originPiece);
+  if(opts.inspectWall||opts.showHeads&&!opts.original)
+   drawEdges(assembly.edges,t,mesh,draws,plates,covered,banksVisible,opts.originPiece);
+  if(opts.falling?.length&&opts.inspectHat!==2)FallingSections.emit(opts.falling,mesh,draws,opts.inspection||opts.marked);
   if(opts.carryMast){
    const first=mesh.length/9;
    shaftMesh(shaftFlight(data.scene,t),mesh);
    draws.push([first,mesh.length/9-first,1,true]);
   }
-  if(opts.showHeads&&!opts.original&&t>=data.scene.fork.first-25){
-   if(banksVisible)plates.add(mesh.length/9);
-   forkDebris(data.scene,t,mesh,draws);
-  }
   const startBars=mesh.length/9;
-  for(let i=0;i<remnants.length;i++)if(!opts.structure||i===3)bars(remnants[i],i,mesh);
+  for(let i=0;i<remnants.length;i++)if(opts.inspectHat!==2&&(!opts.structure||i===3&&!opts.carryFrame))bars(remnants[i],i,mesh);
   if(mesh.length/9>startBars)draws.push([startBars,mesh.length/9-startBars,1]);
   gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   // Measured contrast varies along the two moving sections. Apply it
@@ -4961,7 +5035,9 @@ function registerRim(t,u){
    gl.depthFunc(gl.LEQUAL);
   }
   sectionContrast();
-  if(opts.structure)structure(t,opts.inspection,use,!opts.original);
+  if(opts.structure&&opts.inspectHat!==2)structure(t,opts.inspection,use,!opts.original);
+  if(opts.inspectWall&&opts.guides)wallGuide(use);
+  else if(opts.openFrame?.box&&opts.guides&&opts.structure)frameGuide(use);
   if(opts.roofs&&!banksVisible)context(use);
   if(veil&&opts.structure)drift(t,use,opts.inspection);
   const h=data.steel.hull,k=Math.floor((t-h.ns[0])/2);
@@ -4990,5 +5066,5 @@ function registerRim(t,u){
  }
  return {draw,gl,volume};
 }
-return {prepare,setup,mastPose};
+return {prepare,setup,mastPose,leadingPieces,edgeRows};
 })();

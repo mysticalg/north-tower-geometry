@@ -30,14 +30,14 @@ const FieldParts=(()=>{
   [404,-126.9,46.1,142,.46,.134,-.121,.14],
   [416,-132.9,47.9,125.1,.52,.248,-.196,.182]
  ];
- const lipPace=43.4;
- const lipHit=416+30*(Math.sqrt(lipPace*lipPace+19.62*(125.1-.49))-lipPace)/9.81;
+ const lipPace=43.4,lipBase=.415;
+ const lipHit=416+30*(Math.sqrt(lipPace*lipPace+19.62*(125.1-lipBase))-lipPace)/9.81;
  function lipPose(n){
   let v;
   if(n>=416){
    const age=(Math.min(lipHit,n)-416)/30,c=-2.3*Math.expm1(-age/2.3);
    const a=Math.min(1,(lipHit-Math.min(n,lipHit))/27),s=a*a*(3.-2.*a);
-   v=[n,-132.9-14.6*c,47.9+4.5*c,Math.max(.49,125.1-age*(lipPace+4.905*age)),
+   v=[n,-132.9-14.6*c,47.9+4.5*c,Math.max(lipBase,125.1-age*(lipPace+4.905*age)),
     .52+.15*c,(.248+.076*c)*s,(-.196-.056*c)*s,(.182+.26*c)*s];
   }else if(n<=lipKeys[0][0])v=lipKeys[0];
   else {
@@ -147,7 +147,9 @@ const FieldParts=(()=>{
  // the middle of the long grille. The northern photograph and the two
  // side views show the far end higher until the grille rolls over.
  // Use the same pivot for both steel and every point it sheds.
- function panelPose(data,t,i){
+ function panelPose(data,t,i,lead=data.assembly?.panels[i]){
+  if(lead&&(lead.open||t<lead.join))return lead.pose(t);
+  if(lead&&t>lead.end)return lead.landing().row(t);
   const r=continued(data,t,i);
   if(i!==9||t>=260)return r;
   const roll=Math.max(0,(t-222)/38),angle=.558*(1.-roll*roll*(3.-2.*roll));
@@ -166,10 +168,15 @@ const FieldParts=(()=>{
  // C onward have a fitted moving basis. Construct their cross sections
  // once in metres, keeping the gaps open even when seen from the side.
  const forms=[];
- function form(i,detail=false){
-  const key=i===9&&detail?14:i;
+ function form(i,detail=false,flat=false){
+  const key=(i===9&&detail?14:i)+(flat?15:0);
   if(forms[key])return forms[key];
   const out=[];
+  // In the intact configuration register the continuous rails to the
+  // 40-inch column pitch and the cross bands to 12-foot office floors.
+  // Short cut ends retain the estimated lengths of the visible fragments.
+  const pitch=1.016,level=3.6576;
+  const band=(x,b)=>flat?b+level*Math.round((x-b)/level):x;
   function quad(a,b,c,d,k){
    const n=unit(cross(diff(b,a),diff(c,a)));
    for(const v of [a,b,c,a,c,d])out.push(...v,...n,k);
@@ -208,25 +215,27 @@ const FieldParts=(()=>{
     const a=side*17.9;
     member(0,0,a,0,.59,.83,0,.76,.045);
     member(0,-.19,a,-.19,.47,.13,.4,1.38,.08);
-    member(0,3.77,a*.97,3.77,.49,.56,.03,.86,.07);
-    member(0,6.25,a*.83,6.25,.44,.39,.08,.94,.03);
+    member(0,band(3.77,0),a*.97,band(3.77,0),.49,.56,.03,.86,.07);
+    member(0,band(6.25,0),a*.83,band(6.25,0),.44,.39,.08,.94,.03);
     for(let j=0;j<17;j++){
-     const at=(j+.5)*1.034*side;
+     const at=(j+.5)*(flat?pitch:1.034)*side;
      const end=j<14?6.45+.36*Math.sin(j*8.+side):4.16-.4*Math.cos(j*7.3);
-     member(at,.04,at+.15*side,end,.34,.43,0,.93,.04);
+     member(at,.04,flat?at:at+.15*side,flat&&j<14?end+1:end,.34,.43,0,.93,.04);
     }
    }
   }else if(i===2){
    // The NY1 view separates three long rails. The short return edges
    // and the depth of the connecting pieces are less certain.
-   for(const [j,y,x0,x1] of [[0,-4.52,.46,10.2],[1,.08,.04,10.8],[2,4.45,1.1,9.7]]){
-    member(x0,y,x1,y-.23,.49,.41,0,1.03,.14);
-    member(x0+.13,y,x1-.08,y-.23,.69,.105,.23,.89,.08);
-    member(x0,y,x1-.19,y-.23,.59,.09,-.229,.94,.07)
+   for(const [j,off,x0,x1] of [[0,-4.52,.46,10.2],[1,.08,.04,10.8],[2,4.45,1.1,9.7]]){
+    const y=flat?(j-1)*4*pitch:off,tip=flat?y:y-.23;
+    member(x0,y,x1,tip,.49,.41,0,1.03,.14);
+    member(x0+.13,y,x1-.08,tip,.69,.105,.23,.89,.08);
+    member(x0,y,x1-.19,tip,.59,.09,-.229,.94,.07)
    }
-   for(const [x,y0,y1,w] of [[1.49,-4.9,4.58,.89],[5.29,-4.75,4.98,1.05],[9.15,-4.89,4.62,.86]]){
-    member(x,y0,x+.28,y1,w,.32,-.04,.83,.24);
-    member(x-.31,y0,x-.04,y1-.13,.18,.51,-.025,1.06,.07)
+   for(const [off,y0,y1,w] of [[1.49,-4.9,4.58,.89],[5.29,-4.75,4.98,1.05],[9.15,-4.89,4.62,.86]]){
+    const x=band(off,5.29),tip=flat?x:x+.28;
+    member(x,y0,tip,y1,w,.32,-.04,.83,.24);
+    member(x-.31,y0,tip-.32,y1-.13,.18,.51,-.025,1.06,.07)
    }
    member(9.44,-3.08,10.57,-2.88,.28,.32,-.06,.88,.08);
    member(9.23,1.25,10.08,1.47,.37,.25,.1,.92,.07)
@@ -237,29 +246,31 @@ const FieldParts=(()=>{
     [2.42,3.7,22.32],[3.46,4.03,19.81],[4.5,4.29,19.25],
     [5.54,3.82,16.08],[6.57,-.13,15.71],[7.6,.33,12.31]];
    for(let j=0;j<uprights.length;j++){
-    const [x,low,high]=uprights[j],v=x-.084*j/4,offset=.10*Math.sin(j*2.63);
+    const [u,low,high]=uprights[j],x=flat?3.46+pitch*(j-4):u;
+    const v=flat?x:x-.084*j/4,offset=flat?0:.10*Math.sin(j*2.63);
     member(x,low,v,high,.52,.57,offset,.95,.17);
     member(x-.018,low+.04,v,high-.04,.66,.092,offset+.31,1.1,.065);
     member(x,low-.018,v,high-.15,.57,.08,offset-.303,.94,.06)
    }
    for(const [j,start,end] of [[0,-1.22,8.22],[1,-1.13,8.46],[2,-1.38,8.08],[3,-.97,7.08],[4,-.93,5.06]]){
-    const y=4.66+3.78*j,tip=y-.46-.12*(j%2);
+    const y=4.66+(flat?level:3.78)*j,tip=flat?y:y-.46-.12*(j%2);
     member(start,y,end,tip,1.21,.44,-.02,.83,.19,.93);
     member(start,y-.51,end+.07,tip-.51,.17,.78,.03,.97,.075)
    }
-   member(2.6,22.13,-.13,22.75,.58,.39,0,.88,.15,.77);
-   member(7.13,8.46,8.65,7.67,.41,.4,-.23,.95,.11,.69)
+   member(2.6,band(22.13,4.66),-.13,band(22.75,4.66),.58,.39,0,.88,.15,.77);
+   member(7.13,band(8.46,4.66),8.65,band(7.67,4.66),.41,.4,-.23,.95,.11,.69)
   }else if(i===4){
    // A narrow free end with a slight bend. Its upper attachment and
    // cross-section are unresolved. Keep the profile open on one face.
-   member(.02,0,-.081,3.73,.53,.36,0,.94,.12,.93);
-   member(-.08,3.63,.14,6.31,.48,.39,0,.94,.035);
-   member(.14,6.21,-.17,8.56,.49,.38,0,1.0,.12,.8);
+   const upright=(x,y,u,v,...args)=>member(flat?0:x,y,flat?0:u,v,...args);
+   upright(.02,0,-.081,3.73,.53,.36,0,.94,.12,.93);
+   upright(-.08,3.63,.14,6.31,.48,.39,0,.94,.035);
+   upright(.14,6.21,-.17,8.56,.49,.38,0,1.0,.12,.8);
    for(const sign of [-1,1]){
     const z=sign*.212;
-    member(.02,.07,-.08,3.72,.756,.095,z,1.06,.065,.9);
-    member(-.08,3.65,.14,6.32,.70,.097,z,1.04,.022);
-    member(.14,6.24,-.17,8.45,.70,.096,z,.98,.071,.84)
+    upright(.02,.07,-.08,3.72,.756,.095,z,1.06,.065,.9);
+    upright(-.08,3.65,.14,6.32,.70,.097,z,1.04,.022);
+    upright(.14,6.24,-.17,8.45,.70,.096,z,.98,.071,.84)
    }
    member(.15,5.78,.77,7.06,.24,.29,.02,.86,.08,.82);
    member(-.32,7.84,-1.02,8.17,.27,.18,-.03,.89,.06,.75)
@@ -271,24 +282,26 @@ const FieldParts=(()=>{
    member(-3.01,.11,2.87,.055,.21,.75,.05,1.07,.065);
    member(-2.71,.56,.87,.75,.55,.23,-.22,.82,.11);
    member(.7,.69,2.96,.59,.59,.19,-.15,.91,.1);
-   for(const [x0,x1,h,z] of [[-2.74,-3.18,3.1,.17],[-1.22,-1.46,2.7,-.04],[.41,.25,4.6,.06],[2.45,2.29,4.05,-.08]]){
+   for(const [j,[a,b,h,z]] of [[-2.74,-3.18,3.1,.17],[-1.22,-1.46,2.7,-.04],[.41,.25,4.6,.06],[2.45,2.29,4.05,-.08]].entries()){
+    const x0=flat?([0,2,3,5][j]-2.5)*pitch:a,x1=flat?x0:b;
     member(x0,.35,x1,h,.52,.47,z,.92,.19,.81);
     member(x0,.52,x1,h-.13,.62,.10,z+.24,1.08,.09,.83)
    }
-   member(-3.18,2.09,2.64,2.64,.68,.45,-.01,.92,.19,.89)
+   member(-3.18,flat?.24+level:2.09,2.64,flat?.24+level:2.64,.68,.45,-.01,.92,.19,.89)
   }else if(i===6){
    // G is anchored at the compact dark corner. Two transverse bands
    // are visible below it as the frame swings out of foreshortening.
    const heights=[[-.06,8.67],[.7,11.14],[1.02,12.34],[-1.25,10.8],[-1.15,9.52],[-.87,8.9]];
    heights.forEach(([top,end],j)=>{
-    const x=-3.94+j*1.055,drift=[-.57,-.21,.12,.075,.21,.58][j];
-    const q=[[x+.08,top,.08],[x,4.18,0],[x+.025,8.36,-.07],[x+drift,end,.23-.13*j]];
+    const x=-3.94+j*(flat?pitch:1.055),drift=[-.57,-.21,.12,.075,.21,.58][j];
+    const q=flat?[[x,top,0],[x,level,0],[x,2*level,0],[x,end,0]]:[[x+.08,top,.08],[x,4.18,0],[x+.025,8.36,-.07],[x+drift,end,.23-.13*j]];
     sweep(q,.39,.46,.9,.106);
     sweep(q.map(([x,y,z])=>[x,y,z-.25]),.48,.07,1.08,.049);
    });
    member(-.98,-.04,1.42,.13,1.36,.69,-.05,.78,.26);
    member(-1.08,-.62,1.06,-.57,.18,.79,-.045,1.14,.07);
-   for(const [a,y,b,z] of [[-4.34,4.18,1.61,.02],[-4.52,8.33,1.32,.11]]){
+   for(const [a,at,b,dz] of [[-4.34,4.18,1.61,.02],[-4.52,8.33,1.32,.11]]){
+    const y=band(at,0),z=flat?0:dz;
     member(a,y,b,y+z,1.01,.43,.065,.81,.135);
     member(a-.07,y-.41,b+.09,y+z-.4,.17,.66,-.07,.98,.065)
    }
@@ -298,29 +311,34 @@ const FieldParts=(()=>{
    // H follows the measured bright edge. A bent return links the open
    // lower ribs to the upright wake. Its hidden ends are approximate.
    const rib=(y,reach,tip,z)=>{
+    // On H unroll the hooked return around the cross band, retaining
+    // the successive distances along each rib and removing the shear.
     const a=y/9.46,d=2.10*a;
+    if(flat)return [[-5.14-reach,y,0],[-5.14-.686*reach,y,0],[-5.14-.34*reach,y,0],
+     [-5.14,y,0],[.08,y,0],[tip,y,0]];
     return [[-5.14+d-reach*.82,y-reach*.53,z+1.76*a+.94],
      [-5.14+d-reach*.61,y-reach*.32,z+1.13*a+.52],
      [-5.14+d-reach*.32,y-reach*.11,z+.38*a+.21],
      [-5.13+d,y,z],[.08+d,y+.09*a,z-.07],[tip+d,y+.16*a,z+.04]];
    };
    for(const [y,end,tip,dz] of [[-1.04,7.91,5.16,0],[.17,8.54,5.37,.09],[1.25,10.33,5.34,.12]]){
-    const p=rib(y,end,tip,dz);
+    const p=rib(flat?pitch*Math.round(y):y,end,tip,dz);
     sweep(p,.88,.54,1.12,.15);sweep(p.map(([x,y,z])=>[x,y,z-.31]),1.03,.11,1.12,.06)
    }
    const lengths=[11.66,12.5,13.94,13.47,14.6,15.2,15.76,13.18];
    lengths.forEach((reach,j)=>{
-    const p=rib(2.29+j*1.023,reach,[5.75,5.3,5.15,5.1,5.53,5.29,5.37,5.71][j],.06+.083*Math.sin(2*j));
+    const p=rib(flat?(2+j)*pitch:2.29+j*1.023,reach,[5.75,5.3,5.15,5.1,5.53,5.29,5.37,5.71][j],.06+.083*Math.sin(2*j));
     sweep(p,.39,.49,.73+.024*(j%3),.13);
     sweep(p.map(([x,y,z])=>[x,y,z-.27]),.53,.08,.83,.05)
    });
-   for(const x of [-4.99,-.12,4.17]){
-    member(x,-1.35,x+2.38,9.87,.68,.44,.23,.65,.11);
-    member(x-.26,-1.41,x+2.1,10.14,.15,.72,.18,.80,.05)
+   for(const at of [-4.99,-.12,4.17]){
+    const x=flat?-5.14+level*Math.round((at+4.99)/4.7):at;
+    member(x,-1.35,flat?x:x+2.38,9.87,.68,.44,.23,.65,.11);
+    member(x-.26,-1.41,flat?x-.26:x+2.1,10.14,.15,.72,.18,.80,.05)
    }
-   sweep([[-11.08,-4.64,.9],[-10.11,-2.58,.89],[-9.87,1.85,1.11],[-8.37,7.48,1.12]],.57,.39,.75,.19);
-   member(-5.62,-1.16,-6.04,-2.85,.32,.43,.06,.89,.13,.75);
-   member(6.52,8.62,8.79,8.8,.29,.33,.09,.94,.07,.76);
+   sweep(flat?[-1,.2,4,8.3].map(y=>[-5.14-2*level,y,.13]):[[-11.08,-4.64,.9],[-10.11,-2.58,.89],[-9.87,1.85,1.11],[-8.37,7.48,1.12]],.57,.39,.75,.19);
+   member(-5.62,-1.16,-6.04,flat?-1.77:-2.85,.32,.43,.06,.89,.13,.75);
+   member(flat?4.69:6.52,8.62,flat?6.66:8.79,8.8,.29,.33,.09,.94,.07,.76);
   }else if(i===8){
    // I. Rest surface through the slot, projecting corners and broken
    // return. Coordinates in metres at sample 267. The photo resolves
@@ -335,6 +353,7 @@ const FieldParts=(()=>{
     [1.33,1.45,1.51,1.35,.71,.37,.60,.67,.59,.66]
    ];
    const onSheet=(u,v,off)=>{
+    if(flat)return [u,v,off];
     const a=Math.max(0,Math.min(9,(u+20)/4)),b=Math.max(0,Math.min(6,v< -2?3.5+v*.25:v<2?4+v*.5:5+(v-2)*.25));
     const i=Math.min(8,Math.floor(a)),j=Math.min(5,Math.floor(b));
     const row=k=>heights[k][i]*(1-a+i)+heights[k][i+1]*(a-i);
@@ -355,7 +374,7 @@ const FieldParts=(()=>{
     for(let k=0;k<=count;k++){
      const a=k/count,x=start+(end-start)*a;
      const d=.037*Math.sin(x*.41+y)+(.18*Math.sin(j*4.9)+.11)*Math.pow(a,8);
-     q.push(onSheet(x,y+d,.045*Math.cos(j*2.57)+(.17*Math.sin(j*4.51))*Math.pow(a,8)))
+     q.push(flat?[x,pitch*Math.round((y-.21)/1.04),0]:onSheet(x,y+d,.045*Math.cos(j*2.57)+(.17*Math.sin(j*4.51))*Math.pow(a,8)))
     }
     sweep(q,j===17?.49:.36,.43,.91+.08*Math.sin(j*2.39),.135);
     sweep(q.map(([x,y,z])=>[x,y,z-.24]),.44,.09,1.02,.055)
@@ -364,17 +383,18 @@ const FieldParts=(()=>{
     [-7.1,-12.26,2.74,-.27],[-3.42,-13.56,3.88,-.66],[.43,-13.56,-1.52,-.32],[.35,1.24,4.75,-.24],
     [4.16,-13.59,2.53,.28],[8.01,-13.68,1.4,.09],[12.02,-13.51,.41,.14],[16,-10.3,-.59,-.19]]){
     const q=[],count=Math.ceil((b-a)/2.);
-    for(let k=0;k<=count;k++)q.push(onSheet(x+slant*k/count,a+(b-a)*k/count,.085));
+    for(let k=0;k<=count;k++)q.push(onSheet(flat?band(x,.43):x+slant*k/count,a+(b-a)*k/count,.085));
     sweep(q,.89,.41,.73,.14);
     sweep(q.map(([x,y,z])=>[x-.34,y,z-.09]),.17,.55,.9,.06)
    }
    sweep([[-2.27,4.47,.42],[-1.54,4.96,.3],[.16,4.63,.54]],.63,.41,.74,.16);
-   sweep([[12.17,-13.28,2.2],[14.1,-13.05,2.92],[14.34,-10.28,2.34],[15.91,-10.1,2.49]],.56,.54,.79,.15);
+   sweep(flat?[[12.17,-13.28,.18],[14.1,-13.05,.18],[14.34,-10.28,.18],[15.91,-10.1,.18]]:[[12.17,-13.28,2.2],[14.1,-13.05,2.92],[14.34,-10.28,2.34],[15.91,-10.1,2.49]],.56,.54,.79,.15);
   }else if(i===9&&detail){
    // The close view constrains the lower chord. The longer broken
    // parallel rails are also visible in the street and Memorial views.
    // Hold the chord in the fitted basis and fold the inner end upward.
    const along=(u,v,d=0)=>{
+    if(flat)return [u,v,d];
     const a=Math.max(0,-u-7.3),b=Math.max(0,u-9.1);
     return [u+.014*a*a-.039*v,v+.11+.106*a*a+.008*b*b+.11*Math.sin(.64*u),
      d-.17-.018*u-.018*v+.018*a*a-.011*b*b+.14*Math.cos(u*.37+v*.29)];
@@ -383,7 +403,7 @@ const FieldParts=(()=>{
     const steps=Math.ceil((hi-lo)/2.4),q=[];
     for(let s=0;s<=steps;s++){
      const u=lo+(hi-lo)*s/steps;
-     q.push(along(u,v+.071*Math.sin(.49*u+v*1.24),.06*Math.sin(2.63*v)));
+     q.push(flat?[u,Math.round(v/1.06)*pitch,0]:along(u,v+.071*Math.sin(.49*u+v*1.24),.06*Math.sin(2.63*v)));
     }
     sweep(q,w,lip?.82:.51,k,.16);
     sweep(q.map(([x,y,z])=>[x,y+.14,z-.29]),w+.08,.087,k*1.25,.065)
@@ -394,7 +414,7 @@ const FieldParts=(()=>{
     [-15.81,5.83],[-15.28,-4.1]].forEach(([a,b],i)=>rail(a,b,1.06*(i+1),.38,.98+.1*Math.cos(i*2.4)));
    for(const [x,y0,y1] of [[-16.91,2.7,9.2],[-13.22,1.72,10.71],[-9.55,.6,10.78],[-5.75,.3,10.96],
     [-1.97,-.17,9.64],[1.76,.04,9.67],[5.63,-.33,9.74],[9.45,-.25,8.91],[13.18,-.29,7.65],[16.97,-.23,6.64],[20.58,1.02,6.04]]){
-    sweep([along(x,y0,.21),along(x-.09,.5*(y0+y1),.14),along(x+.07,y1,.15)],.77,.43,.76,.11)
+    sweep(flat?[y0,.5*(y0+y1),y1].map(y=>[band(x,1.76),y,.15]):[along(x,y0,.21),along(x-.09,.5*(y0+y1),.14),along(x+.07,y1,.15)],.77,.43,.76,.11)
    }
    sweep([along(20.9,1),along(22.6,1.38,.49),along(23.5,1.76,1.05)],.35,.38,.82,.19);
    sweep([along(-9.2,.51),along(-11.44,1.09,.2),along(-13.69,1.48,.17)],.35,.39,1,.17)
@@ -440,8 +460,21 @@ const FieldParts=(()=>{
   }
   return forms[key]=new Float32Array(out)
  }
- function movingFrame(q,i,rgb,out,detail){
-  const mesh=form(i,detail),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
+ // The observed shapes are unchanged once image support starts. The
+ // pre-exposure blend uses the same topology at both ends, including
+ // the broken rails, so no member is swapped in at the changeover.
+ const workMesh=[];
+ function deform(i,detail,bend){
+  const target=form(i,detail);
+  if(!(bend<1)||i<2||(i>9&&i!==13)||i===9&&!detail)return target;
+  const start=form(i,detail,true);
+  if(bend<=0)return start;
+  const m=workMesh[i]??=new Float32Array(start.length);
+  for(let j=0;j<m.length;j++)m[j]=start[j]+(target[j]-start[j])*bend;
+  return m
+ }
+ function movingFrame(q,i,rgb,out,detail,bend){
+  const mesh=deform(i,detail,bend),x=unit(q.slice(3,6)),z=unit(cross(x,q.slice(6,9))),y=cross(z,x);
   if(i===8)return flexGrid(mesh,q,x,y,z,rgb,out);
   if(i===13){
    for(let j=0;j<mesh.length;j+=7){
@@ -492,7 +525,7 @@ const FieldParts=(()=>{
  function build(r,i,tinted=true,vertices=[],detail=false){
   if(!r)return vertices;
   const rgb=tinted?palette[i]:i===13?[.244,.259,.281]:i===9?[.238,.256,.285]:i>=10?[.52,.54,.55]:i===0?[.239,.258,.287]:[.385,.407,.424];
-  if(i>=2)return movingFrame(r[0],i,rgb,vertices,detail);
+  if(i>=2)return movingFrame(r[0],i,rgb,vertices,detail,r[4]);
   function face(a,b,c,d,k=1){
    let n=unit(cross(diff(b,a),diff(c,a))),color=scale(rgb,k);
    for(let p of [a,b,c,c,d,a])vertices.push(...p,...n,...color)
@@ -511,11 +544,19 @@ const FieldParts=(()=>{
   if(i===0){
    const normal=unit(cross(u,v));
    const pos=(x,y,z=0)=>plus(plus(plus(a,u,x/4),v,y),normal,z);
+   const seat=r[5];
    function beam(s,t,w,d,tone=1,over=0){
     let dir=unit(diff(t,s)),axis=unit(cross(normal,dir));
     const ring=(p,ww,dd,cut)=>[[-.88,-1],[.88,-1],[1,-.86],[1,.86],[.88,1],[-.88,1],[-1,.86],[-1,-.86]].map(([x,y])=>plus(plus(plus(p,axis,x*ww*.5),normal,y*dd*.5),dir,cut*x));
     loft([ring(s,w,d,over),ring(t,w,d,-over*.31)],tone)
    }
+   if(seat){
+    for(const [start,end,width,depth] of seat.stockRails){
+     beam(OriginFit.point(seat.m,start),OriginFit.point(seat.m,end),width,depth,.96)
+    }
+    return vertices
+   }
+   // The archived silhouette-only comparison retains its original envelope.
    // Five resolved ends across the edge, one short side. Three upper openings
    // remain clearly separated in the close camera. The far face is unresolved.
    for(let k=0;k<5;k++){
@@ -529,7 +570,7 @@ const FieldParts=(()=>{
   }else{
    // Long-axis fit to the two camera silhouettes. The thickness and reverse
    // side are unresolved. Keep a plain, faceted envelope.
-   let dir=unit(u),side=unit(cross(dir,[0,1,0])),axis=cross(side,dir);
+   let dir=unit(u),side=unit(cross(dir,v.length?v:[0,1,0])),axis=cross(side,dir);
    const ring=(k,w,h,off)=>[[-1,-.58],[-.72,-1],[.8,-1],[1,-.73],[1,.62],[.57,1],[-.68,1],[-1,.52]].map(([x,y])=>plus(plus(plus(a,u,k),side,x*w+off),axis,y*h));
    loft([ring(-.5,.46,.42,0),ring(-.36,.8,.61,0),ring(.29,.82,.6,.04),ring(.49,.55,.39,.05)],1.04)
   }
@@ -537,9 +578,9 @@ const FieldParts=(()=>{
  }
  // Sample the actual support plane at release, including after a track
  // disappears behind dust. Local coordinates here are expressed in metres.
- function basis(data,t,i){
-  const q=panelPose(data,t,i)[0],x=unit(q.slice(3,6)),z=unit(cross(x,i===1?[0,1,0]:q.slice(6,9)));
-  // The two measured edges of A are skew to each other.
+ function basis(data,t,i,lead){
+  const q=panelPose(data,t,i,lead)[0],x=unit(q.slice(3,6)),z=unit(cross(x,i===1&&q.length<9?[0,1,0]:q.slice(6,9)));
+  // The assembly has a rigid, orthogonal basis even on the fitted interval.
   return {p:q.slice(0,3),x,y:i===0?unit(q.slice(6,9)):cross(z,x),z};
  }
  return {plus,dot,diff,unit,cross,blend,scale,read,continued,panelPose,center,build,basis,addLip,lipPoint,lipPose,lipHit}

@@ -10,7 +10,7 @@ An interactive visual study of the collapse of World Trade Center 1 on September
 
 ## Following the sequence
 
-[Start with the lead-in](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=39&t=-1508&speed=1). The New York clock uses 10:28:22 EDT as the reference for zero, following [NCSTAR 1, Table 6–1](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134). The timing of a particular recording can differ. Playback starts at **1×** with synchronized **Recording** audio. The player loads the excerpt when you press Play. Open the speaker menu for **Off** or **Low frequencies**. Both modes start with **Original** timing. To compare an earlier sound cue, choose **0.5 s earlier** or **1 s earlier** under Audio timing. These offsets affect sound alone and reset when you reload the viewer.
+[Start with the lead-in](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=39&t=-1508&speed=1). The New York clock uses 10:28:22 EDT as the reference for zero, following [NCSTAR 1, Table 6–1](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1.pdf#page=134). The timing of a particular recording can differ. Playback starts at **1×** with the Spectro recording **1 s earlier** by default. The player loads the excerpt when you press Play. Open the speaker menu for **Off** or **Low frequencies**. Under **Audio timing**, choose **Original** or **0.5 s earlier** to compare. This listening preference moves only the sound. It resets on reload and does not affect any camera, track or clock.
 
 [Look at the exposed frame](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=7&t=691&speed=0.25). The starting grid uses the column locations and levels in [Project Rapunzel’s Tower A files](https://911warroom.com/model/files/WTC/MODELS/LERA.TOWER.MODELS/Tower%20A/). The left bays, rotating crosspieces and separate descending edges are visual fits. Their identities and hidden connections are uncertain. The 14th debris path, N, is generated in objects.js. The original 13 measured tracks remain in the downloadable table.
 
@@ -200,7 +200,7 @@ A is the broad open frame. B is a smaller turning piece. The close view by Bob a
 | H | 8.33–10.70 s | Center of the bright edge and changing angle | Radius of the bend, rib count and the far side |
 | I | 7.83–11.23 s | Bright openings, torn edge and exposed corners | Flex, individual ribs, occluded connections and depth after 10.23 s |
 
-The open frame A starts at 4.03 s. Its first 54 samples use 18 recordings over the interval. The first five have limited coverage. The following 49 have at least three camera groups spanning 19° or more and a median projected RMS of 1.32 m at tower scale. The turn uses 847 projected edge measurements and joins the later poses at 5.83 s. Openings hidden by dust early in the sequence are inferred from later views.
+Image tracking of the open frame A starts at 4.03 s. Its first 54 samples use 18 recordings over the interval. The first five have limited coverage. The following 49 have at least three camera groups spanning 19° or more and a median projected RMS of 1.32 m at tower scale. The turn uses 847 projected edge measurements and joins the later poses at 5.83 s. Openings hidden by dust early in the sequence are inferred from later views.
 
 The openings gradually fill with dust. The lower band remains visible in the aerial view after foreground roofs obscure it in closer views. The last 39 poses of A carry the final measured basis forward, guided by the descent of that band. For B, 27 additional poses follow the projected center and turn of a smaller mark below the band in WPIX. The data label both extensions `continued`. Depth and orientation become uncertain as the view narrows. In Overview the wake spreads and loses contrast as it settles. In Debris the isolated view keeps the full outlines visible for inspection.
 
@@ -266,6 +266,47 @@ For the long views, the comparison uses the horizontal and vertical scales of th
 
 In Detailed Overview, **Inferred depth** keeps the fourteen main debris pieces in the scene before and after the measured paths. Initial positions inside the tower and the approach to the first sample are estimates. After the last sample the model continues the measured velocity with horizontal drag and gravity until the lowest vertex reaches grade. The remnant frame starts inside the tower and settles after tracking ends. These continuations make the geometry persistent when the dust or tower layers are hidden. They do not establish actual impact locations or times. The Debris and Remnants studies retain their original observation intervals.
 
+### Estimated starting positions
+
+[Inspect the structure at 0 s](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=15&t=0&speed=0.25). In Remnants, choose [Section origins](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=16&member=upper&t=0&speed=0.25) or [Wall panels](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=17&member=H&t=0&speed=0.25). Pick a piece and step between its starting position, estimated release, first supported view and projected ground contact. The small map stays north-up. Dashed portions show estimated motion. A solid segment requires image support for both ends. A visible edge may be the only feature available to guide a larger piece.
+
+All positions use metres in tower axes. Positive X points east along the north wall, positive Y toward tower north and Z up from the concourse. Floor numbers and plan coordinates refer to the study model. The plan uses 47 column lines and storey elevations from the [LERA Tower A model](https://911warroom.com/model/files/WTC/MODELS/LERA.TOWER.MODELS/Tower%20A/). The reconstructed upper core, ties, hidden support lengths and attribution of individual pieces are approximate.
+
+The 15 upright profiles, five released sections, 14 large pieces A through N, 17 leading edges and 263 smaller pieces have distinct starting assignments. The five sections occupy openings in the connected frame. Fifteen lower column runs meet the rest of that frame at their modelled heights. The former duplicate of the outward arm is removed. Its apparent exposed length changes as the dust moves. The model retains a single member throughout.
+
+For the wall, the search considers early motion and orientation, the height of the descending front and nearby unoccupied bays on a 1.016 m grid. The larger bent panels start aligned with the face. Shape changes are distributed over estimated time windows near the indicated cross members. Where a long piece turns about a temporarily supported end, the reverse fit estimates the support position and time of release from several samples. An unconstrained back-projection can miss the tower. The initial bay in such cases is a geometric hypothesis.
+
+Ground projections carry the final translation and spin through a simplified fall with drag, then allow rotation and sliding after the first corner meets a level plane. There are no intervening roofs or collisions between flying pieces in this estimate. Event coordinates describe the selected marker at first contact. A centre or tip can still be above ground at that time. Uprights report when the upper tip settles instead. The last positions are illustrative and cannot identify recovery sites.
+
+#### Frame A
+
+[Compare the outer wall](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=19&t=0&speed=0.25&origin=wall), [upright core](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=19&t=0&speed=0.25&origin=core) and [floor strip](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=19&t=0&speed=0.25&origin=floor). All three retain the same tracked corner. Each uses one fixed set of local member dimensions. Perspective, rotation and occlusion can change the apparent width.
+
+The two fitted spans have medians of 14.86 and 13.55 m over 75 later samples with at least four contributing recordings. The search compares upright and transverse core grids, horizontal strips and groups of exterior columns on all four faces. It scores span mismatch, rotation, travel, apparent acceleration, start time and distance from the moving front. These weights are modelling choices. A wall group ranks first for all seven tested start ticks from 121 to 166, each using a 12-tick velocity interval.
+
+| Hypothesis | Estimated starting place | First motion |
+| --- | --- | --- |
+| Outer wall, default | North lines 146–159, floors 94–98 | 2.20 s |
+| Core | Columns 506–508, floors 95–99 | 1.87 s |
+| Floor | North floor strip, floor 97 | 1.90 s |
+
+The wall option uses 14 box columns at 40-inch centres and five full or partial 52-inch spandrel bands. The office floor alternative uses a subset of 80-inch truss lines. See [NIST NCSTAR 1-3A on the perimeter](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-3a.pdf#page=33) and [NIST on the floor system](https://nvlpubs.nist.gov/nistpubs/Legacy/NCSTAR/ncstar1-3a.pdf#page=35). The surviving ends and intermediate members are estimates.
+
+The [image comparison](data/frame-a-comparison.csv) covers 532 samples at 96 study ticks between 5.83 and 9.00 s. Each of 13 recordings was tested with the same camera, time and crop for all three candidates. The comparison projects the member outlines into a 26 m square at 7.5 pixels per metre. It drops crops with more than 17% blank pixels or less than 3 grey levels of standard deviation. It smooths the image and mask with Gaussian widths of 0.16 and 0.49 m respectively, subtracts a second blur of 3.5 m for broad shapes or 1.04 m for finer detail, then compares dark image contrast to the mask by normalised cross-correlation at zero offset. Each recording gets one vote per scale based on its median score.
+
+| Image scale | Wall preferred | Core preferred | Floor preferred |
+| --- | ---: | ---: | ---: |
+| Broad outline | 11 | 2 | 0 |
+| Fine detail | 9 | 2 | 2 |
+
+These are relative comparisons using the same imagery that helped fit the trajectory. Dust, video artefacts and shared camera positions limit the interpretation. Neither the votes nor the correlation values are accuracy percentages. The exact origin remains unresolved.
+
+#### Hat truss
+
+[Follow the truss](https://mysticalg.github.io/north-tower-geometry/#view=2&shot=18&t=147&speed=0.25). The antenna bands constrain an estimated roof pose. The final lower-band sample is at 3.93 s and the last upper-band sample at 4.90 s. A fit over 2.97–4.90 s gives the modelled centre about 3.1 m/s toward tower south and 19.5 m/s downward at the hand-off. The dashed reference marks a vertical descent.
+
+The continuation shares 419 joints across 1,013 truss members. Four integration steps per study tick apply gravity, drag, support constraints, member length corrections and contact with the ground plane. The centre moves about 5.8 m south by 4.90 s and about 33.6 m south at the model’s first ground contact, around 16.37 s. The first value depends on the roof pose. The latter values depend strongly on the chosen continuation. No independent truss observations establish the folding pattern, contact or stopping position.
+
 ### Exposed frame
 
 Two long sections appear at different inclinations in the opening above the foreground roofs. The reconstruction fits each moving end and direction separately, using changes in local contrast over time and across views. It does not assume a common hinge. At 22.13 s the estimated angles from horizontal are about 42° and 21°. The measurements cover different portions of each section in different views. Depth, roll about the long axis, bracing, lengths and continuation behind roofs are uncertain. The images alone cannot identify the members or establish how they separated.
@@ -294,6 +335,10 @@ In Follow mode the two sides share a perspective projection, a time mapping and 
 
 | File | Contents |
 | --- | --- |
+| [data/estimated-origins.csv](data/estimated-origins.csv) | 314 assignments and two alternative fits for A. Times are seconds from onset. Empty cells indicate unavailable or inapplicable events. |
+| [data/estimated-hat.csv](data/estimated-hat.csv) | Centre, rims and centre velocity every 1/30 s with the basis of each phase |
+| [data/frame-a-comparison.csv](data/frame-a-comparison.csv) | Fixed-camera image scores for all three candidate shapes, with recording ID and study tick |
+| [data/core-stock.json](data/core-stock.json) and data/hat-motion.deflate | Column section changes, joint graph and compressed post-track joint offsets |
 | [data/mast.csv](data/mast.csv) | Upper antenna band coordinates, upward unit vector, projected residuals, file IDs and estimated inclination |
 | [data/jet-observations.json](data/jet-observations.json) | Sources, reference frames, estimated wall positions, search spans and paths. Spans use X on north and south, Y on east and west, in metres from the centre. |
 | [data/jet-candidates.csv](data/jet-candidates.csv) | Estimated tip samples at 30 Hz. Each row labels nearby contrast support or interpolation. Source IDs describe matching images. Reference frame numbers are clip-local. |
@@ -332,3 +377,13 @@ In Follow mode the two sides share a perspective projection, a time mapping and 
 ## Running locally
 
 Serve the repository root over HTTP, for example with `python -m http.server 8000 --bind 127.0.0.1`, then open [the local viewer](http://127.0.0.1:8000/). The site uses native browser APIs and WebGL 2. No package installation or build step is needed.
+
+For release checks run these commands with Node.js from the repository root.
+
+```sh
+node tools/generate-hat.cjs
+node tools/verify-assembly.cjs
+node tools/version.cjs
+```
+
+The first two reproduce the stored motion and estimates, check initial placements and transitions and test Frame A for resizing. The third checks the home links, visible version and asset URLs against the newest entry in [the changelog](CHANGELOG.md). To publish an intentional change, add a release entry and run the appropriate commands with `--write` before repeating the checks. The camera comparison table comes from the original recording crops held separately from this repository.
