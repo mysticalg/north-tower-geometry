@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>North Tower · Debris flight paths</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="stylesheet" href="plots.css?v=arc146">
+<link rel="stylesheet" href="flight.css?v=flow153">
+<script defer src="objects.js?v=arc146"></script>
+<script defer src="field.js?v=flow153"></script>
+<script defer src="flight-data.js?v=flow153"></script>
+<script defer src="flight.js?v=flow153"></script>
+</head>
+<body>
+<header>
+ <a class="brand" href="./"><svg viewBox="0 0 26 48" aria-hidden="true"><path d="M2 46V10L20 4V44M8 45V14M14 44V12M12 6V0"/></svg>
+ <span>North Tower<small>WTC 1 &nbsp; / &nbsp; 11 Sep 2001</small></span></a>
+ <nav aria-label="Position plots"><a href="plots.html#flashes">White flashes</a><a href="plots.html#jets">Gas jets</a><a href="flight.html" aria-current="page">Flight paths</a></nav>
+</header>
+<main>
+ <div class="intro">
+  <div><h1>Debris flight paths</h1>
+   <p>Compare where a visible tip may have left the tower and where its projected path reaches concourse level. Both endpoints are estimates.</p>
+  </div>
+  <button id="save" hidden>Export CSV ↓</button>
+ </div>
+ <p id="status" role="status">Loading paths…</p>
+ <noscript>Enable JavaScript to compare paths.</noscript>
+ <div id="study" hidden>
+  <form>
+   <label>Leading edge<select id="track"></select></label>
+   <label>Flight model<select id="model"></select></label>
+   <a id="open" target="_blank" rel="noopener">View in 3D ↗</a>
+  </form>
+  <section class="summary" aria-label="Estimated endpoints">
+   <div><small><i class="origin"></i>Possible origin</small><p id="start"></p></div>
+   <div><small><i class="overlap"></i><span id="obstacle">First overlap</span></small><p id="contact"></p></div>
+   <div><small><i class="landing"></i>Unobstructed ground reach</small><p id="end"></p></div>
+  </section>
+  <div class="keys">
+   <span id="interval"></span><span><i class="dashes"></i>Inferred path</span>
+   <span><i class="alternatives"></i>Other drag assumptions</span><span><i class="dot"></i>Selected time</span>
+  </div>
+  <div class="grid">
+   <section>
+    <div class="line"><h2>Plan view</h2><span>North ↑ · East →</span></div>
+    <svg id="overhead" role="img" aria-label="Horizontal position in metres from tower centre"></svg>
+   </section>
+   <section>
+    <div class="line"><h2>Height over time</h2><span>Metres above concourse</span></div>
+    <svg id="profile" role="img" aria-label="Height in metres against seconds from collapse onset"></svg>
+   </section>
+  </div>
+  <div class="timeline">
+   <button id="play" type="button">Play</button>
+   <input type="range" id="seek" step="any" aria-label="Seconds from collapse onset">
+   <output for="seek" id="clock"></output><span id="position"></span>
+  </div>
+  <p class="hint">Drag on either plot or use the slider. Time runs from collapse onset. X and Y measure metres east and north of the tower centre. Z measures height above the concourse.</p>
+  <div class="notes">
+   <h2>How to read this path</h2>
+   <p id="evidence"></p><p id="assumptions"></p>
+   <p>A visible tip may mark a changing dust edge or several fragments. <span id="interpretation"></span></p>
+   <p>The possible origin is where the path crosses the tower footprint when traced backwards. First overlap marks where it enters an approximate building volume. The ground projection continues through obstacles to Z = 0. Neither the origin nor any impact is verified.</p>
+  </div>
+ </div>
+</main>
+</body>
+</html>

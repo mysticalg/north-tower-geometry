@@ -88,10 +88,10 @@ const SmallParts=(()=>{
   if(cache.has(track))return cache.get(track);
   const L=track.length,w=.5*track.width,h=track.depth ? .5*track.depth : w*(L/track.width>4?.55:.44);
   const out=[],stations=[-.49,-.41,-.28,-.14,0,.14,.28,.41,.49];
-  const rings=track.profile.map(([mid,r],i)=>{
+  const rings=track.profile.map(([mid,r,bend=0],i)=>{
    const slope=i===0?.15*w:i===8?-.08*w:0;
    return [[-1,-.62],[-.8,-1],[.78,-1],[1,-.66],[1,.7],[.83,1],[-.72,1],[-1,.72]]
-    .map(([a,b])=>[stations[i]*L+a*slope,(mid+r*a)*w,Math.sqrt(r)*h*b])
+    .map(([a,b])=>[stations[i]*L+a*slope,(mid+r*a)*w,h*(bend+Math.sqrt(r)*b)])
   });
   function tri(a,b,c,shade){
    const N=unit(cross(diff(b,a),diff(c,a)));

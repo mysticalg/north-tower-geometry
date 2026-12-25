@@ -39,7 +39,8 @@ const pages=[
    ['Last 10 seconds',-300,-46.882635,-6.97641,487,0,388],['Onset',0,-46.882635,-6.97641,487,0,388],
    ['North · floor 92',-85,-7,-7,51,0,351],['West · floor 104',-528,-77,-8,59,0,381],
    ['South · fires',-270,172,-7,81,0,365],['East · floor 98',-71,103,-5,76,0,372],
-   ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353]],
+   ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353],
+   ['Leaning edge',174,-3.905456,-13.355653,78,0,348],['Early split',210,-12.087709,-.127287,172,0,315]],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['candidates','Additional estimates','#e6c284'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -297,6 +298,7 @@ function preset(i){
  if(view===0&&(i===17||i===22))prefs.jets=prefs.windows=true;
  if(view===0&&(i===23||i===27))prefs.tower=true;
  if(view===0&&(i===24||i===25))prefs.debris=prefs.trails=true;
+ if(view===0&&(i===48||i===49))prefs.inferred=prefs.debris=prefs.trails=true;
  if(view===0&&i>=7){prefs.dust=true;prefs.plume=true}
  if(view===0&&[10,11,12,13].includes(i))prefs.roofs=true;
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
@@ -497,7 +499,17 @@ function fitCamera(){
   h=alt+(shot()[6]-base)*weight+z-shot()[6];
   visibleSpan=size*(1+weight*(shot()[4]/homeSize-1))*span/shot()[4];
   shift=pan-shot()[5]*(1-weight);anchor[0]=cx;anchor[1]=cy;
-  if(chapter>=42&&chapter<=47){
+  if(chapter===48||chapter===49){
+   // Keep the surrounding ridge in frame while the pieces separate.
+   // Return to the overview outside the supported part of the shot.
+   const edge=chapter===48,offset=t-shot()[1];
+   const hold=smooth((offset+81)/64)*(1-smooth((offset-80)/85));
+   anchor[0]+=hold*((edge?-42:48)-cx);
+   anchor[1]+=hold*((edge?34:69)-cy);
+   const drop=clamp(offset,0,95)*(edge?.14:.55);
+   h=alt+hold*(shot()[6]-drop-alt)+z-shot()[6];
+   visibleSpan=(size+(shot()[4]-size)*hold)*span/shot()[4];
+  }else if(chapter>=42&&chapter<=47){
    const hold=1-smooth((t-(chapter===47?124:45))/(chapter===47?94:145));
    const focus=[[-5,31],[-31,-13],[0,-31],[31,-6],[23,34],[0,38]][chapter-42];
    anchor[0]+=hold*(focus[0]-cx);anchor[1]+=hold*(focus[1]-cy);
@@ -625,7 +637,7 @@ function fitCamera(){
  scalePx=Math.max(120,limit)/visibleSpan;
  const target=fixedCamera?.target||plus(plus(anchor,R,shift),[0,0,h]);
  const axes=pose&&(fixedCamera||pose.rig.axis!==pose.axis)?cameraAxes(pose.axis[0],pose.axis[1]):[R,V,D];
- const reference=view===0?(chapter===12?2044:chapter===13?918:chapter===14?732:chapter===15?1291:(chapter===16||chapter===47)?1630:chapter===17||chapter===22?1291:0):0;
+ const reference=view===0?(chapter===12?2044:chapter===13?918:chapter===14?732:chapter===15?1291:(chapter===16||chapter===47||chapter===48)?1630:chapter===17||chapter===22?1291:0):0;
  const localLens=reference?[0,0,1/reference]:[0,0,0];
  const matchedLens=pose?Comparison.transform(pose,axes,target,layout.media,py,scalePx):localLens;
  const lens=fixedCamera?.lens||matchedLens;
@@ -827,10 +839,55 @@ function fallingLabels(){
   labelAt(p,ink,r.name,dx,dy)
  }
 }
+// Mark the exposed cap during its clearest interval. Once it meets
+// the later highlight, continuity of the same solid is uncertain.
+function exposedEdge(){
+ return !originalCloud&&prefs.debris&&prefs.inferred&&t>=166&&t<=197?shoulderEnd(t):null;
+}
+function turningChip(){
+ return !originalCloud&&prefs.debris&&prefs.inferred&&t>=186&&t<=244?tumblingCenter(t):null;
+}
+function earlyMarkers(){
+ if(originalCloud||!prefs.inferred||!prefs.debris||t<210||t>270)return [];
+ if(chapter!==49&&(!Comparison.enabled||![2,146,129].includes(Comparison.current)))return [];
+ const at=fingerCurve.at;
+ const markers=[{name:'Early finger',i:0,at,point:at(t),first:210}];
+ if(Comparison.current===2&&t<=258){
+  const edge=n=>dustAt(d.parts,2,n);
+  markers.push({name:'Panel C',i:2,at:edge,point:edge(t),first:210});
+ }
+ return markers;
+}
+// The ends picked in WCBS are distinct from the later bright fork tip.
+// Show only the fitted intervals. Hidden continuations are estimates.
+function southMarkers(){
+ if(chapter!==11||originalCloud||!prefs.inferred||!prefs.debris||!Comparison.enabled||
+    ![36,151].includes(Comparison.current))return [];
+ const markers=[];
+ for(const [i,name] of ['Upper','Middle','Lower'].entries()){
+  const q=southTips[i];
+  if(t<q.first||t>q.last)continue;
+  const at=n=>{
+   const {p,x}=southFace(i,n);
+   return plus(p,x,q.width*[-.44,-.30,0][i]);
+  };
+  markers.push({name,i,at,point:at(t),first:q.first});
+ }
+ return markers;
+}
 function annotations(mast){
  ctx.clearRect(0,0,W,H);if(t<0){featureCount=0;return}
  drawFeatures();
- if(view===0&&chapter===11&&prefs.features){
+ if(view===0&&(chapter===11||chapter===49)&&prefs.features){
+  for(const {name,i,at,point,first} of [...earlyMarkers(),...southMarkers()]){
+   const line=[];
+   for(let n=Math.max(first,Math.floor(t)-24);n<t;n++)line.push(at(n));
+   const [x,y]=project(point),col=colors[i];
+   path([...line,point],col,1.6);
+   if(x<0||x>W||y<0||y>H)continue;
+   if(W<675||scalePx<1.25)dot2(x,y,3,col);
+   else labelAt(point,col,name,x<96?74:-74,(i-1)*25);
+  }
   const rec=d.ground.fork,at=n=>rec.samples[n-rec.first]?.[3]?rec.samples[n-rec.first]:null;
   const n=Math.round(t),v=at(n);
   if(v){
@@ -857,7 +914,11 @@ function annotations(mast){
    path(pts,col,1.55);labelAt(v,col,name,dx,-36);
   }
  }
- if(view===0&&chapter===7&&prefs.features){
+ if(view===0&&(chapter===7||chapter===48)&&prefs.features){
+  const tip=exposedEdge();
+  if(tip)labelAt(tip,colors[2],'Leaning edge',69,-31);
+  const chip=turningChip();
+  if(chip)labelAt(chip,colors[3],'Tumbling piece',67,32);
   // Connect only adjacent sampled positions. No labels are extrapolated.
   for(const [key,name,step,col] of [['cap','Bright rim',6,colors[0]],['finger','Dark finger',1,colors[1]]]){
    const n=Math.round(t/step)*step,v=d.scene.cloudMarks[n]?.[key];
@@ -1027,15 +1088,45 @@ function updateUI(mast){
    else if(chapter===16&&t<114)s='Wall glow  /  Estimated from recorded colour';
   }
   if(chapter===7)s=mobile?'Upper puffs':t>581?'Upper cloud  /  Individual lobes increasingly uncertain':'Hanging puffs  /  Estimated shape and motion';
-  if(chapter===7&&prefs.features){
+  if(chapter===48)s=originalCloud?'Leaning edge  /  Select Detailed':!prefs.debris?'Debris off':
+   !prefs.inferred?'Inferred depth off':t<166||t>269?'Leaning edge  /  Outside tracking interval':
+   t>244?'Tumbling piece  /  Sauret only  ·  Estimated depth':
+   t>197?'Tumbling piece  /  Sauret and Onno':'Leaning edge  /  Estimated depth';
+  if((chapter===7||chapter===48)&&prefs.features){
    const cap=d.scene.cloudMarks[Math.round(t/6)*6]?.cap,dark=d.scene.cloudMarks[Math.round(t)]?.finger;
-   $('readings').innerHTML=height('Bright rim',cap)+height('Dark finger',dark)+'<p>Nearest matched height. A dash means the landmark could no longer be resolved at this sample.</p>';
+   const tip=exposedEdge(),chip=turningChip();
+   if(chapter===7&&tip&&!mobile)s='Hanging puffs  /  Leaning edge  ·  Estimated depth';
+   $('readings').innerHTML=height('Bright rim',cap)+height('Dark finger',dark)+
+    (chip?height('Tumbling piece',chip):'')+
+    (tip?height('Leaning edge',tip)+'<p>Exposed end in Sauret. The lower section and its depth are estimates.</p>':
+     chip?'<p>Sauret and Onno show the same turn. The model estimates the length and orientation.</p>':
+     chapter===48&&t>244&&t<=269&&!originalCloud&&prefs.debris&&prefs.inferred?
+      '<p>Only Sauret guides the final turn. Depth is estimated.</p>':
+      '<p>Nearest matched height. A dash means the landmark could no longer be resolved at this sample.</p>');
   }
   if(chapter===8)s=mobile?'Chimney':'Chimney  /  Estimated cross-sections from recorded outlines';
-  if(chapter===11){
-   const rec=d.ground.fork,v=rec.samples[Math.round(t)-rec.first];
-   s=mobile?'Descending fork':v?.[3]?'Descending fork  /  Bright tip  ·  '+v[3]+' recordings':'Descending fork  /  Tip obscured or unresolved';
-   if(prefs.features)$('readings').innerHTML=height('Bright tip',v?.[3]?v:null)+'<p>Height of the visible edge. The upper attachment is inferred.</p>';
+  if(chapter===11||chapter===49){
+   if(chapter===11){
+    const rec=d.ground.fork,v=rec.samples[Math.round(t)-rec.first];
+    s=mobile?'Descending fork':v?.[3]?'Descending fork  /  Bright tip  ·  '+v[3]+' recordings':'Descending fork  /  Tip obscured or unresolved';
+    if(prefs.features)$('readings').innerHTML=height('Bright tip',v?.[3]?v:null)+'<p>Height of the visible edge. The upper attachment is inferred.</p>';
+   }else{
+    s=originalCloud?'Early split  /  Select Detailed':!prefs.debris?'Debris off':
+     !prefs.inferred?'Inferred depth off':'Early split  /  Outside tracking interval';
+    if(prefs.features)$('readings').innerHTML='<p>The early finger is tracked from +7 to +9 seconds.</p>';
+   }
+   const early=earlyMarkers();
+   if(early.length){
+    s=mobile?'Early split':'Early split  /  ABC, Onno and Main–Ballou  ·  Estimated depth';
+    if(prefs.features)$('readings').innerHTML=early.map(q=>height(q.name,q.point)).join('')+
+     '<p>Early finger fitted to three views. The shape of the emitting piece is inferred.</p>';
+   }
+   const ends=southMarkers();
+   if(ends.length){
+    s='Southern edge  /  WCBS tip tracks  ·  Depth estimated';
+    if(prefs.features)$('readings').innerHTML=ends.map(q=>height(q.name,q.point)).join('')+
+     '<p>Positions fitted to WCBS. Depth, shapes and the match to the Damas view are estimates.</p>';
+   }
   }
   if(chapter===10){
    s=mobile?'Ground front':t<547?'Ground front  /  Estimated spread below roofs':'Ground front  /  Visible edges fitted, hidden spread estimated';

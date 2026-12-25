@@ -263,6 +263,7 @@ vec4 optical(vec3 p){
 const transportGL=`
 `+latticeGL+sampleVolume+`
 uniform bool followSteel,windowEdge;
+uniform vec3 smallCrest;
 uniform vec3 brightTip;
 uniform float metresPerPixel;
 // Front-to-back integration. Steel, the antenna, the building and any
@@ -326,13 +327,14 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
   }
   if(upperTime+attached>0.&&p.x>17.&&p.z>295.&&p.z<407.&&p.y>0.&&d>-.9){
    float lift=smoothstep(91.,181.,tick);
-   vec3 u=p-vec3(45.+23.*lift,49.+2.*lift,352.+19.*lift);
+   float shelf=smoothstep(146.,190.,tick)*(1.-smoothstep(278.,343.,tick));
+   vec3 u=p-vec3(45.+23.*lift+shelf*(6.+.24*(tick-210.)),49.+2.*lift,352.+19.*lift-shelf*13.);
    vec3 h=u/vec3(21.+17.*lift,25.+12.*lift,33.+3.*lift);
    float mist=1.-smoothstep(.22,1.1,dot(h,h));
    if(mist>.001){
     vec3 local=u-vec3(3.25,-1.52,.34)*t;
     float grit=.43*roll(local*.38)+.44*noise1(local*.51)+.32*noise1(local*1.3);
-    float veil=mist*max(.03,.58+grit)*max(upperTime,attached)*smoothstep(-1.,2.9,d);
+    float veil=mist*(1.-.59*shelf)*max(.03,.58+grit)*max(upperTime,attached)*smoothstep(-1.,2.9,d);
     float opticalLength=d>6.5?max(1.9,(d-3.6)*.85):stride;
     float energy=remain*(1.-exp(-.044*min(s-end,opticalLength)*veil));
     photons+=energy*vec3(.619,.589,.554)*(.87+.44*grit);
@@ -551,10 +553,52 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
    lit=mix(lit,vec3(.087,.092,.098)+lit*vec3(.295,.30,.307),shade);
    float wrap=turn*smoothstep(25.,35.,-p.x)*(1.-smoothstep(49.,66.,-p.x));
    lit=mix(lit,vec3(.085,.114,.141)+lit*.29,wrap*(1.-smoothstep(336.,368.,p.z)));
+   // The upper roll shades the rear of the eastern shoulder. Its
+   // lower projecting edge remains in sunlight as the fold turns.
+   float recess=smoothstep(93.,122.,tick)*(1.-smoothstep(271.,331.,tick));
+   if(recess>0.&&p.x>26.&&p.z>304.){
+    float back=smoothstep(31.,52.,p.x)*(1.-smoothstep(67.,88.,p.x));
+    back*=smoothstep(304.,345.,p.z)*(1.-smoothstep(38.,60.,p.y));
+    lit=mix(lit,vec3(.068,.083,.101)+lit*.22,.94*back*recess);
+   }
+   // The exposed section sits against a bank in shadow. Carry that
+   // shadow over the moving roll as it passes below the upper plume.
+   if(tick>125.&&tick<278.&&p.x< -19.&&p.z>298.){
+    float shadow=smoothstep(125.,164.,tick)*(1.-smoothstep(211.,278.,tick));
+    shadow*=smoothstep(19.,37.,-p.x)*(1.-smoothstep(53.,71.,-p.x))*
+     smoothstep(298.,342.,p.z)*(1.-smoothstep(39.,63.,p.y));
+    lit=mix(lit,vec3(.089,.109,.142)+.29*lit,shadow);
+   }
+   // Light on the exposed east lip drops away below the cap as
+   // the taller adjoining fold develops behind the first curl.
+   if(tick>111.&&tick<281.&&p.x>22.&&p.z>338.){
+    float flank=smoothstep(111.,143.,tick)*(1.-smoothstep(244.,281.,tick));
+    flank*=smoothstep(22.,40.,p.x)*(1.-smoothstep(58.,81.,p.x))*
+     smoothstep(338.,365.,p.z)*smoothstep(25.,52.,p.y);
+    lit=mix(lit,vec3(.054,.064,.074)+.29*lit,flank*.79);
+   }
    // Warm reflected light from the surrounding dust. Restrict it to
    // this material and roll it off on highlights close to white.
    float bounce=clamp(1.-abs(lit.g-.41)*1.93,.0,1.);
    lit+=mix(vec3(.077,.045,.008),vec3(.018,.009,.0),crest)*bounce;
+   // Skylight reaches the upper surface of the arch. Its underside
+   // falls into shade below the smaller of the two tracked crests.
+   if(tick>335.&&tick<464.&&p.y>23.&&p.z>193.){
+    float spread=smoothstep(348.,422.,tick);
+    float local=p.x-16.8+2.7*spread+.1*(p.y-94.);
+    float top=smallCrest.z+3.1-4.6*spread-.037*local*local;
+    float side=smoothstep(2.,12.,local);
+    float wide=smoothstep(376.,402.,tick);
+    top+=side*(2.-6.3*wide)+(1.-side)*(.6-1.25*wide);
+    top-=2.8*wide*smoothstep(9.,17.,local);
+    float inside=smoothstep(21.,51.,p.y)*(1.-smoothstep(116.,140.,p.y));
+    float under=1.-smoothstep(-4.,.6,p.z-top);
+    float open=smoothstep(335.,361.,tick)*(1.-smoothstep(409.,464.,tick));
+    float arc=inside*open*(1.-smoothstep(14.9+1.9*spread,18.+2.3*spread,abs(local)))*smoothstep(-53.,-29.,p.z-top);
+    lit=mix(lit,lit*.17+vec3(.235,.249,.269),arc*under);
+    float rim=1.-smoothstep(1.2,6.2,abs(p.z-top-1.3));
+    lit+=rim*arc*(1.-under)*vec3(.25,.215,.18);
+   }
    vec3 bright=max(lit-.68,vec3(0.));
    lit=min(lit,vec3(.68))+bright/(1.+2.75*bright);
    photons+=lit*energy;
@@ -937,27 +981,16 @@ float tipDistance(vec3 p,float d,float relief){
  vec3 q=p-innerEdge.xyz;
  if(dot(q,q)<625.&&innerEdge.w>0.){
   float w=innerEdge.w*(1.-smoothstep(5.6,15.7,length(q)));
-  // Round the end along the returning arc. The inside of the roll
-  // lies ABOVE the shaded lip. Cutting off that side cuts a hole
-  // across the arc and leaves a separate blade under the end.
-  vec3 axis=normalize(vec3(-.121,-.68,.798));
-  float h=clamp(dot(q,axis),1.83,24.);
-  vec3 local=q-axis*h;
-  local.x+=.34*noise1(q*.33);
-  float shell=length(local*vec3(.94,.39,.57))-(1.44+.112*h+.48*noise1(q*.84));
-  float edge=-lowerLip(p)+.021*dot(local.xy,local.xy);
-  float shape=both(shell-.26*relief,edge,.72);
-  float connect=innerEdge.w*(1.-smoothstep(15.,24.,length(q)));
-  d=mix(unionD(d,shape+8.*(1.-connect),.89),shape,w);
+  // Trim existing dust at the face. Adding a volume here would drag
+  // an entire clump with the solid, bypassing the emission history.
+  vec3 local=q;
+  float edge=-lowerLip(p)+.009*dot(local.xy,local.xy);
+  d=both(d,edge-.21*relief-14.*(1.-w),.72);
  }
  q=p-outerEdge.xyz;
  if(dot(q,q)<180.){
   float w=outerEdge.w*(1.-smoothstep(5.,13.,length(q)));
   d+=w*.53*relief;
-  vec3 a=vec3(-.418,-.658,.625);
-  float t=clamp(dot(q,a),0.,10.);
-  float r=length(q-t*a)-(1.17+.158*t+.28*noise1(q*.64)+.17*relief);
-  d=unionD(d,r+12.*(1.-w),.62);
   d=both(d,dot(q,vec3(-.43,-.51,.56))*(-1.)-.87-14.*(1.-w),.6);
  }
  return d;
@@ -2168,6 +2201,14 @@ void main(){
    float fold=(1.-smoothstep(2.2+.14*max(at,0.),5.7+.21*max(at,0.),spread))*smoothstep(-4.,2.5,at)*(1.-smoothstep(21.,46.,at));
    float valley=(1.-smoothstep(13.,42.,abs(p.x+8.)))*smoothstep(47.,83.,p.y)*smoothstep(145.,190.,p.z)*(1.-smoothstep(242.,277.,p.z));
    shade*=1.-.51*valley*(1.-fold)*forkTip.w;
+   // Shadow on the recessed bank between the two moving lips.
+   // Leave the near roll lit as it passes in front of the recess.
+   vec3 lip=p-outerEdge.xyz;
+   float inset=1.-smoothstep(-7.,2.,lip.y);
+   float gap=smoothstep(-39.,-31.,lip.x)*(1.-smoothstep(-6.,3.,lip.x))
+     *smoothstep(-43.,-31.,lip.z)*(1.-smoothstep(6.,18.,lip.z));
+   shade*=1.-.47*inset*gap*outerEdge.w*(1.-fold);
+   shade*=1.-.56*forkTip.w*(1.-smoothstep(-5.,.7,at))*(1.-smoothstep(4.,13.,spread));
    tint=mix(tint,vec3(1.,.935,.802),fold*forkTip.w);
 
    if(hook.w>0.&&tick>379.&&tick<539.&&p.y>23.){
@@ -2435,7 +2476,7 @@ out vec4 color;
 `+cloudNoise+transportGL+`
 // Thin returns and entrained dust seen just above the rolling edge.
 // The two short streaks have independent lengths, angles and opacities.
-uniform vec3 smallCrest,firstCrest,rootTip,shortTip;
+uniform vec3 firstCrest,rootTip,shortTip;
 uniform vec3 eastTrack,nearTrack,aTrack,underTip,leftPiece,westLip;
 uniform vec3 upperGrid,gridAxis,openGrid;
 uniform vec4 point;
@@ -2762,12 +2803,19 @@ function forkHead(track,t){
 // Small plates inferred from the dark tips in the south view. Reuse the
 // fragment mesh and the same pose used to deposit the broad wakes.
 const firstPlate=Math.min(...southTips.map(q=>q.start));
+const fingerChip={continuous:true,length:3.4,width:1.45,depth:.66,ids:[],
+ profile:[[0,.41],[.09,.94],[.11,.83],[.02,.95],[0,1.],[-.19,.86],[-.11,.77],[-.16,.81],[-.08,.49]]};
 const southPlates=southTips.map(q=>({
  start:q.start,end:Infinity,continuous:true,length:q.width,width:q.depth,depth:.37,ids:[36],
  profile:[[0,.72],[.035,.98],[.03,.94],[0,1.],[0,.98],[0,.99],[-.01,.92],[0,.97],[.02,.83]]
 }));
 function southDebris(t,mesh,draws){
  const rows=[];
+ // Only the short exposure before the tip disappears into the curtain.
+ if(t>192&&t<295){
+  const w=smooth01((t-192)/14)*smooth01((295-t)/22);
+  rows.push({track:{...fingerChip,length:3.4*w,width:1.45*w,depth:.66*w},...fingerPose(t)});
+ }
  southPlates.forEach((track,i)=>{
   if(t>=track.start&&t<=track.end)rows.push({track,...southFace(i,t)});
  });
@@ -2780,47 +2828,107 @@ const forkFlights=new WeakMap();
 function forkFlight(track,index){
  let f=forkFlights.get(track);
  if(f)return f;
- const {first,samples}=track,last=first+samples.length-1;
- const velocity=(a,b)=>diff(a,b).map(d=>d*30/7);
- const enter=velocity(samples[7],samples[0]),leave=velocity(samples.at(-1),samples.at(-8));
+ const path=forkPath(track),{first,last,leave}=path,{samples}=track;
  // The central leading edge is foreshortened in ABC but wide in Onno.
- const [length,width,depth,lift]=[
-  [10.2,2.1,.48,1.06],[4.55,1.31,.48,.61],[5.8,1.68,.45,.68],
-  [6.85,1.65,.61,.86],[8.35,1.86,.68,.78],[5.17,1.76,.54,.71]
+ // These are illustrative dimensions in metres. Lifetimes use 30 Hz ticks.
+ const [length,width,depth,lift,light,lifetime]=[
+  [15.8,1.83,.65,.16,.71,79],[4.23,2.23,1.32,.16,.56,73],[7.9,2.65,1.11,.48,.74,85],
+  [6.85,1.65,.61,.86,.53,80],[8.35,1.86,.68,.78,.39,78],[5.17,1.76,.54,.71,.57,78],
+  [3.25,1.44,.89,0,.62,55],[3.64,1.78,.84,0,.58,59],
+  [2.61,1.43,.7,0,.66,54],[1.67,1.26,.83,0,.53,58]
  ][index];
  const v=leave[2],hang=(v+Math.sqrt(v*v+19.62*(samples.at(-1)[2]-lift-depth*.5)))/9.81;
- const tip={depth,width,length,continuous:true,ids:[],profile:southPlates[0].profile};
- f={first,last,tip,enter,leave,lift,index,track,hit:last+30*hang};
+ // Vary the cut, thickness and vertical bend at each station. Keep
+ // the leading edge partly enveloped rather than a straight dark rail.
+ const profile=Array.from({length:9},(_,i)=>{
+  const phase=2.34*index+.93*i;
+  const end=i===0||i===8;
+  return [.23*Math.sin(phase), (end?.4:.87)+.18*Math.cos(phase*2.3),
+   .35*Math.sin(phase*1.25)+.17*Math.cos(phase*3.2)+(end?.25:0)];
+ });
+ const tip={depth,width,length,continuous:true,ids:[],profile};
+ // The broad centre is a dust-covered edge with short, offset
+ // exposures along it. Their grouping is illustrative.
+ const chips=index===0?[
+  [-.36,.12,.44,.19,.23],[.015,-.08,0,.42,-.08],[.35,.23,.61,.17,-.34]
+ ].map(([along,side,rise,span,turn],k)=>({
+  along:along*length,side,rise,turn,
+  track:{...tip,length:length*span,width:width*(k===1?1.:.7),profile:k===2?[...profile].reverse():profile}
+ })):null;
+ f={first,last,tip,chips,path,lift,index,track,light,lifetime,fringe:track.fringe,hit:track.arc?track.arc.crossing(lift+depth*.5):last+30*hang};
  forkFlights.set(track,f);return f
 }
 function forkPose(f,t){
- const {track,first,last,enter,leave,lift,index,hit}=f;
- const tick=Math.min(t,hit);
- const p=forkHead(track,tick);
- if(tick<first){
-  const age=(first-tick)/30;
-  for(let k=0;k<3;k++)p[k]-=age*enter[k];
-  p[1]-=14*age*age;
- }else if(tick>last){
-  const age=(tick-last)/30;
-  const push=-2.35*Math.expm1(-age/2.35);
-  p[0]+=leave[0]*push;p[1]+=leave[1]*push;
-  p[2]+=age*(leave[2]-4.905*age);
- }
- p[1]+=1.08;p[2]-=lift;
+ const {path,first,lift,index,hit}=f;
+ const tick=Math.min(t,hit),p=path.at(tick);
+ // The leading edge, rather than the centre of the broad group, is
+ // picked in profile. Keep its outermost chip at the measured lip.
+ if(index===0)p[1]-=6.3;
+ else if(!f.fringe)p[1]+=1.08;
+ p[2]-=lift;
  const angle=.051*(tick-first)+index*1.76;
- const yaw=index===0?1.64+.07*Math.cos(angle):.41*Math.sin(angle*.73)+.21;
- const tilt=(index===0?.095+.035*Math.sin(angle):.31*Math.sin(angle))*smooth01((hit-tick)/18.);
+ const yaw=index===0?1.69+.08*Math.cos(angle)+.27*smooth01((tick-349)/43):.41*Math.sin(angle*.73)+.21;
+ const level=smooth01((hit-tick)/18.);
+ const tilt=(index===0?.145+.097*Math.sin(angle):index===9?1.04+.25*Math.sin(angle):
+  (f.fringe?.43:.26)*Math.sin(angle))*level;
+ const roll=level*(.29*Math.sin(.86*angle)+.08);
  const c=Math.cos(yaw),s=Math.sin(yaw),h=Math.sin(tilt),d=Math.cos(tilt);
- return {track:f.tip,p,x:[c*d,s*d,h],y:[-s,c,0.],z:[-h*c,-h*s,d]}
+ const y=[-s,c,0.],z=[-h*c,-h*s,d],r=Math.sin(roll),a=Math.cos(roll);
+ return {track:f.tip,p,x:[c*d,s*d,h],y:y.map((v,i)=>a*v+r*z[i]),z:z.map((v,i)=>a*v-r*y[i])}
 }
 function forkDebris(scene,t,mesh,draws){
  const rows=[];
  for(const [index,track] of forkBranches(scene).entries()){
   const f=forkFlight(track,index);
-  if(t>=(index?f.first:f.first-25))rows.push(forkPose(f,t));
+  if(t<(index?f.first:f.first-25))continue;
+  const pose=forkPose(f,t);
+  if(!f.chips){rows.push(pose);continue}
+  const {p,x,y,z}=pose;
+  for(const chip of f.chips){
+   const {along,side,rise,turn,track}=chip;
+   const c=Math.cos(turn),s=Math.sin(turn);
+   rows.push({track,p:p.map((v,i)=>v+along*x[i]+side*y[i]+rise*z[i]),
+    x:x.map((v,i)=>c*v+s*y[i]),y:y.map((v,i)=>c*v-s*x[i]),z});
+  }
  }
  if(rows.length)SmallParts.emit(rows,t,mesh,draws,false,null);
+}
+// A short exposed section in Sauret, separate from the much faster
+// tumbling fleck beyond it. The camera never enters the pose calculation.
+function shoulderAxis(t){
+ const turn=smooth01((t-174)/61);
+ return unit([.475-.034*turn,-.13-1.26*turn,-1]);
+}
+function leaningEdge(t,mesh,draws){
+ const first=mesh.length/9,head=shoulderEnd(t),axis=shoulderAxis(t);
+ const across=unit(cross(axis,[0,1,0]));
+ const normal=cross(across,axis);
+ const at=(h,u,v)=>plus(plus(plus(head,axis,h),across,u),normal,v);
+ const member=(a,b,w,k)=>bars([[...a,...b],0,0,0,0,w],0,mesh,[k,k*1.06,k*1.12]);
+ for(const side of [-1,1]){
+  member(at(side*.27-.39,.71*side,0),at(17.1+.55*side,.71*side,0),.53,.125);
+  member(at(0,.74*side,-.36),at(17,.74*side,-.36),.45,.148);
+ }
+ member(at(.13,0,-.18),at(17.3,0,-.18),1.18,.175);
+ member(at(.35,-.9,0),at(.35,.9,0),1.27,.09);
+ const alpha=smooth01((t-158)/10)*(1.-smooth01((t-218)/31));
+ draws.push([first,mesh.length/9-first,alpha,true]);
+}
+// The projected width changes as the piece turns end-on. Rotate a
+// fixed span by the fitted rotation vector from the two camera views.
+function tumblingStrip(n,mesh,draws){
+ // The spin slows in the last single-view samples.
+ const first=mesh.length/9,late=Math.max(0,(n-244)/30);
+ const t=(n-210)/30-.34*(late+.13*Math.expm1(-late/.13)),h=.5*t*t;
+ const v=[.9377*t+.20707*h,2.06685*t-.75437*h,-.21115*t+.35729*h];
+ const span=[-2.00428,3.34928,-.18989],angle=Math.hypot(...v);
+ const w=cross(v,span);
+ const axis=angle<1e-8?span:plus(plus(span,w,Math.sin(angle)/angle),cross(v,w),
+  (1.-Math.cos(angle))/(angle*angle));
+ const p=tumblingCenter(n),a=plus(p,axis,-.5),b=plus(p,axis,.5);
+ bars([[...a,...b],0,0,0,0,.57],0,mesh,[.122,.139,.161]);
+ const alpha=smooth01((n-175)/10)*(1.-smooth01((n-271)/20));
+ draws.push([first,mesh.length/9-first,alpha,true]);
 }
 function bars(rec,i,mesh,tint=paints[i]){
  if(!rec||rec[0].length<6)return;
@@ -2939,11 +3047,12 @@ function releaseField(gl,program){
  return n=>{
   if(n>=179)return;
   mass.fill(0);
-  const fall=smooth01((n-78)/59);
+  const fall=smooth01((n-78)/59),lag=crestOffset(n);
   for(let k=0;k<paths.length;k++){
    const path=paths[k];
    if(n<=path[0][0])continue;
-   const [x,y,z,a,b,c]=knot(path,n);
+   const [x,y,h,a,b,c]=knot(path,n);
+   const z=h-lag*(1.-smooth01((Math.abs(x)-18.)/26.));
    add(x,y,z,a,b,c);
    // Eddies move around the upper and sunward margins, with a lip
    // below the two strongest upward returns.
@@ -3039,7 +3148,7 @@ void main(){
  vec2 extent=sqrt(r2*(1.+shear*shear)+max(0.,stream.w*stream.w-r2)*v*v);
  offsetXY=side*extent*(1.+stream.w*abs(lens.z)/max(.08,clip.w-stream.w*abs(lens.z)));
  clip.xy+=scale*offsetXY;
- clip.z-=clip.w*min(1.15*origin.w,stream.w)/2400.;
+ clip.z-=clip.w*stream.w/2400.;
  gl_Position=clip;
  flow=stream;source=emission;
  // A wake in the shadow of the rolling head receives the same diffuse
@@ -3076,7 +3185,9 @@ void main(){
  if(hi<=lo)discard;
  // Material coordinates travel with the shed parcel. Stretch the very
  // young grain along its wake. Turn it into broken eddies as it ages.
- float age=source.y,seed=source.z;
+ // A signed age distinguishes the compact rolling surface from fine spray.
+ bool dense=source.y<0.;
+ float age=dense?-source.y-1.:source.y,seed=source.z;
  vec3 offset=seed*vec3(.613,.275,.173);
  float mass=0.,light=0.;
  float len=hi-lo;
@@ -3088,6 +3199,7 @@ void main(){
   float large=billow(local*1.7);
   float breakup=noise1(local*2.42)+.49*noise1(local*5.25-offset);
   float amount=(1.-dot(m,m))*(1.04+.64*large)+.66*breakup;
+  if(dense)amount=.98-dot(m,m)+.55*large+.62*breakup;
   float rho=max(0.,amount)*(.81+.45*large+.43*breakup);
   float sun=dot(m,vec3(.737875,-.116454,.664815));
   light+=rho*(.93+.38*sun+.44*breakup+.24*large);
@@ -3096,6 +3208,14 @@ void main(){
  float tau=source.x*mass*len/(3.*r);
  if(tau<.001)discard;
  float fill=source.w*(light/max(.001,mass));
+ if(dense){
+  // Shade the illuminated rim and the underside of each rounded lobe.
+  vec3 edge=p+ray*hi;
+  vec3 normal=normalize(edge+k*dot(axis,edge)*axis);
+  float facing=dot(normal,vec3(.737875,-.116454,.664815));
+  fill*=.69+.44*smoothstep(-.58,.84,facing);
+  tau*=1.16;
+ }
  color=vec4(mix(vec3(.98,1.,1.04),dustFill,smoothstep(.26,.72,fill))*fill,1.-exp(-tau));
 }`;
  const pass=program(vs,fs),[vao,buffer]=setupBuffer([4,4,4]);
@@ -3106,12 +3226,12 @@ void main(){
  const capacity=32768,packets=new Float32Array(12*capacity),order=[],depth=new Float32Array(capacity);
  const packed=new Float32Array(packets.length);
  let count=0,eye;
- function deposit(p,v,r,l,mass,age,seed,light){
+ function deposit(p,v,r,l,mass,age,seed,light,dense=false){
   if(mass<.003||r<.055||p[2]+l<1||count>=depth.length)return;
   const i=count++,j=i*12;
   packets[j]=p[0];packets[j+1]=p[1];packets[j+2]=p[2];packets[j+3]=r;
   packets[j+4]=v[0];packets[j+5]=v[1];packets[j+6]=v[2];packets[j+7]=Math.max(l,r);
-  packets[j+8]=mass;packets[j+9]=age;packets[j+10]=seed;packets[j+11]=light;
+  packets[j+8]=mass;packets[j+9]=dense?-1-age:age;packets[j+10]=seed;packets[j+11]=light;
   order[i]=i;depth[i]=dot(eye,p)
  }
  // Each lane starts on a real rail or on a small inferred face. The
@@ -3159,14 +3279,26 @@ void main(){
   tracks.push({i,start:part.start-13,lanes,fragment:part});
  }
  for(const [index,branch] of forkBranches(data.scene).entries()){
-  const f=forkFlight(branch,index),count=index===0?10:6;
-  const lanes=Array.from({length:count},(_,j)=>({
-   x:f.tip.length*.91*(j/(count-1)-.5),y:(j&1?.31:-.31)*f.tip.width,z:.14,
-   s:17.3+f.first*.27+1.43*j+index*3.8,side:j&1?-1:1,
-   size:index===1?.71:index===0?.89:1.,power:index===0?.94:.87
-  }));
-  tracks.push({i:f.first,start:index?f.first:f.first-14,lanes,branch:f});
+  const f=forkFlight(branch,index),count=index===0?18:index===2?10:6;
+  // Sample the exposed faces of the same three chips that are drawn.
+  // Their gaps must stay empty at release, even when seen end-on.
+  const lanes=[];
+  const faces=f.chips||[{track:f.tip,along:0,side:0,rise:0,turn:0}];
+  for(const [k,face] of faces.entries()){
+   const {along,side,rise,turn,track}=face,c=Math.cos(turn),s=Math.sin(turn);
+   const n=f.chips?(k===1?10:4):count;
+   for(let j=0;j<n;j++){
+    const x=track.length*.91*(j/(n-1)-.5),y=(j&1?.31:-.31)*track.width;
+    lanes.push({x:along+c*x-s*y,y:side+s*x+c*y,z:rise+track.depth*.4,
+     s:17.3+f.first*.27+1.43*lanes.length+index*3.8,side:j&1?-1:1,
+     size:branch.fringe?.75:index===1?.71:index===0?.89:1.,power:index===0?.94:.87});
+   }
+  }
+  tracks.push({i:f.first,start:index?f.first:f.first-25,lanes,branch:f});
  }
+ tracks.push({i:184,start:184,finger:true,lanes:Array.from({length:6},(_,j)=>({
+  x:(j-2.5)*.55,y:j%2?.35:-.35,z:.24,s:2.36*j,side:j%2?-1:1,size:.58,power:.86
+ }))});
  for(const track of tracks)track.history=[];
  function turningFace(n){
   const pose=FieldParts.lipPose(n);
@@ -3176,7 +3308,7 @@ void main(){
   const history=track.history;
   if(history[stamp]!==undefined)return history[stamp];
   const {i,lanes,fragment,branch}=track;
-  const pose=n=>fragment?SmallParts.carry(fragment,n):branch?forkPose(branch,n):
+  const pose=n=>track.finger?fingerPose(n):fragment?SmallParts.carry(fragment,n):branch?forkPose(branch,n):
    i===13?turningFace(n):
    i>=14?southFace(i-14,n):basis(data.parts,n,i);
   const face=pose(stamp);
@@ -3204,7 +3336,7 @@ void main(){
    const pulseB=i===1?.47*Math.sin(.39*stamp+lane.side)+.31*Math.cos(.67*stamp+.28*s)+.22*Math.sin(.23*stamp+s):0;
    const rate=i===1?(.32+1.16*smooth01(.34+1.21*pulseB))*(1.+.2*breadth*lane.side):1.;
    const strength=gain*flow*rate*lane.power*(.93+.37*Math.sin(phase)+.1*Math.cos(phase*2.5));
-   const light=branch?[.69,.57,.84,.53,.39,.57][branch.index]+.11*Math.sin(phase):
+   const light=branch?branch.light+.11*Math.sin(phase):
     (i===13?.356:.355)+.124*Math.max(-.54,.84*radial[0]+.53*radial[1])+.082*Math.cos(s+phase*.51);
    parcels.push({a,v,flow,strength,light,lane,radial,fall,pulseB,breadth,
      seed:s+stamp*.732,baseAngle:s+.25*Math.sin(pulse),turn:.47+.38*Math.cos(phase),
@@ -3259,65 +3391,204 @@ void main(){
    }
   }
  }
+ // The lowest bright end descends into the shadow of the curtain.
+ const centralExposure=h=>.23+.77*smooth01((h-185)/45);
+ // The outside of the broad leading chip catches light in profile.
+ // Its exposed margin sheds a narrow, fast stream. Drag and the
+ // delayed inward turn of the released material preserve the arc.
+ function sunlitRim(t,track){
+  for(let stamp=Math.max(track.start,Math.ceil(t-66));stamp<=t;stamp++){
+   const row=release(track,stamp);
+   if(!row?.length)continue;
+   const {a,v}=row.at(-1),dt=(t-stamp)/30;
+   const curl=1.-Math.exp(-dt*2.4);
+   const phase=.61*stamp+.54*Math.sin(.43*stamp)+dt*3.1;
+   const fade=smooth01(dt/.16)*(1.-smooth01((dt-1.1)/1.1))*smooth01((a[2]-188)/36)*smooth01((stamp-track.start)/19);
+   if(!fade)continue;
+   const drag=forkDrift(dt,0),flow=forkFlow(0,dt,stamp);
+   center[0]=a[0]+v[0]*drag+flow[0]+curl*(.78*Math.sin(phase)-1.4);
+   const drift=smooth01((stamp-352)/21);
+   center[1]=a[1]+v[1]*drag+flow[1]*(1.38-.63*drift)+curl*(1.35+2.5*drift+.55*Math.cos(phase));
+   center[2]=a[2]+v[2]*drag+flow[2]+curl*(1.3+.94*Math.sin(phase));
+   direction[0]=0;direction[1]=0;direction[2]=1;
+   const width=.68+curl*(1.7+.45*Math.sin(phase))+.64*dt;
+   deposit(center,direction,width,width*1.18,1.17*fade,dt,stamp*.21,1.38+.13*Math.cos(phase),true);
+  }
+ }
+ // Entrainment breaks the compact part of the spray into overlapping
+ // lobes. Sample the actual emitting faces at staggered intervals.
+ // The short ridges turn over within a few frames, before the larger
+ // volume diffuses. Keep their phase locked to emission, not playback.
+ // Haze passing the exposed section. Leave the very end clear at
+ // first. Once the end tips over, older folds overtake its lower half.
+ function shoulderHaze(t){
+  for(let stamp=Math.max(150,Math.ceil(t-31));stamp<=Math.min(t,249);stamp+=1){
+   const age=(t-stamp)/30,flow=-Math.expm1(-3.8*age);
+   const gain=smooth01((stamp-150)/17)*(1.-smooth01((stamp-242)/7))*
+    (1.-smooth01((age-.46)/.55));
+   const cover=smooth01((stamp-197)/37);
+   const axis=shoulderAxis(stamp),head=shoulderEnd(stamp);
+   for(let j=0;j<3;j++){
+    const phase=2.4*j+.63*stamp+age*2.4;
+    const h=3.5+j*5.8+1.44*Math.sin(phase)-3.1*cover;
+    const p=plus(head,axis,h);
+    p[0]+=flow*(.41+Math.sin(phase));
+    p[1]+=1.4+flow*(1.29+.8*Math.cos(phase));
+    p[2]+=flow*(.73+.69*Math.sin(phase));
+    const width=1.31+.39*j+flow*(1.26+cover);
+    const weight=gain*(.032+.044*j+.049*cover);
+    deposit(p,axis,width,1.31*width,weight,age,j*1.17+.18*stamp,.208+.071*cover);
+   }
+  }
+ }
+ function rollers(t,track){
+  const i=track.branch.index,fan=i===2;
+  const step=fan?6:5;
+  for(let lane=0;lane<(fan?5:2);lane++){
+   const side=fan?(lane-2)*.5:lane-.5;
+   const start=track.start+[0,3,1,5,2][lane];
+   for(let stamp=start;stamp<=t;stamp+=step){
+    const dt=(t-stamp)/30;
+    if(dt>2.27)continue;
+    const row=release(track,stamp);
+    if(!row?.length)continue;
+    const b=row[Math.round((row.length-1)*lane/(fan?4:1))],{a,v}=b;
+    const drift=forkDrift(dt,i),flow=forkFlow(i,dt,stamp);
+    const amp=smooth01(dt/.22)*(1.-smooth01((dt-1.47)/.8));
+    const phase=stamp*(fan?.24:.68)+lane*1.13;
+    const turn=phase+(fan?1.47:3.37)*dt-1.31*Math.expm1(-3.1*dt);
+    const roll=-Math.expm1(-dt*2.8);
+    const width=(fan?3.81:1.74)*(.51+.62*roll+.11*Math.cos(phase));
+    const push=roll*(fan?14.2:5.1);
+    center[0]=a[0]+v[0]*drift+flow[0]+push*(side+.15*Math.cos(turn)+(fan?.12:0.));
+    center[1]=a[1]+v[1]*drift+flow[1]+push*(1.32-.27*side*side+.17*Math.sin(turn));
+    center[2]=a[2]+v[2]*drift+flow[2]+width*(.54*Math.sin(turn)+.32*Math.cos(phase));
+    direction[0]=1;direction[1]=0;direction[2]=0;
+    const density=amp*(1.7+.55*Math.sin(phase))*(fan?1.:.72*centralExposure(a[2]));
+    const light=(fan?.81:.68)+.081*Math.cos(turn)+.103*Math.sin(phase);
+    deposit(center,direction,width,width*1.24,density,dt,phase,light,true);
+   }
+  }
+ }
  function shed(t,track,rail){
   const {start,fragment}=track;
   if(t<start)return;
   // Limit the fine spray to the low portion of each fork. The older,
   // rounded sections already live in the cloud volume.
-  const lifetime=track.branch?[39,28,53,44,42,40][track.branch.index]:fragment?46:74;
+  if(track.branch?.index===0)sunlitRim(t,track);
+  if(track.branch&&(track.branch.index===0||track.branch.index===2))rollers(t,track);
+  if(track.finger){
+   for(let stamp=Math.max(start,Math.ceil(t-56));stamp<=Math.min(t,284);stamp++){
+    const dt=(t-stamp)/30,lag=forkDrift(dt,0),flow=-Math.expm1(-3.6*dt);
+    const fade=smooth01((284-stamp)/18)*(1.-smooth01((dt-.7)/1.15));
+    for(const {a,v,strength,lane,seed} of release(track,stamp)||[]){
+     const spin=.78*stamp+.3*lane.s+3.*dt;
+     center[0]=a[0]+v[0]*lag+flow*(.36+1.4*Math.cos(spin));
+     center[1]=a[1]+v[1]*lag+flow*(5.1+1.36*Math.sin(spin));
+     center[2]=a[2]+v[2]*lag+flow*(.8+Math.sin(spin));
+     direction[0]=0;direction[1]=0;direction[2]=1;
+     const r=.86+flow*(1.48+.55*Math.sin(spin));
+     deposit(center,direction,r,r*1.24,fade*strength*1.29,dt,seed,1.22+.16*Math.cos(spin),true);
+    }
+   }
+   return;
+  }
+  const lifetime=track.branch?.lifetime??(fragment?46:74);
+  const fadeStart=track.branch?.54:.66;
   const last=Math.floor(t);
   for(let stamp=last;stamp>=Math.max(start,Math.ceil(t-lifetime));stamp--){
    const history=release(track,stamp);
    if(!history)continue;
    const dt=(t-stamp)/30,dd=dt*dt;
    const drag=-Math.expm1(-dt/.48),spin=-Math.expm1(-dt*1.28);
-   const advect=30*(.14*dt+.45*.48*drag);
-   const fade=1.-smooth01((t-stamp-lifetime*.66)/(lifetime*.34));
-   const film=fade*smooth01((dt+.02)/.078)/(.81+.52*dt+.59*dd);
+   const advect=track.branch?forkDrift(dt,track.branch.index):30*(.14*dt+.45*.48*drag);
+   const transport=track.branch?forkFlow(track.branch.index,dt,stamp):null;
+   const fade=1.-smooth01(((t-stamp)/lifetime-fadeStart)/(1.-fadeStart));
+   const film=fade*(track.branch?smooth01(dt/.045):smooth01((dt+.02)/.078))/(.81+.52*dt+.59*dd);
    for(const b of history){
     const {a,v,flow,strength,light,lane,radial,fall}=b;
-    const tau=strength*film*(track.i===0?1.-.977*rail.gain:1.)*(track.i===13?1.-.7*smooth01((dt-.44)/1.5):1.);
+    const tau=strength*film*(track.branch?.index===0?centralExposure(a[2]):1.)*(track.i===0?1.-.977*rail.gain:1.)*(track.i===13?1.-.7*smooth01((dt-.44)/1.5):1.);
     if(tau<.003)continue;
     const side=lane.side;
     const curvature=side*dt*(2.12+b.turn)+b.baseAngle;
     const arc=Math.sin(curvature),roll=Math.cos(curvature);
-    const r=b.size*(.87+.71*drag+1.53*dt+(track.i===13?.54:1.27)*dd);
+    const r=b.size*(.87+.71*drag+1.53*dt+(track.branch?.38:track.i===13?.54:1.27)*dd);
     const l=(.4+(.48+dt*1.65)*flow+1.04*drag)*b.length+.65*r;
     const curl=(fragment?1.64:3.08)*spin;
     const push=dt*b.gust+curl*.55*arc;
     const cross=dt*b.crosswind+curl*roll;
-    const x=center[0]=a[0]+v[0]*advect+push*radial[0]+cross*radial[1]+.36*curl*b.lift;
-    const y=center[1]=a[1]+v[1]*advect+push*radial[1]-cross*radial[0]-.44*curl*arc+(track.i===13?spin*5.74:0);
-    const z=center[2]=a[2]+v[2]*advect+(track.i===13?.61:.28)+.61*drag+curl*(.73*arc+.67*b.lift)+.64*dd;
+    const x=center[0]=a[0]+(transport?transport[0]:0)+v[0]*advect+push*radial[0]+cross*radial[1]+.36*curl*b.lift;
+    const y=center[1]=a[1]+(transport?transport[1]:0)+v[1]*advect+push*radial[1]-cross*radial[0]-.44*curl*arc+(track.i===13?spin*5.74:0);
+    const z=center[2]=a[2]+(transport?transport[2]:0)+v[2]*advect+(track.i===13?.61:.28)+.61*drag+curl*(.73*arc+.67*b.lift)+.64*dd;
     const dx=-v[0]+.27*spin*arc,dy=-v[1]+.31*spin*roll;
     const norm=1/Math.sqrt(dx*dx+dy*dy+fall*fall);
     direction[0]=dx*norm;direction[1]=dy*norm;direction[2]=fall*norm;
+    // Rolling parcels break up the axial streaks. A few neighbouring
+    // releases share a vortex and turn back into the larger fold.
+    const south=track.i>=14&&track.i<=16&&!fragment&&!track.branch;
+    if((south||track.branch)&&dt<1.84){
+     const i=track.branch?.index,fan=i===2,hook=i===1||track.branch?.fringe;
+     const cycle=stamp*.49+1.83*track.i+.6*Math.cos(.31*stamp);
+     const swell=1.-Math.exp(-dt*5.4);
+     const fade=1.-smooth01((dt-.74)/1.1);
+     const bulge=.5+.5*Math.sin(cycle+.44*Math.sin(8.9*dt+.38*cycle));
+     const scale=south?1.12:hook?.76:fan?.94:i===0?.64:1.12;
+     const width=scale*(1.06+swell*(1.83+1.5*bulge)+dt*1.21);
+     // Small curls turn quickly inside a slower, widening envelope.
+     // Adjacent releases share the phase. The jitter is spatially
+     // coherent and decelerates as each eddy entrains air.
+     const turn=.57*cycle+side*(1.59*dt-1.53*Math.expm1(-3.1*dt))+lane.x*.37;
+     const reach=swell*width;
+     const sun=south?.51:fan?.88:hook?.61:light;
+     center[0]=x+reach*(.7*Math.sin(turn)+(hook?.45:0.));
+     center[1]=y+reach*(.83*Math.cos(turn)+.31);
+     center[2]=z+reach*.61*Math.sin(turn*1.73);
+     deposit(center,direction,width,width,tau*fade*(.34+.72*bulge),dt,b.seed+.82,
+      sun*(.76+.32*bulge+.19*Math.cos(turn)),true);
+     center[0]=x;center[1]=y;center[2]=z;
+    }
     if(track.branch){
-     const index=track.branch.index;
-     const broken=index===2,main=index===0;
-     const swell=(broken?1.23:1.)*(1.+.26*arc);
-     const intensity=light*(.94+.15*roll+.15*b.lift);
-     if(broken){
-      // Uneven spray at the near side of the return, moving off the
-      // main axis of the wake as the dust decelerates.
-      const swirl=3.7*dt+.077*stamp+lane.s;
-      const reach=spin*(14.7+4.6*b.lift);
-      center[0]=x+reach*Math.sin(swirl);
-      center[1]=y+reach*(1.54+.29*arc);
-      center[2]=z+reach*.45*Math.cos(swirl);
-      // A handful of distinct rolls sit on the outward edge.
-      const rim=.5+.5*Math.cos(.48*stamp+lane.s);
-      deposit(center,direction,(.65+.55*rim)*r,.81*l,tau*(.46+rim),dt,b.seed+.43,intensity*(.64+.51*rim));
+     const {index,fringe}=track.branch,fan=index===2,main=index===0;
+     // The release tick sets the spacing between ridges. Rotation and
+     // spreading continue after the inherited velocity dies away.
+     const phase=.41*stamp+index*1.37+.9*Math.sin(.26*stamp)+lane.x*.14;
+     const lobe=.5+.5*Math.cos(phase);
+     if(fan&&lane.side>0){
+      const roll=phase*.55+dt;
+      center[0]=x+spin*(9.*Math.cos(roll)-2.);
+      center[1]=y+spin*(11.+4.*Math.sin(roll));
+      center[2]=z+spin*4.5*Math.cos(roll);
+      deposit(center,direction,r*(1.1+.73*lobe),l*.86,tau*spin*(.64+.95*lobe),dt,b.seed+.4,light*(.82+.57*lobe),true);
       center[0]=x;center[1]=y;center[2]=z;
      }
-     deposit(center,direction,r*swell,l*.93,tau,dt,b.seed,intensity);
-     // Older deposits curl sideways around the darker leading streak.
-     // Keep the inner wedge narrow and break up the return on the right.
-     const reach=spin*(broken?12.8:main?2.9:index===1?4.2:6.1);
-     center[0]+=side*reach*(.73+arc*.36);
-     center[1]+=reach*(.7+.56*roll);
-     center[2]+=reach*.44*b.lift;
-     deposit(center,direction,r*(broken?1.38:1.15),l*.81,tau*.48,dt,lane.s+stamp*.21,intensity+.08);
+     if(fringe){
+      const fold=smooth01(dt/.32);
+      const turn=phase+1.42*dt;
+      const size=1.35+2.35*fold+.55*Math.cos(turn);
+      center[0]=x+fold*(3.65+.94*Math.sin(turn));
+      center[1]=y+fold*(1.9+.69*Math.cos(turn));
+      center[2]=z+1.6*fold*Math.sin(turn*.7);
+      deposit(center,direction,size,size*1.12,tau*.41*(1.-smooth01((dt-.35)/.83)),dt,b.seed+.89,.62,true);
+      center[0]=x;center[1]=y;center[2]=z;
+     }
+     const shade=light*(.92+.14*roll+.12*b.lift+.17*lobe)*(fan?1.13:1.);
+     // Fine streaks are confined to the fresh end. Behind the lip the
+     // rolling volume takes over from the elongated spray.
+     const fresh=1.-smooth01((dt-.12)/(fringe?.35:fan?.41:main?.38:.76));
+     const width=fan?1.22:main?.93:fringe?.91:1.03;
+     deposit(center,direction,r*width*(.94+.22*lobe),l*(.49+.41*fresh),tau*(.13+.87*fresh),dt,b.seed,shade,true);
+     const curl=spin*(fan?9.:fringe?1.25:main?1.1:index===1?2.7:4.1);
+     center[0]=x+curl*(fringe?.76+.32*arc:side*(.76+.32*arc));
+     center[1]=y+spin*(.93+1.84*roll);
+     center[2]=z+curl*.47*b.lift;
+     deposit(center,direction,r*width*(.9+.48*lobe),l*.62,tau*spin*(.17+.65*lobe),dt,
+      b.seed+.29,shade*(.74+.43*lobe),true);
+     if(fan||main){
+      // Compact fresh spray trails the lip, with no boost towards a
+      // particular camera. Older dust breaks into separate rolls.
+      center[0]=x;center[1]=y;center[2]=z+.52;
+      deposit(center,direction,width*r,l*.91,tau*(1.-smooth01((dt-.12)/.39)),dt,b.seed+.19,shade+.09);
+     }
      continue;
     }
     if(track.i===1){
@@ -3358,6 +3629,7 @@ void main(){
   if(opts.trails&&opts.showHeads){
    if(rail.gain>0)fan(t,rail);
    if(t>121)for(const track of tracks)shed(t,track,rail);
+   if(t>150&&t<280)shoulderHaze(t);
    if(opts.windows&&!opts.hideJets)facade.trail(t,deposit)
   }
   if(opts.windows&&!opts.hideJets)facade.breathe(t,deposit);
@@ -4447,12 +4719,9 @@ function registerRim(t,u){
   const mast=opts.mast||mastPose(data.scene,t);
   const joint=mast.roof[2]-53.2*mast.up[2]+32*(Math.abs(mast.up[0])+Math.abs(mast.up[1]));
   const f=Math.min(1,Math.max(0,(t-62)/52));
-  const tipPos=forkHead(data.scene.fork,t);
+  const curves=!opts.original?forkBranches(data.scene):null;
+  const tipPos=curves?curves[0].arc.at(t):forkHead(data.scene.fork,t);
   const rise=opts.original?(t-308)/25:(t-298)/29;
-  if(!opts.original&&t>424){
-   const dt=t-424;
-   tipPos[0]+=.035*dt;tipPos[1]+=.13*dt;tipPos[2]-=.64*dt;
-  }
   const weight=Math.min(1,Math.max(0,rise),Math.max(0,(479-t)/65));
   const pi=Math.max(0,Math.min(491,(t-60)*.5)),at=Math.min(490,Math.floor(pi)),f0=pi-at;
   const crown=data.scene.crown;
@@ -4487,15 +4756,15 @@ function registerRim(t,u){
    }
    gl.uniform4f(u.forkTip,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
    const arc2=data.scene.counterArc;
-   const edge=forkHead(arc2,t);
-   if(t>arc2.last){
+   const edge=curves?curves[1].arc.at(t):forkHead(arc2,t);
+   if(!curves&&t>arc2.last){
     const dt=t-arc2.last;
     edge[0]+=.235*dt;edge[1]+=.49*dt;edge[2]-=1.23*dt;
    }
    const ease=k=>k*k*(3.-2.*k);
    const w1=ease(Math.max(0,Math.min(1,(t-312)/13,(420-t)/27)));
    const w2=ease(Math.max(0,Math.min(1,(t-arc2.first)/6,(449-t)/18)));
-   gl.uniform4f(u.innerEdge,tipPos[0]+.25,tipPos[1]-.7,tipPos[2]-1.59,w1);
+   gl.uniform4f(u.innerEdge,tipPos[0]+.25,tipPos[1]-.7,tipPos[2]+.08,w1);
    gl.uniform4f(u.outerEdge,edge[0],edge[1],edge[2],w2);
 
    const newRoll=!opts.original&&t>311&&t<632;
@@ -4578,6 +4847,10 @@ function registerRim(t,u){
   });
   if(opts.showHeads&&!opts.original&&opts.windows&&!opts.hideJets)facade.steel(t,mesh,draws);
   if(opts.fragments?.length)SmallParts.emit(opts.fragments,t,mesh,draws,opts.isolated,opts.selected,opts.persistent,opts.persistent&&span/canvas.height>.105);
+  if(opts.showHeads&&!opts.original){
+   if(t>158&&t<249)leaningEdge(t,mesh,draws);
+   if(t>175&&t<291)tumblingStrip(t,mesh,draws);
+  }
   if(opts.showHeads&&!opts.original&&t>=firstPlate){
    if(banksVisible)plates.add(mesh.length/9);
    southDebris(t,mesh,draws)
