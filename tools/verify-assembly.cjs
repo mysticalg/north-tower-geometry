@@ -54,8 +54,8 @@ function ext(a,t){
  return [lo,hi]
 }
 // Check whole meshes on either side of each hand-off and at rest.
-assert.equal(all.length,299);
-assert.equal(new Set([...all,...posts].map(a=>a.id)).size,314);
+assert.equal(all.length,300);
+assert.equal(new Set([...all,...posts].map(a=>a.id)).size,315);
 const pairs=[];
 let peak=0;
 for(const a of all){

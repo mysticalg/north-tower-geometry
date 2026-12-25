@@ -57,7 +57,8 @@ const pages=[
    ['North crossings',276,-23.48,-9.68,27,0,0,-11],
    ['Wide dark edge',257,-23.48,-9.68,44,0,0,9],['White trails',270,-23.48,-9.68,54,0,0,-12],
    ['Two lower edges',257,-23.48,-9.68,53,0,0,-13],
-   ['Turning rim',332,-12.09,-.13,72,0,0,13]],
+   ['Turning rim',332,-12.09,-.13,72,0,0,13],
+   ['WPIX descent',191,-10.41,-3.74,54,0,0,-14]],
   layers:[['chips','Multiview fragments','#9cf0f2'],['inferred','Inferred depth','#e0bd85'],...fragments.map(([key,name,c],i)=>[key,partID(i)+' · '+name,c]),['paths','Motion paths','#c1d0d5'],['context','Cloud and tower','#e8b680'],['trails','Fine trails','#e8ece3'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['features','Tracked features','#d1e0e9']]},
  {title:'Exposed remnants',interval:[0,1200],home:1,
   shots:[['Outward arm',421,23,-6,125,0,251],['Above the dust',785,-7.6,-12,172,-3,228],['Lateral motion',906,105,7,119,0,251],['Descent',950,14,1,125,0,244],['Lower edge',1007,23,-6,106,0,239],['Inner branches',734,32,-4,61,1,229],['West profile',803,-120.7,-6.06,178,1,225],
@@ -88,10 +89,11 @@ const northCrests=()=>view===0&&shot()[7]==='north';
 const cloudProfile=()=>northCrests()||[28,30,31].includes(chapter);
 const earlyPieces=()=>view===1&&shot()[7]===-10;
 const northPieces=()=>view===1&&shot()[7]===-11;
-const fragmentGroup=()=>view===1&&(shot()[7]===-6||shot()[7]===-7||earlyPieces()||northPieces());
+const wpixStrip=()=>view===1&&shot()[7]===-14;
+const fragmentGroup=()=>view===1&&(wpixStrip()||shot()[7]===-6||shot()[7]===-7||earlyPieces()||northPieces());
 const sideFilter=()=>chapter===11?1:chapter===12||earlyPieces()?-1:0;
-const pieceList=()=>northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
-const limits=()=>view===0&&originalCloud?[0,1042]:picked?[picked.start,picked.end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
+const pieceList=()=>wpixStrip()?d.strip:northPieces()?d.north:earlyPieces()?d.earlyPieces:chapter===12||chapter===11?d.latePieces:d.smallParts;
+const limits=()=>view===0&&originalCloud?[0,1042]:picked?[picked.start,picked.end]:wpixStrip()?[d.strip[0].start,d.strip[0].end]:northPieces()?d.northSpan:earlyPieces()?d.earlySpan:fragmentGroup()?(chapter===11?[195,339]:[206,333]):view!==1?head().interval:shot()[7]===-5?[d.earlySpan[0],head().interval[1]]:shot()[7]>=0?d.parts.spans[shot()[7]]:
  shot()[7]===-1?[d.parts.spans[0][0],d.parts.spans[1][1]]:shot()[7]===-2?[195,342]:shot()[7]===-4?[184,294]:shot()[7]===-8?[225,321]:shot()[7]===-9?[225,337]:shot()[7]===-12?[219,308]:shot()[7]===-13?[211,294]:head().interval;
 const seconds=n=>(n<=-.15?'−':'')+(Math.abs(n)/30).toFixed(2).padStart(5,'0');
 const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
@@ -129,11 +131,12 @@ async function boot(){
   scene.fork=ground.fork;scene.counterArc=ground.counterArc;
   OriginFit.assemble(parts,smallParts,scene,Graphics.leadingPieces(scene),stock);
   scene.crown=new Uint16Array(crown.buffer,crown.byteOffset,crown.byteLength/2);
-  const earlyPieces=smallParts.filter(p=>p.start<195),latePieces=smallParts.filter(p=>p.start>=195&&!p.north);
+  const strip=smallParts.filter(p=>p.id==='M116');
+  const earlyPieces=smallParts.filter(p=>p.start<195&&p.id!=='M116'),latePieces=smallParts.filter(p=>p.start>=195&&!p.north);
   const north=smallParts.filter(p=>p.north);
   const northSpan=[Math.min(...north.map(p=>p.start)),Math.max(...north.map(p=>p.end))];
   const earlySpan=[Math.min(...earlyPieces.map(p=>p.start)),Math.max(...earlyPieces.map(p=>p.end))];
-  d={scene,parts,stock,sections,smallParts,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,light,windows,fires,edgeWake,jetObservations,spire:Spire.decode(spire)};
+  d={scene,parts,stock,sections,smallParts,strip,north,northSpan,earlyPieces,latePieces,earlySpan,steel,profiles,ridges,hanging,outflow,ground,light,windows,fires,edgeWake,jetObservations,spire:Spire.decode(spire)};
   d.hat=HatTruss.prepare(stock,scene,Graphics.mastPose,hatMotion);
   d.posts=Spire.study(d.spire,steel);credits();
   // Fetch optional layers while the GPU works. A missing layer must
@@ -174,14 +177,16 @@ function fragmentPanel(){
  $('partBox').hidden=!shown;
  $('begin').hidden=!!picked;$('lead').hidden=!!picked||view!==0;$('groupBack').hidden=!picked;
  if(!shown)return;
- const menu=$('piece'),list=pieceList().filter(x=>(!sideFilter()||x.side===sideFilter())&&
+ const menu=$('piece');
+ menu.hidden=wpixStrip();
+ const list=pieceList().filter(x=>(!sideFilter()||x.side===sideFilter())&&
   (x.ids.length>1?prefs.chips:prefs.inferred));
  menu.replaceChildren(new Option('All pieces',''));
  for(const piece of list)menu.add(new Option(piece.id+'  ·  '+(piece.start/30).toFixed(2)+' – '+(piece.end/30).toFixed(2)+' s',piece.id));
  menu.value=picked?.id||'';
  const message=picked?(picked.ids.length===1?'CBS silhouette with estimated depth.':'Matched across '+picked.ids.length+' recordings.')+
   ' Approx. '+picked.length.toFixed(1)+' m long.':'Tap a fragment to follow it. M uses multiple views. S uses one view with inferred depth.';
- $('partNote').textContent=picked?.north?message+' The views are close in angle. Depth is uncertain.':
+ $('partNote').textContent=wpixStrip()?'M116  ·  5.00 – 8.20 s. The strip turns from level to nearly vertical. Its 9.5 m length, cross section and depth are estimates.':picked?.north?message+' The views are close in angle. Depth is uncertain.':
   northPieces()&&!picked?'Select a piece to follow it. These three paths use two nearby views. Depth and rotation are approximate.':message;
 }
 function inspectFragment(track){
@@ -329,7 +334,7 @@ function preset(i){
  else if(view===0&&[10,11,12,13].includes(prior))prefs.roofs=false;
  if(view===1){
   if(i>=20)prefs.trails=true;
-  prefs.context=i>=20||i===9||i===10||i===15||i===17||fragmentGroup();
+  prefs.context=!wpixStrip()&&(i>=20||i===9||i===10||i===15||i===17||fragmentGroup());
   prefs.chips=i===10||fragmentGroup();
   if(fragmentGroup()||i===10)prefs.inferred=true;
  }
@@ -695,7 +700,10 @@ function northPosition(n){
  return blend(tr.points[i],tr.points[Math.min(i+1,tr.points.length-1)],u-i).slice(0,3)
 }
 function follow(n){
- if(picked)return SmallParts.pose(picked,clamp(n,picked.start,picked.end)).p;
+ if(picked||wpixStrip()){
+  const track=picked||d.strip[0];
+  return SmallParts.pose(track,clamp(n,track.start,track.end)).p
+ }
  if(northPieces()){
   const c=northPosition(n);
   return plus(c,[-7.8,16.,-2.4])
@@ -1239,14 +1247,14 @@ function updateUI(mast){
   if(rows[10]||rows[11]||rows[12])desc+=' The tips follow bright streaks in CBS. The separate shapes and their depth are estimates.';
   if(pose===rows[8]&&pose)desc+=' The opening and corner positions guide the bend. Individual ribs are estimates.';
   $('readings').innerHTML=rows.map((r,k)=>prefs[fragments[k][0]]?height(fragments[k][1],r&&center(r,k)):'').join('')+'<p>'+desc+'</p>';
-  if(picked&&smallRows.length){
-   const r=smallRows[0],src=picked.ids.filter((j,i)=>r.mask&(1<<i));
-   const type=picked.north?'Two nearby views':picked.ids.length===1?'Inferred depth':'Multiview fit';
+  if((picked||wpixStrip())&&smallRows.length){
+   const r=smallRows[0],track=r.track,src=track.ids.filter((j,i)=>r.mask&(1<<i));
+   const type=track.north?'Two nearby views':track.ids.length===1?'Inferred depth':'Multiview fit';
    const sample=src.length===0?'Interpolated position':src.length===1?'One view at this sample':src.length+' views at this sample';
    const detail=src.length?(src.length>1?'Sources ':'Source ')+src.join(' · '):sample;
-   s=picked.id+'  ·  '+(mobile?sample:type+'  /  '+detail);
-   const note=picked.north?'The two camera angles are close. Depth, thickness and rotation are uncertain.':type+' over the path. Cross section and hidden faces are estimated.';
-   $('readings').innerHTML=height(picked.id,r.p)+'<p>'+sample+'. '+note+'</p>'
+   s=track.id+'  ·  '+(mobile?sample:type+'  /  '+detail);
+   const note=wpixStrip()?'Watch the turn beside the right edge in 5 Penn Plaza Wide. The projected drop is better constrained than motion toward the camera.':track.north?'The two camera angles are close. Depth, thickness and rotation are uncertain.':type+' over the path. Cross section and hidden faces are estimated.';
+   $('readings').innerHTML=height(track.id,r.p)+'<p>'+sample+'. '+note+'</p>'
   }else if(fragmentGroup()){
    const multi=smallRows.filter(r=>r.track.ids.length>1).length,one=smallRows.length-multi;
    s=smallRows.length+' active tracks  ·  '+(mobile?'Tap to inspect':'Select a fragment to examine its motion');

@@ -9,7 +9,7 @@ const Comparison=(()=>{
  // Mirrors listed by Internet Archive for this item, followed by the
  // canonical resolver in case the item moves to a different server.
  const hosts=['https://dn600302.us.archive.org/0/items/','https://dn710706.ca.archive.org/0/items/','https://archive.org/download/'];
- const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,35,105,16,109,18,55,178],[156,18,179,2,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36,2,156]];
+ const orders=[[146,51,151,129,156,179,36,56,27,41,123,2,45,44,30,157,35,105,16,109,18,55,178],[156,18,179,2,45,44,30,157,35,105,16,109,146,151,51,129,36],[146,129,55,151,51,36,2,156]];
  const range=id=>{
   const v=library[id].views,a=v.early||v.late,b=v.late||v.early;
   return [a.start,b.start+b.samples.length-1];
@@ -26,6 +26,7 @@ const Comparison=(()=>{
   view===2&&chapter>=10&&valid(205,Math.round(t))?205:
   fallStudy()&&valid(146,Math.round(t))?146:
   view===2&&valid(129,Math.round(t))?129:
+  wpixStrip()?45:
   view===1&&shot()[7]===13?(valid(206,Math.round(t))?206:2):
   view===1&&chapter>=7?flankSource(Math.round(t)):
   view===1&&[0,1,6].includes(chapter)&&Math.round(t)<176&&valid(35,Math.round(t))?35:
@@ -84,7 +85,7 @@ const Comparison=(()=>{
  function sourceReadout(frame){
   $('sourceFrame').textContent=(ready?'Frame ':'Cue ')+frame;
   const reel=library[key].reel;
-  if(!reel||!ready){$('reelInfo').hidden=true;return}
+  if(!reel||!ready||frame+reel.offset<0){$('reelInfo').hidden=true;return}
   const seconds=Math.round(10*(frame+reel.offset)/reel.rate)/10;
   const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+(seconds%60).toFixed(1).padStart(4,'0');
   const note=reel.notices.find(([start,end])=>frame>=start&&frame<=end);
@@ -366,7 +367,7 @@ const Comparison=(()=>{
   const [a,b,dx,c,sy,dy]=mat,scale=magnify*(L/L0)/(a*sy-b*c);
   // Apply the camera registration used during the small-fragment fit.
   // This offset is common to every tracked piece in a recording.
-  const early=earlyPieces()||picked?.start<195;
+  const early=earlyPieces()||wpixStrip()||picked?.start<195;
   const north=view===0&&chapter===15||northPieces()||picked?.north;
   const correction=north?d.parts.jets.northJet.offsets?.[key]:null;
   const ray=north?(correction?plus(delta,correction):delta):

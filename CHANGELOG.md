@@ -1,5 +1,11 @@
 # North Tower releases
 
+## v1.4.3
+
+- **WPIX descent** follows M116 from 5.00 to 8.20 s. Compare the turn in 5 Penn Plaza Wide and CBS. The bottom of the CBS picture is visible again.
+- Compare now includes both 5 Penn Plaza views with approximate time cues for clips 23 and 24 of WPIX Dub 5. CameraPlanet and Sceenz offer additional angles.
+- The film guide links to both Penn Plaza views. The new track includes [279 image measurements](data/turning-strip.csv) across six recordings.
+
 ## v1.4.2
 
 - In **Detailed**, the jets below the leading edge have lighter, narrower streams and less dust pooled against the wall. The early east jet reaches farther and the west corner stays visible under the overhang.
