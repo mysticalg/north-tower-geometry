@@ -33,6 +33,20 @@ Each strip shows five aligned 45 × 45 pixel grayscale details from the credited
 - Choose a principal outlet and **Plot tip path** to inspect height over time. The 352 tip samples describe eight paths. The source table gives the number of views, their angular span and the projected fit error where available. The renderer smooths the west puff and extends the fading dust beyond the last fit. The fitted tip can differ from the centre of the displayed dust.
 - Select a point or a table row to see its time and coordinates, then **View in 3D** to inspect the area. The address preserves the filters and selection. CSV export includes the filtered rows. The plots work without streaming video.
 
+### Following the flow inside
+
+[Open the jet cutaway](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=1&t=151&az=-48&el=19&tower=0&dust=0&plume=0&debris=0&glints=0&interior=1&speed=0.25&orbit=1&focus=-9,10,302,105,0,0,0) or hide **Tower** with **Detailed** and **Façade jets** enabled. Toggle **Interior flow · est.** to compare the same instant with the exterior alone. The interior shares the jet volume, shading and motion. When a pulse ends, the last material travels through the opening and the detached puff can drift away. The solid tower view and the earlier cloud model exclude the cutaway.
+
+Each simulated parcel samples the outlet at the tick when it will pass through that opening. The model allows up to 0.8 m of travel per 30 Hz tick. This illustrative speed sets the delay for playback. Only the exterior is visible on film. The speed, location of the source, route across the floor, composition and cause remain unknown.
+
+The [plan view](plots.html#jets?group=main) compares each projection with a rectangle enclosing the reference core column sections. Select a position to see the dashed continuation and open its cutaway. The [table of estimates](data/jet-interiors.csv) keeps these projections separate from the source observations. Z is the assumed wall height in metres above the first floor. X increases eastward and Y northward.
+
+- For fitted tracks, the plan uses the first 12 ticks after the start and includes samples between 0.5 and 12 m outside. The line through the nominal wall point minimises squared displacement along the wall. The 8 and 16 tick fits test sensitivity. The lower east estimate can move across the corner when the fit window changes.
+- A crossing stops at the first edge of the outline. A miss stops in the open floor at the same depth as the near edge. For the grouped windows, the model uses the perpendicular to the wall. The opening positions within the southwest wave are illustrative.
+- Seven of the eight principal projections meet this rectangle. The same seven meet it with a simple perpendicular. That coincidence provides no independent evidence for a source in the core. The short west hook passes about 12.7 m north of the outline at the near edge.
+
+Run `node tools/inspect-jet-interiors.cjs` to check outlet coverage, pulse direction, layer changes, reverse seeks and the CSV. Add `--write` to regenerate the table.
+
 ### Image and report evidence
 
 The east estimates follow local contrast in the calibrated Onno de Jong recording, with checks in other releases. The north group uses the Veoh Anonymous northwest view. The filter at the matched point rejects a weak or distant peak. Local residuals measure how well the model projects to nearby contrast. They do not measure the true error in depth. The reconstruction starts with an assumed outward path, smooths small changes over adjacent frames and keeps the wall connection and the spread of the dust illustrative. Nearby camera angles or two copies of the same view cannot establish a unique trajectory. The outer east patch may be the edge of the neighbouring crest. The low north patches may be a single widening release. The 3D layer keeps ordinary dust occlusion.

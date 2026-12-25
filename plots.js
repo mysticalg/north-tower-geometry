@@ -153,6 +153,12 @@
    tips.push(tip);
    (paths[key]??=[]).push(tip);
   }
+  const routes=JetInterior.build(parts.jets,windows,surveyMap.records);
+  for(const r of roots){
+   if(r.track)r.route=routes[r.track];
+   else if(!r.kind)r.route=routes[JetInterior.rowKey(wall(r),r.west?r.y:r.x,r.z)];
+  }
+  for(const r of tips)r.route=routes[r.group];
   const sort=(a,b)=>(a.tick??Infinity)-(b.tick??Infinity);
   return {flashes,roots:roots.sort(sort),tips:tips.sort(sort),paths,name,unplaced:surveyMap.unplaced};
  }
@@ -273,12 +279,33 @@
   return home+'#view=0&shot=2&t='+tick+'&az='+fixed(az)+'&el='+fixed(el)+
    '&quality=native&roofs=0&orbit=1&focus='+[...center,jets?75:104,0,0,0].join(',')+'';
  }
+ function projection(r){
+  const panel=$('projection'),button=$('cutaway'),route=jets&&r?.route;
+  panel.hidden=button.hidden=!route;
+  if(!route)return;
+  const {face,end,mouth,start,hit,floor,offset,ticks,row,tests}=route;
+  const marginal=tests?.some(q=>q.hit!==hit);
+  const crossing=hit?'Meets the core outline':'Passes the core by '+fixed(offset,1)+' m at the near edge';
+  const heading=document.createElement('b');
+  heading.textContent='Floor '+floor+' · Estimated inside path';
+  panel.replaceChildren(heading,document.createElement('br'),
+   crossing+' at X '+fixed(end[0],1)+' m, Y '+fixed(end[1],1)+' m. '+
+   (marginal?'Small changes to the fit can put this path on either side of the corner. ':'')+
+   'The dashed line '+(row?'uses the wall normal':'extends the early direction')+'. '+
+   'The source is unknown. The animation allows '+fixed(ticks/30)+' s to reach the wall.');
+  // Frame the mouth and its interior in profile, before detachment.
+  const az={N:62,W:mouth[1]<0?-165:-22,E:151,S:115}[face],at=row?Math.ceil(start)+3:
+   r.kind?Math.round(start+(route.last-start)*.46):start+6;
+  button.href=home+'#view=0&shot=1&t='+at+'&az='+az+'&el='+(row?5:21)+'&orbit=1&speed=0.25'+
+   '&dust=0&plume=0&debris=0&glints=0&tower=0&interior=1'+
+   (row?'':'&windows=0')+(r.kind?'':'&candidates=0')+'&focus='+[...mouth,row?61:53,0,0,0].join(',');
+ }
  function select(r,scroll=true){
   choice=r;
   const index=shown.indexOf(r);
   $('coordinates').textContent=jets&&r?.tip?'Nominal wall position':jets&&r?.span?'Area centre':tracking?'Tip position':'Selected position';
   $('prev').disabled=index<=0;$('next').disabled=index<0||index===shown.length-1;
-  $('open').hidden=!r;extraLinks(r);
+  $('open').hidden=!r;extraLinks(r);projection(r);
   $('review').hidden=!r||jets;
   if(r&&!jets)$('review').hash='cam='+r.group+'&g='+r.frame;
   $('follow').hidden=!r?.track;
@@ -350,7 +377,11 @@
    const l=faces||single?x0:x(-half),u=faces||single?x1:x(half),top=plan?y(half):y0,btm=plan?y(-half):y1;
    out.push('<rect class="building" x="'+l+'" y="'+top+'" width="'+(u-l)+'" height="'+(btm-top)+'"/>');
    if(faces)for(const k of [63.5,127,190.5])out.push(line(x(k),y0,x(k),y1,'stroke="#87a7b5" stroke-width="2"'));
-   if(plan)text(x(0),y(0)+4,'WTC 1','middle','caption');
+   if(plan&&jets){
+    const [a,b]=JetInterior.extent;
+    out.push('<rect x="'+x(-a)+'" y="'+y(b)+'" width="'+(x(a)-x(-a))+'" height="'+(y(-b)-y(b))+'" fill="#233a48" stroke="#87a7b5"/>');
+    for(const [,u,v] of CoreLayout.plan)out.push('<circle cx="'+x(u)+'" cy="'+y(v)+'" r=".93" fill="#94b1bf"/>');
+   }else if(plan)text(x(0),y(0)+4,'WTC 1','middle','caption');
   }
   function interval(range){
    const target=(range[1]-range[0])/(compact?5:9);
@@ -416,6 +447,15 @@
    const tip=svg===charts[1]&&choice.tip&&!tracking?choice.tip:null;
    overlay.innerHTML='<path class="cross" d="M'+x0+' '+cy+'H'+x1+'M'+cx+' '+y0+'V'+y1+'"/>'+
     '<circle class="picked" cx="'+cx+'" cy="'+cy+'" r="9"/>';
+   if(svg===charts[1]&&jets&&choice.route){
+    const {end,mouth,hit}=choice.route,color=hit?'#89efdd':'#ffc37a';
+    const x=v=>(x0+x1)/2+v*(x1-x0)/(2*jetLimit),y=v=>(y0+y1)/2-v*(y1-y0)/(2*jetLimit);
+    const a=x(end[0]),b=y(end[1]),u=x(mouth[0]),v=y(mouth[1]);
+    overlay.innerHTML+='<line class="projection" x1="'+a+'" y1="'+b+'" x2="'+u+'" y2="'+v+'" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="4 2.5"/>'+
+     '<circle cx="'+a+'" cy="'+b+'" r="3.3" fill="'+color+'" stroke="#11252f"/>';
+    if(tracking)overlay.innerHTML+='<line x1="'+u+'" y1="'+v+'" x2="'+cx+'" y2="'+cy+'" stroke="#ffc37a" stroke-width="1.7"/>'+
+     '<circle cx="'+u+'" cy="'+v+'" r="2.8" fill="#e3ecec"/>';
+   }
    if(tip){
     // A leader shows the separation of a nominal wall position and
     // the estimated centre in the air, to scale in the plan.

@@ -1496,6 +1496,7 @@ function bankPuff(x,y,z,r,previous){
  puff(x,y,z,r,previous,true);
 }
 function puff(x,y,z,r,previous=null,bank=!freeTip){
+ if(probing)return;
  // Emission is deliberately independent of all visibility tests. In
  // particular, a track or wake crossing the front must never steer or
  // resize another branch of the cloud to keep that object exposed.
@@ -1759,6 +1760,17 @@ function drape(n){
 // The three-dimensional trail behind an opaque tip is inferred.
 // Window-scale relief on the observed edge. The camera constraints are
 // on clusters. The individual bays and short trajectories are inferred.
+// Read only the attached end of each stream during a timing probe.
+// Never stamp a future exterior puff into the current field.
+let probing=null,interiorFlow=null;
+function sampleOutlets(n,record){
+ probing=record;
+ try{jets(n);supplementaryJets(n)}
+ finally{probing=null}
+}
+function insideRow(face,u,height,x,y,z,r){
+ if(probing)probing(JetInterior.rowKey(face,u,height),x,y,z,r);
+}
 // Integrate successive releases from a fixed recess. The older material
 // keeps moving as the feed weakens and separates from the façade.
 function westJet(n,track){
@@ -1768,9 +1780,9 @@ function westJet(n,track){
  const base=jetOrigins.westJet,reach=Math.abs(end[0]-base[0]);
  // A west-facing release below the overhang. The bright core is fitted
  // independently of the north puff. The flare and fading root are estimates.
- for(let j=0;j<3;j++){
+ for(let j=0;j<(probing?1:3);j++){
   const line=[],arm=j===0?0:j===1?1:-1;
-  for(let k=0;k<=28;k++){
+  for(let k=probing?28:0;k<=28;k++){
    const u=k/28.,s=(1.-stop)*u;
    const phase=.13*age-2.5*s+arm*1.7;
    const cap=1.-smooth01(s*reach/(1.5*radius));
@@ -1784,6 +1796,7 @@ function westJet(n,track){
    const stem=(.73-.39*s)*(1.-stop*u);
    const r=radius*(stem+(.99-stem)*cap)*(j?.72:1.)*(1.+.073*Math.sin(phase*2.15));
    puff(x,y,z,r,line);
+   if(probing)probing('westJet',...base,r*(1.-smooth01(stop/.044)));
   }
  }
 }
@@ -1795,7 +1808,7 @@ function cornerWave(n,rows){
  cornerProfiles(n,rows,(idx,x,y,z,r,pulse,q,height,h,phase)=>{
   for(let arm=-1;arm<=1;arm++){
    const line=[];
-   for(let k=0;k<=18;k++){
+   for(let k=probing?18:0;k<=18;k++){
     const s=k/18,roll=phase+.23*h-4.61*s+.81*arm;
     const u=x+(westMouth-x)*s;
     const v=y+(q-y)*s+arm*(1.034*s+.53*r*(1.-s))+.21*r*Math.sin(roll)*(1.-s);
@@ -1810,6 +1823,7 @@ function cornerWave(n,rows){
     const contact=smooth01((s-.36)/.64);
     const width=r*(.329+.52*(1.-s)+.18*tip+.39*spread+.39*contact)*(1.+.147*Math.sin(roll*2.1))*(arm?.76:1.);
     puff(u,v,p,width,line);
+    if(probing)insideRow('W',v,height,u,v,p,width);
     if(k===0||k===3)puff(u+.24*r,v+.59*width*Math.sin(roll),p-.59*width*Math.cos(roll),width*.64);
    }
   }
@@ -1832,7 +1846,7 @@ function cornerWave(n,rows){
    const line=[];
    const tipA=1.+.19*Math.cos(phase*2.04);
    const jetCount=13;
-   for(let k=0;k<=jetCount;k++){
+   for(let k=probing?jetCount:0;k<=jetCount;k++){
     const s=k/jetCount,travel=a*(1.-s)+tail*s;
     const off=travel*stream/(1.+.049*travel);
     const next=a-travel,flow=phase+.231*travel-.37*next;
@@ -1853,6 +1867,7 @@ function cornerWave(n,rows){
     // The north-facing groups below have their own registered outlets.
     const x=-v,y=u;
     puff(x,y,h,rad,line);
+    if(probing)insideRow('W',root,z,x,y,h,rad);
     if(k===0||k===2||k===4){
      // Roll the leading material into the next stream while retaining
      // narrow outlets and a separate advancing toe on each floor.
@@ -1891,7 +1906,7 @@ function vents(n){
  if(!shape.windows||n<98||n>314)return;
  westJet(n,shape.windows.westJet);
  if(!shape.showWindows)return;
- westFold(n);
+ if(!probing)westFold(n);
  cornerWave(n,shape.windows.wave);
  for(const {t,z,bays,v,w} of shape.windows.groups){
   if(n<t||n>t+37)continue;
@@ -1908,7 +1923,7 @@ function vents(n){
    const launch=.053*turn-.025;
    const tail=Math.max(0.,age-pulse),dt=age-tail,line=[];
    const count=Math.max(6,Math.min(36,Math.ceil(pulse*speed/.36)));
-   for(let k=0;k<=count;k++){
+   for(let k=probing?count:0;k<=count;k++){
     const u=k/count,a=age-u*dt,release=age-a;
     const travel=speed*a*(1.-.008*a)*(1.+.044*Math.sin(phase+release*.41));
     const swirl=phase-.33*release+.145*a;
@@ -1929,6 +1944,7 @@ function vents(n){
     const roll=rim*smooth01(travel/2.5)*(.29+.62*lip)/(1.+.08*travel);
     const rad=(.236+.067*travel+flare*(.195+.19*lip)+roll)*(1.+.139*Math.sin(2.6*swirl))*gain;
     puff(px,py,pz,rad,line);
+    if(probing)insideRow('N',x,z,px,py,pz,rad);
     if(k===0||k===3||(k%3===0&&travel>1.1)){
      const off=rad*(.66+.19*turn);
      puff(px+off*Math.cos(swirl),py+.22*off,pz+off*Math.sin(swirl),rad*.63);
@@ -1945,7 +1961,7 @@ function vents(n){
 // inferred, including the short roll-off after the last visible tip.
 function supplementaryJets(n){
  if(!shape.showCandidates||!shape.jetTraces)return;
- for(const {face,u,z,path} of shape.jetTraces){
+ for(const {id,face,u,z,path} of shape.jetTraces){
   const first=path[0][0],last=path.at(-1)[0];
   if(n<=first||n>=last+16)continue;
   const east=face==='E',age=n-first,tail=Math.max(0,n-last);
@@ -1972,9 +1988,18 @@ function supplementaryJets(n){
    const shift=u+(end[across]-u)*s+radius*t*.67*Math.sin(turn);
    const h=z+(end[2]-z)*s+radius*t*(.68+.57*Math.cos(turn));
    const run=31.58+s*length,arm=east?run:shift,side=east?shift:run;
-   const r=radius*(.19+.29*s+.36*smooth01((s-.54)/.39)+.1*Math.sin(2.*turn)+.055*Math.cos(3.8*turn+phase));
+   // A thin stem joins the patch to the window only during feeding.
+   // Keep its middle above the voxel pitch and leave the tip fit intact.
+   const stem=(1.-smooth01((s-.38)/.47))*(1.-smooth01(loose/.09));
+   const r=radius*(.19+.29*s+.36*smooth01((s-.54)/.39)+.1*Math.sin(2.*turn)+.055*Math.cos(3.8*turn+phase))
+    +stem*.43*smooth01(radius/1.07);
    puff(arm,side,h,r,line);
+   if(probing){
+    probing(id,east?31.58:u,east?u:31.58,z,r*(1.-smooth01(loose/.06)));
+    break;
+   }
   }
+  if(probing)continue;
   // Three uneven rolls fold back around the advancing edge. Give each
   // its own phase so two adjacent crests do not appear as identical jets.
   for(let k=0;k<3;k++){
@@ -2006,7 +2031,7 @@ function jets(n){
   const row=tr.lobes[i];
   // Diffuse middle of the seven overlapping supports.
   puff(...tip,a[3]*growth*.94);
-  for(let k=0;k<row.length;k+=4){
+  for(let k=0;!probing&&k<row.length;k+=4){
    const p=[tip[0]+row[k]*growth,tip[1]+row[k+1]*growth,tip[2]+row[k+2]*growth];
    const line=[];
    puff(...tip,a[3]*growth*.69,line);
@@ -2016,13 +2041,14 @@ function jets(n){
   // connection is identifiable. Its underside and breakup are inferred.
   const origin=jetOrigins.northJet,line=[];
   const width=a[3]*growth,release=smooth01((n-267)/18);
-  for(let k=0;k<=15;k++){
+  for(let k=probing?15:0;k<=15;k++){
    const s=k/15,phase=6.7*s+(n-251)*.19;
    const p=tip.map((v,j)=>v+s*(origin[j]-v));
    p[0]+=.17*width*Math.sin(phase)*Math.sin(s*Math.PI);
    p[2]-=.16*width*Math.sin(phase*1.6)*Math.sin(s*Math.PI);
    const rad=width*(.73-.42*s+.096*Math.cos(2.3*phase))*(1.-smooth01(release*(1.+s*.58)));
-   puff(...p,rad,line)
+   puff(...p,rad,line);
+   if(probing)probing('northJet',...p,rad);
   }
   return
  }
@@ -2047,7 +2073,7 @@ function jets(n){
   const age=(n-first)/30.;
   const bend=half?smooth01((n-116)/24):0.;
   const reach=key==='short'?1.-smooth01((n-123)/27):1.;
-  if(rays){
+  if(rays&&!probing){
    const row=rays[at-first],sz=rad*fade;
    // Directions cover the whole moving tip. The sequence of lengths
    // comes from the registered outlines, with weaker support in depth.
@@ -2060,7 +2086,7 @@ function jets(n){
     puff(center[0]+rho*Math.cos(phi)*d,center[1]+rho*Math.sin(phi)*d,center[2]+z*d,width);
    }
   }
-  if(half){
+  if(half&&!probing){
    // The orientation of the bright patch changes through the turn.
    // Fit a tapered end along its estimated moving major axis.
    const axis=half[at-first];
@@ -2074,7 +2100,7 @@ function jets(n){
   // Fixed material samples keep the connecting thread continuous as the
   // tip moves across the wall and the trail behind it bends.
   const count=32,line=[];
-  for(let i=0;i<=count;i++){
+  for(let i=probing?count:0;i<=count;i++){
    const s=i/count,k=Math.sin(s*Math.PI),tip=1.-smooth01(s/.38);
    const h=clamp(at-first-s*travel,0,points.length-1),index=Math.floor(h);
    const history=points[index],next=points[Math.min(index+1,points.length-1)];
@@ -2096,6 +2122,7 @@ function jets(n){
    const taper=rays?(key==='north'?.91:1.-.24*smooth01((n-121)/25))*(1.-.6*tip):1.;
    const r=width*taper+.17*fade*interrupted;
    puff(...q,r,line);
+   if(probing){probing(key,...q,r);continue}
    if(!rays&&!half&&i===0&&r>.85){
     // The tips tear into a small fan at the leading edge.
     for(let h=0;h<7;h++){
@@ -2158,6 +2185,10 @@ function updateCloud(frame,mode=0,sections=null,original=false){
  if(mode===2&&!original){
   jets(frame);
   supplementaryJets(frame);
+  if(shape.showInterior){
+   interiorFlow??=JetInterior.motion(shape.jetPaths,sampleOutlets);
+   interiorFlow(frame,(shape.showWindows?1:0)+(shape.showCandidates?2:0),puff);
+  }
   return volume
  }
  if(t>=1.22&&frame<=(original?604:824)){

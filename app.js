@@ -41,7 +41,7 @@ const pages=[
    ['South · fires',-270,172,-7,81,0,365],['East · floor 98',-71,103,-5,76,0,372],
    ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353],
    ['Leaning edge',174,-3.905456,-13.355653,78,0,348],['Early split',210,-12.087709,-.127287,172,0,315]],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['candidates','Additional estimates','#e6c284'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['interior','Interior flow · est.','#dcd0bd'],['candidates','Additional estimates','#e6c284'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -70,7 +70,7 @@ const pages=[
    ['Frame A origins',0,-18,16,72,0,357]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['wallParts','Wall panels','#a7e4ed'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0']]}
 ];
-const prefs={coreA:false,floorA:false,hatContext:false,wallParts:true,fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,candidates:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={coreA:false,floorA:false,hatContext:false,wallParts:true,fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,interior:true,candidates:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=1,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
@@ -205,7 +205,18 @@ function inspectFragment(track){
  panel();ticks();cameraUI();hidePanel();invalidate()
 }
 let originalCloud=false;
+const interiorVisible=()=>view===0&&!originalCloud&&prefs.interior&&prefs.jets&&!prefs.tower;
+function updateInterior(){
+ const b=document.querySelector('#layers [data-key="interior"]');
+ if(!b)return;
+ b.disabled=originalCloud||!prefs.jets;
+ b.title=originalCloud?'Select Detailed to inspect the estimated paths.':!prefs.jets?'Enable Façade jets first.':
+  prefs.tower?'Hide the tower exterior and show estimated paths across the outlet floors.':
+  'Animate estimated flow across the floor. The source and travel time inside are unknown.';
+ press(b,interiorVisible());
+}
 function cloudButtons(){
+ updateInterior();
  $('cloudBox').hidden=view!==0;
  press($('original'),originalCloud);press($('detailed'),!originalCloud);
  const button=$('through'),active=!originalCloud&&prefs.debris&&prefs.dust;
@@ -250,7 +261,12 @@ function panel(){
   b.dataset.key=key;c.className='check';b.append(title,c);b.style.setProperty('--swatch',ink);press(b,prefs[key]);
   b.onclick=()=>{
    if(picked&&key===(picked.ids.length>1?'chips':'inferred')){inspectFragment(null);prefs[key]=false;panel();return}
-   prefs[key]=!prefs[key];press(b,prefs[key]);$('details').hidden=OriginStudy.active()||view===0&&!prefs.features;
+   if(key==='interior'&&prefs.tower){
+    prefs.tower=false;prefs.interior=true;
+    press(document.querySelector('#layers [data-key="tower"]'),false);
+    toast('Tower exterior hidden · Interior paths are estimates');
+   }else prefs[key]=!prefs[key];
+   press(b,prefs[key]);$('details').hidden=OriginStudy.active()||view===0&&!prefs.features;
    if(key==='glints')for(const el of all('#layers [data-key="allAngles"],#layers [data-key="faint"]'))el.disabled=!prefs.glints;
    if(view===0)cloudButtons();
    if(view===1&&(key==='chips'||key==='inferred'))fragmentPanel();
@@ -264,6 +280,7 @@ function panel(){
   };
   $('layers').append(b);
  }
+ updateInterior();
  $('nextView').textContent=['Inspect debris','Examine remnants','Back to overview'][view];
 }
 function choose(i,k=pages[i].home){
@@ -766,7 +783,7 @@ function labelAt(pos,col,s,dx,dy,marker=true){
  ctx.beginPath();ctx.roundRect(u-w/2,v-11,w,22,5);ctx.fillStyle='#0b171ff0';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle=col;ctx.fillText(s,u,v+.6)
 }
-const jetTime=()=>originalCloud?t>=134&&t<213:t>54&&t<373;
+const jetTime=()=>originalCloud?t>=134&&t<213:t>(interiorVisible()?32:54)&&t<373;
 const studyingJets=()=>!originalCloud&&view===0&&prefs.jets&&((chapter===1||chapter===14||chapter===18)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
 const jetLabels=[
  ['eastLobe','Front 1',-83,-30],['westLobe','Front 2',-71,33],
@@ -1203,6 +1220,7 @@ function updateUI(mast){
  }
  const camName=$('camera').title.split(' · ')[0];
  $('display').textContent=Comparison.enabled?(freeOrbit?(mobile?'Free orbit · independent angle':camName+'  /  Free orbit · Follow to realign'):(mobile?camName:camName+'  /  '+s)):s;
+ if(interiorVisible()&&jetTime())$('display').textContent=mobile?'Estimated interior flow':'Jet cutaway  /  Interior paths and timing are estimates';
  $('back').disabled=t<=a&&!running;$('forward').disabled=t>=b&&!running;
  dial()
 }
@@ -1236,7 +1254,7 @@ function render(){
   carryMast:view===0&&prefs.tower&&prefs.inferred&&!originalCloud&&t>d.scene.mast.length-1,
   trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints&&!OriginStudy.active(),faint:prefs.faint,allAngles:prefs.allAngles,pixelRatio:world.height/Math.max(1,H),
   recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
-  windows:view===0&&prefs.windows,candidates:view===0&&prefs.candidates,
+  windows:view===0&&prefs.windows,candidates:view===0&&prefs.candidates,interiorJets:interiorVisible(),
   fires:view===0&&!originalCloud&&prefs.fires&&prefs.tower,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*Math.min(1,rate):0,
   marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil&&!OriginStudy.active():view===0&&prefs.remains,precise:!running});

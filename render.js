@@ -629,7 +629,7 @@ uniform vec2 res;
 uniform vec3 band;
 uniform sampler2D jetsA,jetsB;
 uniform vec4 jetGrid,jetBox;
-uniform bool fineJets;
+uniform bool fineJets,interiorJets;
 uniform bool warm;
 uniform sampler3D lightA,lightB;
 uniform float jetExposure;
@@ -1444,13 +1444,23 @@ float jetDistance(vec3 p){
 }
 // In the added east and low north regions the eight earlier head
 // velocities do not apply. Use a short local advection at the cap.
-bool eastPatch(vec3 p){return p.x>30.&&p.y<.0;}
+bool eastPatch(vec3 p){return p.x>(interiorJets?17.:30.)&&p.y<.0;}
 float spray(vec3 p,float base){
+ // Move eddies in the same outward direction as the parcels. Fade the
+ // added detail at the opening, where the exterior shader takes over.
+ if(interiorJets&&block(p.xy)<0.){
+  float inside=1.-smoothstep(-1.7,0.,block(p.xy));
+  // Both the north and the east/west paths increase this phase by
+  // one metre per metre of travel, including their overlapping corners.
+  vec3 q=vec3(.66*(abs(p.x)+p.y-.80*tick),.39*(p.x-p.y),1.28*p.z);
+  float curl=.38*roll(q*1.7)+.23*noise1(q*3.32)+.18*billow(q.zxy*5.5);
+  return base-(.085+curl)*inside;
+ }
  if(eastPatch(p)||p.z<167.){
   vec3 drift=eastPatch(p)?vec3(7.3,.25,.8):vec3(0.,9.1,-2.9);
   vec3 body=(p-drift*t)*1.72;
   float curl=1.15*roll(body)+.54*noise1(body*2.37)+.33*billow(body.zxy*4.13);
-  return base-curl*smoothstep(.18,2.7,block(p.xy))-.054;
+  return base-max(-.29,curl)*smoothstep(.18,2.7,block(p.xy))-.072;
  }
  bool west=p.x< -29.&&p.y<32.;
  bool late=tick>188.||(tick>143.&&west&&p.y< -8.);
@@ -1575,14 +1585,20 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    float opening=smoothstep(.45,12.,-p.x-31.75);
    float feed=mix(.43,(flags&8)!=0?.172:.129,opening);
    density*=mix(1.,feed,ribbon)+lobe*.85;
-   if(eastPatch(p)||p.z<167.)density*=.53-.20*smoothstep(4.,24.,block(p.xy));
+   if(eastPatch(p)||p.z<167.)density*=.53-.20*smoothstep(4.,24.,block(p.xy))
+    +.26*(1.-smoothstep(.3,5.5,block(p.xy)));
    density*=mix(1.,westDensity*(.31+.32*head)*(1.+.78*eddy),plume);
+   // Blend from the narrow throat to a turbulent pulse on the floor.
+   // The cutaway uses the same light, colour and depth as the open air.
+   float inside=interiorJets?1.-smoothstep(-2.,-.3,block(p.xy)):0.;
+   density*=1.-.11*inside;
    float alpha=1.-exp(-min(ds,s-farS)*density);
    float q=(1.-weight)*alpha;
    float a=jetDistance(p+.69*sun);
    float b=jetDistance(p+1.73*sun);
    float soft=clamp(.54*(a-d)+.17*(b-d)+.34,0.,1.);
    float primary=(eastPatch(p)||p.z<167.)?.86:latePuff(p);
+   primary=mix(primary,max(primary,.75),inside);
    float rib=.87+.28*billow((p-vec3(1.,8.,-3.)*t)*4.14);
    float scatter=(.43+.59*soft+.53*(d-edge))*(.57+.41*primary)*rib;
    vec3 tint=mix(vec3(.77,.75,.71),vec3(1.,.94,.84),soft);
@@ -1638,7 +1654,8 @@ void localDust(vec3 plane,vec3 eye,float first,int hit,float zScale,inout vec3 r
  // The bank shader uses the dense surface's position and light. Keep
  // them attached even under a translucent jet. Only the jet over an
  // unshaded background can pull the effective depth toward the eye.
- if(hit<=1)depth=mix(depth,clamp(.5-surface*zScale/4800.,0.,1.),smoothstep(.13,.94,jet.a));
+ if(hit<=1)depth=mix(depth,clamp(.5-surface*zScale/4800.,0.,1.),
+  interiorJets?smoothstep(.035,.38,jet.a):smoothstep(.13,.94,jet.a));
 }
 
 // The red-orange excess is a scalar estimate in tower coordinates. Its
@@ -4063,7 +4080,7 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  });
  function upload(n,mode=0,original=false){
   const slot=n%2;
-  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0)+(small&&scene.showCandidates?12:0))*2048;
+  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0)+(small&&scene.showCandidates?12:0)+(small&&scene.showInterior?24:0))*2048;
 
   if(keys[slot]===key)return;
   if(small){
@@ -4587,10 +4604,13 @@ function registerRim(t,u){
 
  data.scene.windows=data.windows;
  data.scene.jetTraces=(data.jetObservations?.records||[]).filter(r=>r.path);
+ data.scene.jetPaths=JetInterior.build(data.parts.jets,data.windows,data.scene.jetTraces);
  const tracks=['eastLobe','westLobe','short','high','low','north','northJet'].map(k=>data.parts.jets[k]).concat(data.windows.westJet);
  function wallDust(u,opts,active,a,b){
   const {t,flags}=opts;
   if(!active)return;
+  gl.uniform1i(u.interiorJets,opts.interiorJets?1:0);
+  gl.uniform1i(u.jetSteps,opts.interiorJets?152:104);
   const x=jets.bounds[a%2],y=jets.bounds[b%2];
   if(x[0]>x[3]&&y[0]>y[3]){gl.uniform1i(u.fineJets,0);return}
   gl.uniform3f(u.sprayMin,Math.min(x[0],y[0])-1.4,Math.min(x[1],y[1])-1.4,Math.min(x[2],y[2])-1.4);
@@ -4739,7 +4759,7 @@ function registerRim(t,u){
   };
   const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
   const sampled=Math.min(1042,t),a=Math.floor(sampled),b=Math.min(a+1,1042),frac=sampled-a;
-  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>54&&t<373;
+  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>(opts.interiorJets?32:54)&&t<373;
   let banksVisible=canScatter&&!opts.original&&(flags&10)===2&&t>=37;
   const expansion=smooth01((t-421.)/469.);
   const driftScale=1.-Math.exp(-Math.max(0,t-1042.)/1860.);
@@ -4767,6 +4787,7 @@ function registerRim(t,u){
    if(fineJets){
     data.scene.showWindows=opts.windows!==false;
     data.scene.showCandidates=!!opts.candidates;
+    data.scene.showInterior=!!opts.interiorJets;
     jets.upload(a,2);
     if(tween)jets.upload(b,2)
    }

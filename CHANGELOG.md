@@ -1,5 +1,11 @@
 # North Tower releases
 
+## v1.1.0
+
+- The Detailed cutaway animates estimated flow across the floor and through each opening. A puff can separate and drift after the supply ends.
+- Gas jet plots show the projected path, the core outline and a cutaway link for each animated outlet. The interior estimates are available as a separate CSV.
+- Thin east and lower north feeds retain a visible connection while the outlet is active.
+
 ## v1.0.0
 
 - The North Tower title returns to the default viewer. The header shows the release number throughout the site.

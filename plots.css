@@ -56,6 +56,8 @@ svg .candidate{fill:none;stroke:#fff;stroke-width:1.4}
 #selected{margin:10px 0 13px}
 #selected strong{font:600 18px var(--mono);color:var(--warm)}
 #selected p{font-size:13px;margin-top:3px}
+#projection{font-size:13px;line-height:1.5;margin-top:3px}
+#projection b{color:var(--warm);font-weight:600}
 .coords{display:flex;justify-content:space-between;gap:4px;font:14px var(--mono);margin-top:10px}
 .coords b{color:var(--muted);font-weight:400}
 .actions{display:flex;gap:8px}
