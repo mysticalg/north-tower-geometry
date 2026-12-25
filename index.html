@@ -8,7 +8,7 @@
 <meta name="referrer" content="no-referrer">
 <title>North Tower · 3D geometry study</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=1.1.0">
+<link rel="stylesheet" href="style.css?v=1.2.0">
 <script defer src="https://mysticalg.github.io/mg-analytics.js"></script>
 </head>
 <body>
@@ -39,7 +39,7 @@
  </div>
  <header>
   <a class="brand" href="./" title="Open the default view"><svg viewBox="0 0 23 39" aria-hidden="true"><path d="M2 38V8l14-3v31M7 37V11M11 37V10M9 6V1" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-   <div><h1>North Tower<span class="version">v1.1.0</span></h1><div class="mono">WTC 1 &nbsp; / &nbsp; 11 SEP 2001</div></div>
+   <div><h1>North Tower<span class="version">v1.2.0</span></h1><div class="mono">WTC 1 &nbsp; / &nbsp; 11 SEP 2001</div></div>
   </a>
   <nav id="views" aria-label="View"><button data-view="0" aria-pressed="true">Overview</button><button data-view="1">Debris</button><button data-view="2">Remnants</button></nav>
   <div class="actions">
@@ -94,7 +94,7 @@
   <section id="positionPlots">
    <h2>Films and plots</h2>
    <div class="pairButtons" style="margin-bottom:5px"><a href="flight.html" target="_blank" rel="noopener">Debris flight paths ↗</a></div>
-   <div class="pairButtons" style="margin-bottom:5px"><a href="./#view=0&amp;shot=1&amp;t=151&amp;az=-48&amp;el=19&amp;tower=0&amp;dust=0&amp;plume=0&amp;debris=0&amp;glints=0&amp;interior=1&amp;speed=0.25&amp;orbit=1&amp;focus=-9,10,302,105,0,0,0" target="_blank" rel="noopener">Jet cutaway ↗</a></div>
+   <div class="pairButtons" style="margin-bottom:5px"><a href="./#view=0&amp;shot=1&amp;t=151&amp;az=-48&amp;el=19&amp;tower=0&amp;dust=0&amp;plume=0&amp;debris=0&amp;glints=0&amp;interior=1&amp;speed=0.25&amp;orbit=1&amp;focus=-9,10,302,105,0,0,0" target="_blank" rel="noopener">Jet cutaway ↗</a><a href="./#view=0&amp;shot=1&amp;t=82&amp;az=-122&amp;el=18&amp;orbit=1&amp;speed=0.25&amp;dust=0&amp;plume=0&amp;debris=0&amp;glints=0&amp;tower=0&amp;interior=1&amp;windows=0&amp;candidates=0&amp;southTest=1&amp;focus=2,-33,331,56,0,0,0" target="_blank" rel="noopener">South test ↗</a></div>
    <div class="pairButtons" style="margin-bottom:5px">
     <a href="https://mysticalg.github.io/north-tower-geometry/watch.html" target="_blank" rel="noopener">Film guide ↗</a>
     <a href="flash-review.html" target="_blank" rel="noopener">Flash review ↗</a>
@@ -183,6 +183,7 @@
   <p><b>North face.</b> The Sauret, Penn Plaza and CBS views guide the shape of the rising puffs and the lower edge around the bright strip. The upper folds follow the rising crest as the lower trails drop. Fine curls, dust colour and shadow are estimates. Turn off Keep panels visible to judge the view through the dust.</p>
   <p><b>Wall glow.</b> The early red-orange light is estimated from recorded colour across multiple views. It does not identify a cause. Reduced motion turns this layer and jet blur off by default.</p>
   <p><b>East arc, Outer tip and Plume folds.</b> The Main &amp; Ballou, Rick Siegel and Onno de Jong views show different parts of the rolling edges. Their visible contours guide the model. The surfaces behind them are inferred.</p>
+  <p><b>South test.</b> Two pale patches in WCBS Chopper 2 might be parts of the same cloud. This optional layer shows how they could move if they came straight out of two openings during the first five seconds. Only the image positions are visible. <a href="plots.html#jets?group=southTest">Check the two observations</a>.</p>
   <p><b>Jet cutaway.</b> Hide <b>Tower</b> or select <b>Interior flow · est.</b> to follow each pulse as it crosses a floor and emerges through an opening. Interior paths and travel times are estimates. The recordings show only the exterior. Where a path meets the approximate core outline, the flow could still have started elsewhere along the route. <a href="plots.html#jets?group=main">Inspect the floor plans</a> or <a href="data/jet-interiors.csv" download>download the estimates</a>.</p>
   <p><b>North face puff.</b> From 8.40 to 9.97 s a small bright projection spreads beside the falling crossbars. Five recordings contribute. Of 48 positions, 28 have support from at least three camera groups spanning 19° or more. Use <b>Façade jets</b> to toggle it. In Debris, choose <b>North crossings</b> to inspect M113, M114 and M115. The two views of the dark pieces are close in angle. Their depth and rotation are particularly uncertain.</p>
   <p><b>Cloud landmarks.</b> In <b>Hanging puffs</b>, turn on <b>Tracked features</b> to inspect the bright rim and the shorter dark finger. <b>Leaning edge</b> shows the briefly exposed section and a separate tumbling piece. <b>Early split</b> follows the earlier trail in ABC. Markers end when the matches run out. The moving surface continues using the surrounding flow. Its depth, fine folds and estimated back are uncertain. The wide view fades where fewer recordings cover the plume.</p>
@@ -213,23 +214,23 @@
   <p class="links"><a href="data/tip-trails.csv" download>Fine trails (CSV)</a> · <a href="data/glints.csv" download>White flashes (CSV)</a> · <a href="data/mast.csv" download>Antenna coordinates (CSV)</a> · <a href="data/jets.csv" download>Façade jets (CSV)</a> · <a href="data/windows.csv" download>Window groups (CSV)</a> · <a href="data/corner-wave.csv" download>Corner wave (CSV)</a> · <a href="data/south-tips.csv" download>WCBS trail tips (CSV)</a> · <a href="data/second-tip.csv" download>Outer tip (CSV)</a> · <a href="data/fold-tracks.csv" download>Fold estimates (CSV)</a> · <a href="data/crown.csv" download>Cloud landmarks (CSV)</a> · <a href="data/falling-sections.csv" download>Falling sections (CSV)</a> · <a href="data/spire.csv" download>Remnant tips (CSV)</a> · <a href="data/fork.csv" download>Fork tip (CSV)</a> · <a href="data/fronts.csv" download>Ground fronts (CSV)</a> · <a href="data/fragments.csv" download>Small fragments (CSV)</a> · <a id="csv" href="data/debris.csv" download>Debris coordinates (CSV)</a> · <a href="data/streaks.csv" download>Trailing edges (CSV)</a> · <a href="data/wake-sections.csv" download>Wake sections (CSV)</a> · <a href="https://github.com/mysticalg/north-tower-geometry" target="_blank" rel="noopener noreferrer">Project on GitHub</a></p>
  </article>
 </dialog>
-<script defer src="objects.js?v=1.1.0"></script>
-<script defer src="falling.js?v=1.1.0"></script>
-<script defer src="fragments.js?v=1.1.0"></script>
-<script defer src="field.js?v=1.1.0"></script>
-<script defer src="fronts.js?v=1.1.0"></script>
-<script defer src="core-layout.js?v=1.1.0"></script>
-<script defer src="jet-interior.js?v=1.1.0"></script>
-<script defer src="origins.js?v=1.1.0"></script>
-<script defer src="frame-a.js?v=1.1.0"></script>
-<script defer src="hat-truss.js?v=1.1.0"></script>
-<script defer src="core-frame.js?v=1.1.0"></script>
-<script defer src="spire.js?v=1.1.0"></script>
-<script defer src="window-front.js?v=1.1.0"></script>
-<script defer src="render.js?v=1.1.0"></script>
-<script defer src="compare.js?v=1.1.0"></script>
-<script defer src="sound.js?v=1.1.0"></script>
-<script defer src="origin-study.js?v=1.1.0"></script>
-<script defer src="app.js?v=1.1.0"></script>
+<script defer src="objects.js?v=1.2.0"></script>
+<script defer src="falling.js?v=1.2.0"></script>
+<script defer src="fragments.js?v=1.2.0"></script>
+<script defer src="field.js?v=1.2.0"></script>
+<script defer src="fronts.js?v=1.2.0"></script>
+<script defer src="core-layout.js?v=1.2.0"></script>
+<script defer src="jet-interior.js?v=1.2.0"></script>
+<script defer src="origins.js?v=1.2.0"></script>
+<script defer src="frame-a.js?v=1.2.0"></script>
+<script defer src="hat-truss.js?v=1.2.0"></script>
+<script defer src="core-frame.js?v=1.2.0"></script>
+<script defer src="spire.js?v=1.2.0"></script>
+<script defer src="window-front.js?v=1.2.0"></script>
+<script defer src="render.js?v=1.2.0"></script>
+<script defer src="compare.js?v=1.2.0"></script>
+<script defer src="sound.js?v=1.2.0"></script>
+<script defer src="origin-study.js?v=1.2.0"></script>
+<script defer src="app.js?v=1.2.0"></script>
 </body>
 </html>

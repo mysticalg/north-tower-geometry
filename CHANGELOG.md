@@ -1,5 +1,11 @@
 # North Tower releases
 
+## v1.2.0
+
+- **South test** animates one possible interpretation of two pale areas in WCBS Chopper 2. Switch it on to compare the upper and lower paths in the first five seconds. Both openings and both depths are estimates.
+- Gas jet plots link the south test to the WCBS frames, interior cutaways and 26 image positions. A separate camera table records the coverage of the four-face review.
+- The small volume extends farther south so a detached puff can fade without reaching the grid boundary.
+
 ## v1.1.0
 
 - The Detailed cutaway animates estimated flow across the floor and through each opening. A puff can separate and drift after the supply ends.

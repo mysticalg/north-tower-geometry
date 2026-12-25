@@ -1960,25 +1960,27 @@ function vents(n){
 // Outward travel, cross-flow and the connection back to the wall are
 // inferred, including the short roll-off after the last visible tip.
 function supplementaryJets(n){
- if(!shape.showCandidates||!shape.jetTraces)return;
- for(const {id,face,u,z,path} of shape.jetTraces){
+ if(!(shape.showCandidates||shape.showSouthTest)||!shape.jetTraces)return;
+ for(const {id,face,u,z,path,tentative} of shape.jetTraces){
+  if(!(tentative?shape.showSouthTest:shape.showCandidates))continue;
   const first=path[0][0],last=path.at(-1)[0];
   if(n<=first||n>=last+16)continue;
-  const east=face==='E',age=n-first,tail=Math.max(0,n-last);
+  const eastWest=face==='E'||face==='W',sign=face==='S'||face==='W'?-1:1;
+  const age=n-first,tail=Math.max(0,n-last);
   const stage=Math.min(n,last);
   let i=1;
   while(i<path.length-1&&path[i][0]<stage)i++;
   const a=path[i-1],b=path[i];
   const f=(stage-a[0])/(b[0]-a[0]);
   const end=b.slice(1,4).map((v,j)=>a[j+1]+(v-a[j+1])*f);
-  const outward=east?0:1,across=1-outward;
+  const outward=eastWest?0:1,across=1-outward;
   const span=last-path[Math.max(0,path.length-6)][0];
   const speed=(path.at(-1)[outward+1]-path[Math.max(0,path.length-6)][outward+1])/span;
   end[outward]+=speed*tail*(1.-.022*tail);
   end[2]-=.008*tail*tail;
   const weight=1.-smooth01(tail/16);
   const radius=(a[4]+(b[4]-a[4])*f)*weight*(1.+.024*tail);
-  const length=end[outward]-31.58;
+  const length=sign*end[outward]-31.58;
   const loose=smooth01((n-last+9)/23);
   const phase=.112*age+.59*u+.031*z;
   const steps=Math.max(5,Math.ceil(length/.41)),line=[];
@@ -1987,15 +1989,18 @@ function supplementaryJets(n){
    const t=s*(1.-s),turn=phase-4.9*s;
    const shift=u+(end[across]-u)*s+radius*t*.67*Math.sin(turn);
    const h=z+(end[2]-z)*s+radius*t*(.68+.57*Math.cos(turn));
-   const run=31.58+s*length,arm=east?run:shift,side=east?shift:run;
+   const run=sign*(31.58+s*length),arm=eastWest?run:shift,side=eastWest?shift:run;
    // A thin stem joins the patch to the window only during feeding.
    // Keep its middle above the voxel pitch and leave the tip fit intact.
    const stem=(1.-smooth01((s-.38)/.47))*(1.-smooth01(loose/.09));
-   const r=radius*(.19+.29*s+.36*smooth01((s-.54)/.39)+.1*Math.sin(2.*turn)+.055*Math.cos(3.8*turn+phase))
+   const section=radius*(.19+.29*s+.36*smooth01((s-.54)/.39)+.1*Math.sin(2.*turn)+.055*Math.cos(3.8*turn+phase))
     +stem*.43*smooth01(radius/1.07);
+   // Both WCBS patches turn down across the first few metres. Avoid
+   // pinching the neck below a voxel in the steep part of that turn.
+   const r=tentative?Math.max(section,stem*Math.min(.97,radius*.61)):section;
    puff(arm,side,h,r,line);
    if(probing){
-    probing(id,east?31.58:u,east?u:31.58,z,r*(1.-smooth01(loose/.06)));
+    probing(id,eastWest?sign*31.58:u,eastWest?u:sign*31.58,z,r*(1.-smooth01(loose/.06)));
     break;
    }
   }
@@ -2007,10 +2012,10 @@ function supplementaryJets(n){
    const angle=k*2.23+u+.28*phase;
    const turn=phase+k*1.71+Math.sin(phase*.31);
    p[across]+=radius*(.7+.23*Math.cos(turn))*Math.cos(angle);
-   p[outward]-=radius*(.46+.57*Math.cos(turn));
+   p[outward]-=sign*radius*(.46+.57*Math.cos(turn));
    p[2]+=radius*(.08+.82*Math.sin(angle)+.22*Math.sin(turn));
    puff(...p,radius*(.58+.17*Math.sin(turn)));
-   p[outward]-=.67*radius;
+   p[outward]-=sign*.67*radius;
    p[2]+=.19*radius*Math.sin(turn);
    puff(...p,radius*(.28+.13*Math.sin(turn+.63)));
   }
@@ -2187,7 +2192,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
   supplementaryJets(frame);
   if(shape.showInterior){
    interiorFlow??=JetInterior.motion(shape.jetPaths,sampleOutlets);
-   interiorFlow(frame,(shape.showWindows?1:0)+(shape.showCandidates?2:0),puff);
+   interiorFlow(frame,(shape.showWindows?1:0)+(shape.showCandidates?2:0)+(shape.showSouthTest?4:0),puff);
   }
   return volume
  }

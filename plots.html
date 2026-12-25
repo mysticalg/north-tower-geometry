@@ -6,16 +6,16 @@
 <meta name="color-scheme" content="dark">
 <title>North Tower · Position plots</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="plots.css?v=1.1.0">
-<script defer src="field.js?v=1.1.0"></script>
-<script defer src="core-layout.js?v=1.1.0"></script>
-<script defer src="jet-interior.js?v=1.1.0"></script>
-<script defer src="plots.js?v=1.1.0"></script>
+<link rel="stylesheet" href="plots.css?v=1.2.0">
+<script defer src="field.js?v=1.2.0"></script>
+<script defer src="core-layout.js?v=1.2.0"></script>
+<script defer src="jet-interior.js?v=1.2.0"></script>
+<script defer src="plots.js?v=1.2.0"></script>
 </head>
 <body>
 <header>
  <a class="brand" href="./" id="home"><svg viewBox="0 0 26 48" aria-hidden="true"><path d="M2 46V10L20 4V44M8 45V14M14 44V12M12 6V0"/></svg>
- <span>North Tower<span class="version">v1.1.0</span><small>WTC 1 &nbsp; / &nbsp; 11 Sep 2001</small></span></a>
+ <span>North Tower<span class="version">v1.2.0</span><small>WTC 1 &nbsp; / &nbsp; 11 Sep 2001</small></span></a>
  <nav aria-label="Position plots"><a href="#flashes">White flashes</a><a href="#jets">Gas jets</a></nav>
 </header>
 <main>
@@ -38,6 +38,7 @@
    </div>
    <div id="jetRanges" hidden role="group" aria-label="Jet references">
     <button type="button" data-group="frame">New patches</button>
+    <button type="button" data-group="southTest">South test</button>
     <button type="button" data-group="nist">NIST</button>
     <button type="button" data-group="survey">Other reports</button>
     <a id="wake" target="_blank" rel="noopener">Wake · 8.20 s ↗</a>
@@ -92,7 +93,7 @@
    <div id="unplaced"></div>
   </details>
  </div>
- <footer>Source tables &nbsp; <a href="data/glints.csv" download>Flashes</a> · <a href="data/jets.csv" download>Jet paths</a> · <a href="data/windows.csv" download>Window groups</a> · <a href="data/corner-wave.csv" download>West wave</a> · <a href="data/jet-candidates.csv" download>New paths</a> · <a href="data/jet-interiors.csv" download>Interior estimates</a> · <a href="data/jet-observations.json" download>Source notes</a></footer>
+ <footer>Source tables &nbsp; <a href="data/glints.csv" download>Flashes</a> · <a href="data/jets.csv" download>Jet paths</a> · <a href="data/windows.csv" download>Window groups</a> · <a href="data/corner-wave.csv" download>West wave</a> · <a href="data/jet-candidates.csv" download>New paths</a> · <a href="data/jet-interiors.csv" download>Interior estimates</a> · <a href="data/jet-south-picks.csv" download>WCBS picks</a> · <a href="data/jet-review.csv" download>Camera coverage</a> · <a href="https://github.com/mysticalg/north-tower-geometry/blob/main/JET-REVIEW.md">Review method</a> · <a href="data/jet-observations.json" download>Source notes</a></footer>
 </main>
 </body>
 </html>

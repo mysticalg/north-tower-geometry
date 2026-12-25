@@ -14,6 +14,8 @@ eastLower,additional patch,63,E,31.750,-13.960,234.000,20.353,-13.379,11.412,int
 lowCentre,additional patch,40,N,0.517,31.750,146.370,-0.497,13.437,18.341,intersects,0.000,6,intersects,intersects,23,289,312,342,early direction estimate
 lowWest,additional patch,40,N,-10.860,31.750,147.900,-13.828,13.437,18.552,intersects,0.000,6,intersects,intersects,24,296,320,350,early direction estimate
 lowEast,additional patch,39,N,9.820,31.750,145.000,14.138,13.437,18.816,intersects,0.000,4,intersects,intersects,24,286,310,334,early direction estimate
+southHigh,tentative south test,90,S,8.789,-31.750,335.850,8.789,-13.437,18.313,intersects,0.000,,,,23,3,26,113,wall normal estimate
+southLow,tentative south test,88,S,-4.653,-31.750,330.750,-4.653,-13.437,18.313,intersects,0.000,,,,23,15,38,125,wall normal estimate
 N:7.755:326.240,grouped window,87,N,7.755,31.750,326.240,7.755,13.437,18.313,intersects,0.000,,,,23,78,101,112,wall normal estimate
 N:6.721:326.240,grouped window,87,N,6.721,31.750,326.240,6.721,13.437,18.313,intersects,0.000,,,,23,79,102,116,wall normal estimate
 N:10.857:322.430,grouped window,86,N,10.857,31.750,322.430,10.857,13.437,18.313,intersects,0.000,,,,23,82,105,119,wall normal estimate

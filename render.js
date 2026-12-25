@@ -1442,22 +1442,25 @@ float jetDistance(vec3 p){
  if(max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5))>.495)return 4.;
  return (field(uvw,jetGrid,jetsA,jetsB)*255.-128.)*(2.65/34.);
 }
-// In the added east and low north regions the eight earlier head
+// In the added east, south and low north regions the eight earlier head
 // velocities do not apply. Use a short local advection at the cap.
 bool eastPatch(vec3 p){return p.x>(interiorJets?17.:30.)&&p.y<.0;}
+// Only the two optional WCBS paths occupy the middle of the south face.
+bool southPatch(vec3 p){return p.y< -11.&&abs(p.x)<16.&&p.z>307.;}
+bool extraPatch(vec3 p){return southPatch(p)||eastPatch(p)||p.z<167.;}
 float spray(vec3 p,float base){
  // Move eddies in the same outward direction as the parcels. Fade the
  // added detail at the opening, where the exterior shader takes over.
  if(interiorJets&&block(p.xy)<0.){
   float inside=1.-smoothstep(-1.7,0.,block(p.xy));
-  // Both the north and the east/west paths increase this phase by
-  // one metre per metre of travel, including their overlapping corners.
-  vec3 q=vec3(.66*(abs(p.x)+p.y-.80*tick),.39*(p.x-p.y),1.28*p.z);
+  // Advect away from the core, including along the negative south axis.
+  float along=southPatch(p)?-p.y:abs(p.x)+p.y;
+  vec3 q=vec3(.66*(along-.80*tick),.39*(p.x-p.y),1.28*p.z);
   float curl=.38*roll(q*1.7)+.23*noise1(q*3.32)+.18*billow(q.zxy*5.5);
   return base-(.085+curl)*inside;
  }
- if(eastPatch(p)||p.z<167.){
-  vec3 drift=eastPatch(p)?vec3(7.3,.25,.8):vec3(0.,9.1,-2.9);
+ if(extraPatch(p)){
+  vec3 drift=southPatch(p)?(p.x>0.?vec3(0.,-5.28,-2.7):vec3(0.,-7.11,-3.4)):eastPatch(p)?vec3(7.3,.25,.8):vec3(0.,9.1,-2.9);
   vec3 body=(p-drift*t)*1.72;
   float curl=1.15*roll(body)+.54*noise1(body*2.37)+.33*billow(body.zxy*4.13);
   return base-max(-.29,curl)*smoothstep(.18,2.7,block(p.xy))-.072;
@@ -1492,6 +1495,7 @@ float spray(vec3 p,float base){
 float shutter(vec3 p,vec3 front,float center,float feather){
  if(jetExposure<=0.)return 1.-smoothstep(-feather,feather,center);
  vec4 velocity=jetVelocity[jetId(p)];
+ if(southPatch(p))velocity.xyz=p.x>0.?vec3(.0,-.176,-.09):vec3(.0,-.237,-.113);
  if(eastPatch(p))velocity.xyz=vec3(.243,.008,.027);
  if(p.z<167.)velocity.xyz=vec3(0.,.303,-.097);
  if(tick>143.&&p.x< -31.4&&p.y< -8.)velocity.xyz=vec3(-2.79,-.093,-.14);
@@ -1585,8 +1589,12 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    float opening=smoothstep(.45,12.,-p.x-31.75);
    float feed=mix(.43,(flags&8)!=0?.172:.129,opening);
    density*=mix(1.,feed,ribbon)+lobe*.85;
-   if(eastPatch(p)||p.z<167.)density*=.53-.20*smoothstep(4.,24.,block(p.xy))
+   if(extraPatch(p))density*=.53-.20*smoothstep(4.,24.,block(p.xy))
     +.26*(1.-smoothstep(.3,5.5,block(p.xy)));
+   // A shaded neck on the south test can disappear against the
+   // columns in plan. Blend its scattering into the daylight gradually.
+   float throat=southPatch(p)?smoothstep(-1.,.8,block(p.xy))*(1.-smoothstep(3.6,7.5,block(p.xy))):0.;
+   density*=1.+.34*throat;
    density*=mix(1.,westDensity*(.31+.32*head)*(1.+.78*eddy),plume);
    // Blend from the narrow throat to a turbulent pulse on the floor.
    // The cutaway uses the same light, colour and depth as the open air.
@@ -1597,7 +1605,8 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    float a=jetDistance(p+.69*sun);
    float b=jetDistance(p+1.73*sun);
    float soft=clamp(.54*(a-d)+.17*(b-d)+.34,0.,1.);
-   float primary=(eastPatch(p)||p.z<167.)?.86:latePuff(p);
+   soft=mix(soft,max(soft,.47),throat);
+   float primary=extraPatch(p)?.86:latePuff(p);
    primary=mix(primary,max(primary,.75),inside);
    float rib=.87+.28*billow((p-vec3(1.,8.,-3.)*t)*4.14);
    float scatter=(.43+.59*soft+.53*(d-edge))*(.57+.41*primary)*rib;
@@ -1612,7 +1621,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    mist+=.077*dustFill*lobe*(.81+.23*soft+.53*(d-edge));
    if(ribbon>.02)mist*=1.04+.73*roll(p*.71+vec3(tick*.43,0.,0.))+.51*noise1(p*1.85+vec3(.88*tick,0.,0.));
    vec3 shade=mix(tint*scatter,.44*dustFill*(.71+.44*soft+.31*(d-edge)+.13*head+.41*eddy),plume);
-   if(eastPatch(p)||p.z<167.){
+   if(extraPatch(p)){
     float rim=.43*smoothstep(-.46,.78,d-edge)+.64*soft;
     shade*=vec3(.96,1.,1.07)*(.93+.34*rim);
    }
@@ -4034,7 +4043,9 @@ function prepareWakes(scene,parts){
 function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  // The old atlas cut off at X +38 m and Z 175 m. Extend it by
  // whole cells, keeping the old pitch and west/north lattice points.
- const box=small?[-5.5,14.75,131.5,145]:[0,0,-7.95,413.4];
+ // Shift by 16 fine cells (9 coarse) for the south tail. Existing
+ // outlets retain the same voxel centres in both resolutions.
+ const box=small?[-5.5,7.5,131.5,145]:[0,0,-7.95,413.4];
  const pad=small?4.5:9.98;
  const unit=small?8:2;
  const max=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS));
@@ -4080,7 +4091,7 @@ function cloudField(gl,draw,setupBuffer,scene,ridge,small=false){
  });
  function upload(n,mode=0,original=false){
   const slot=n%2;
-  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0)+(small&&scene.showCandidates?12:0)+(small&&scene.showInterior?24:0))*2048;
+  const key=n+(mode+(original?3:0)+(small&&scene.showWindows?6:0)+(small&&scene.showCandidates?12:0)+(small&&scene.showInterior?24:0)+(small&&scene.showSouthTest?48:0))*2048;
 
   if(keys[slot]===key)return;
   if(small){
@@ -4759,7 +4770,7 @@ function registerRim(t,u){
   };
   const v=Math.min(t,420),n=Math.floor(v),m=Math.min(420,n+1),s=v-n;
   const sampled=Math.min(1042,t),a=Math.floor(sampled),b=Math.min(a+1,1042),frac=sampled-a;
-  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&t>(opts.interiorJets?32:54)&&t<373;
+  const fineJets=(flags&2)&&!opts.original&&!opts.hideJets&&JetInterior.inRange(t,opts.interiorJets,opts.southTest);
   let banksVisible=canScatter&&!opts.original&&(flags&10)===2&&t>=37;
   const expansion=smooth01((t-421.)/469.);
   const driftScale=1.-Math.exp(-Math.max(0,t-1042.)/1860.);
@@ -4787,6 +4798,7 @@ function registerRim(t,u){
    if(fineJets){
     data.scene.showWindows=opts.windows!==false;
     data.scene.showCandidates=!!opts.candidates;
+    data.scene.showSouthTest=!!opts.southTest;
     data.scene.showInterior=!!opts.interiorJets;
     jets.upload(a,2);
     if(tween)jets.upload(b,2)

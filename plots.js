@@ -20,7 +20,7 @@
  }
  function surveyLink(r,clear=false){
   const center=r.tip||[r.x,r.y,r.z];
-  if(r.camera)return compareLink(r.camera,r.tick,center,r.kind==='context'?93:r.camera===178?63:64,clear);
+  if(r.camera)return compareLink(r.camera,r.tick,center,r.kind==='context'?93:r.camera===178?63:64,clear)+(r.tentative?'&southTest=1':'');
   const at=r.seek??Math.round(r.tick);
   const az={W:-95,N:-13,E:97,S:168}[r.face];
   return home+'#view=0&shot=2&t='+at+'&az='+az+'&el=-6&quality=native&roofs=0&orbit=1&focus='+[...center,78,0,0,0].join(',');
@@ -61,7 +61,7 @@
   if(items.some(([k])=>k===val))el.value=val;
  };
  async function read(file){
-  const response=await fetch('data/'+file+'?v=arc146');
+  const response=await fetch('data/'+file+'?v='+(file.startsWith('jet-')?'south166':'arc146'));
   if(!response.ok)throw Error('Could not load '+file);
   return file.endsWith('csv')?response.text():response.json();
  }
@@ -147,9 +147,9 @@
    if(!base)throw Error('Unknown path in jet table');
    const tick=+row.tick,key=base.id;
    const tip={id:key+'-'+tick,group:key,name:base.name,tick,face:base.face,category:3,
-    kind:'frame',camera:base.camera,frame:+row.reference_frame,
+    kind:'frame',tentative:base.tentative,camera:base.camera,frame:+row.reference_frame,
     x:+row.x_m,y:+row.y_m,z:+row.z_m,cameras:row.source_ids,reference:row.image_support,
-    info:faceName[base.face]+' · '+base.name,note:'Estimated centre. Local contrast can also come from surrounding dust.'};
+    info:faceName[base.face]+' · '+base.name,note:base.tentative?'WCBS contrast only. Depth assumes travel perpendicular to the wall. A change in the surrounding cloud could look similar.':'Estimated centre. Local contrast can also come from surrounding dust.'};
    tips.push(tip);
    (paths[key]??=[]).push(tip);
   }
@@ -172,10 +172,10 @@
  }
  const {flashes,roots,tips,paths}=data;
  const cameraGroups=[...new Set(flashes.map(r=>r.group))].map(id=>[id,data.name(id)]).sort((a,b)=>a[1].localeCompare(b[1]));
- const jetGroups=[['all','All positions'],['frame','New image estimates'],['nist','NIST observations'],['survey','Other survey areas'],['context','Upper plume'],
+ const jetGroups=[['all','All positions'],['frame','New image estimates'],['southTest','South test · tentative'],['nist','NIST observations'],['survey','Other survey areas'],['context','Upper plume'],
   ...walls.map(f=>[f,faceName[f]+' face']),['original','Original outlets'],['main','Eight principal outlets'],
   ['west','Southwest wave'],['band','Stronger west band'],['shortFeed','Short west feeds'],['north','North window groups'],
-  ['tips','Eight fitted tip paths'],['tip-estimates','Seven estimated paths'],...Object.keys(paths).map(key=>['tip-'+key,'Tip · '+titles[key]])];
+  ['tips','Eight fitted tip paths'],['tip-estimates','All estimated paths'],...Object.keys(paths).map(key=>['tip-'+key,'Tip · '+titles[key]])];
  let jets,tracking,records=[],shown=[],choice=null;
  const charts=[$('mainPlot'),$('plan')],positions=new Map();
  const mode=()=>jets?'jets':'flashes';
@@ -189,6 +189,7 @@
    return paths[group.slice(4)];
   }
   if(group==='all')return roots;
+  if(group==='southTest')return roots.filter(r=>r.tentative);
   if(walls.includes(group))return roots.filter(r=>wall(r)===group);
   if(group==='original')return roots.filter(r=>!r.kind);
   if(group==='band'||group==='shortFeed'){
@@ -287,18 +288,18 @@
   const marginal=tests?.some(q=>q.hit!==hit);
   const crossing=hit?'Meets the core outline':'Passes the core by '+fixed(offset,1)+' m at the near edge';
   const heading=document.createElement('b');
-  heading.textContent='Floor '+floor+' · Estimated inside path';
+  heading.textContent='Floor '+floor+(route.tentative?' · South test · assumed depth':' · Estimated inside path');
   panel.replaceChildren(heading,document.createElement('br'),
    crossing+' at X '+fixed(end[0],1)+' m, Y '+fixed(end[1],1)+' m. '+
    (marginal?'Small changes to the fit can put this path on either side of the corner. ':'')+
-   'The dashed line '+(row?'uses the wall normal':'extends the early direction')+'. '+
+   'The dashed line '+(row||route.tentative?'uses the wall normal':'extends the early direction')+'. '+
    'The source is unknown. The animation allows '+fixed(ticks/30)+' s to reach the wall.');
   // Frame the mouth and its interior in profile, before detachment.
   const az={N:62,W:mouth[1]<0?-165:-22,E:151,S:115}[face],at=row?Math.ceil(start)+3:
    r.kind?Math.round(start+(route.last-start)*.46):start+6;
   button.href=home+'#view=0&shot=1&t='+at+'&az='+az+'&el='+(row?5:21)+'&orbit=1&speed=0.25'+
    '&dust=0&plume=0&debris=0&glints=0&tower=0&interior=1'+
-   (row?'':'&windows=0')+(r.kind?'':'&candidates=0')+'&focus='+[...mouth,row?61:53,0,0,0].join(',');
+   (row?'':'&windows=0')+(route.tentative?'&southTest=1&candidates=0':r.kind?'':'&candidates=0')+'&focus='+[...mouth,row?61:53,0,0,0].join(',');
  }
  function select(r,scroll=true){
   choice=r;
@@ -341,7 +342,9 @@
  // Elevation and plan use actual model metres. The unfolded axis runs
  // clockwise from the SW corner, with north, east and south unfolded.
  function plot(svg,plan){
-  const width=svg.clientWidth,height=svg.clientHeight;
+  // A resize callback can arrive while a tab or its parent is hidden.
+  // Keep a valid viewBox until the next measured layout.
+  const width=Math.max(250,svg.clientWidth),height=Math.max(200,svg.clientHeight);
   const axis=plan?'plan':$('axis').value,faces=axis==='faces',time=axis==='time';
   const single=axis==='face';
   const compact=width<510;

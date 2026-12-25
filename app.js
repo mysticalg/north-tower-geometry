@@ -41,7 +41,7 @@ const pages=[
    ['South · fires',-270,172,-7,81,0,365],['East · floor 98',-71,103,-5,76,0,372],
    ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353],
    ['Leaning edge',174,-3.905456,-13.355653,78,0,348],['Early split',210,-12.087709,-.127287,172,0,315]],
-  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['interior','Interior flow · est.','#dcd0bd'],['candidates','Additional estimates','#e6c284'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
+  layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['interior','Interior flow · est.','#dcd0bd'],['candidates','Additional estimates','#e6c284'],['southTest','South test · tentative','#c6adc9'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
    ['Low rails',222,4,-29,25,0,0,2],['Split panel',325,18,-7,43,0,0,3],
@@ -70,7 +70,7 @@ const pages=[
    ['Frame A origins',0,-18,16,72,0,357]],
   layers:[['structure','Reconstructed frame','#f2cfa7'],['wallParts','Wall panels','#a7e4ed'],['falling','Falling sections','#79ddfd'],['guides','Tower outline','#9eb5c0'],['veil','Lower silhouettes','#85bacc'],['labels','Labels','#d0e4ec'],['traces','Tip paths','#efb471'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0']]}
 ];
-const prefs={coreA:false,floorA:false,hatContext:false,wallParts:true,fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,interior:true,candidates:true,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
+const prefs={coreA:false,floorA:false,hatContext:false,wallParts:true,fires:true,faint:true,allAngles:true,through:true,dust:true,jets:true,interior:true,candidates:true,southTest:false,windows:true,plume:true,debris:true,remains:true,tower:true,chips:true,inferred:true,features:false,roofs:false,frame:true,small:true,rails:true,panelD:true,stripE:true,edgeF:true,frameG:true,curveH:true,gridI:true,edgeJ:true,tipK:true,tipL:true,tipM:true,lipN:true,trails:true,paths:true,context:false,structure:true,falling:true,guides:true,veil:true,labels:true,traces:true};
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 prefs.glints=prefs.flashes=prefs.blur=!reducedMotion;
 let d,graphics,view=0,chapter=2,t=240,rate=1,running=false,loop=false,az=-20,elev=-5,span=373,pan=0,z=274;
@@ -97,7 +97,7 @@ const press=(el,yes)=>el.setAttribute('aria-pressed',String(!!yes));
 const invalidate=()=>{needs=true};
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,2450)}
 async function asset(path,json=false){
- const version=path==='core-stock.json'||path==='hat-motion.deflate'?'frame155':path==='edge-wake.json'||path==='jet-observations.json'?'arc146':path==='fires.json'?'arc119':path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
+ const version=path==='core-stock.json'||path==='hat-motion.deflate'?'frame155':path==='jet-observations.json'?'south166':path==='edge-wake.json'?'arc146':path==='fires.json'?'arc119':path==='debris.json'||path==='cameras.json'?'arc109':path==='windows.json'?'arc23':path==='light.deflate'?'arc22':'arc18';
  const r=await fetch('data/'+path+'?v='+version);
  if(!r.ok)throw Error('Could not load '+path+'. Reload the study and try again.');
  if(json)return r.json();
@@ -214,6 +214,9 @@ function updateInterior(){
   prefs.tower?'Hide the tower exterior and show estimated paths across the outlet floors.':
   'Animate estimated flow across the floor. The source and travel time inside are unknown.';
  press(b,interiorVisible());
+ const south=document.querySelector('#layers [data-key="southTest"]');
+ south.disabled=b.disabled;
+ south.title=b.disabled?b.title:'Test two faint WCBS patches at 0–5 s. Their depth, wall openings and interior routes are unknown.';
 }
 function cloudButtons(){
  updateInterior();
@@ -266,6 +269,7 @@ function panel(){
     press(document.querySelector('#layers [data-key="tower"]'),false);
     toast('Tower exterior hidden · Interior paths are estimates');
    }else prefs[key]=!prefs[key];
+   if(key==='southTest'&&prefs.southTest)toast('South test · 0–5 s · One camera, assumed depth');
    press(b,prefs[key]);$('details').hidden=OriginStudy.active()||view===0&&!prefs.features;
    if(key==='glints')for(const el of all('#layers [data-key="allAngles"],#layers [data-key="faint"]'))el.disabled=!prefs.glints;
    if(view===0)cloudButtons();
@@ -783,7 +787,7 @@ function labelAt(pos,col,s,dx,dy,marker=true){
  ctx.beginPath();ctx.roundRect(u-w/2,v-11,w,22,5);ctx.fillStyle='#0b171ff0';ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=1;ctx.stroke();
  ctx.fillStyle=col;ctx.fillText(s,u,v+.6)
 }
-const jetTime=()=>originalCloud?t>=134&&t<213:t>(interiorVisible()?32:54)&&t<373;
+const jetTime=()=>originalCloud?t>=134&&t<213:JetInterior.inRange(t,interiorVisible(),prefs.southTest);
 const studyingJets=()=>!originalCloud&&view===0&&prefs.jets&&((chapter===1||chapter===14||chapter===18)&&t>=88&&t<212||chapter===15&&t>250&&t<315);
 const jetLabels=[
  ['eastLobe','Front 1',-83,-30],['westLobe','Front 2',-71,33],
@@ -1220,7 +1224,8 @@ function updateUI(mast){
  }
  const camName=$('camera').title.split(' · ')[0];
  $('display').textContent=Comparison.enabled?(freeOrbit?(mobile?'Free orbit · independent angle':camName+'  /  Free orbit · Follow to realign'):(mobile?camName:camName+'  /  '+s)):s;
- if(interiorVisible()&&jetTime())$('display').textContent=mobile?'Estimated interior flow':'Jet cutaway  /  Interior paths and timing are estimates';
+ if(view===0&&prefs.jets&&!originalCloud&&prefs.southTest&&t>=0&&t<148)$('display').textContent=mobile?'South test · assumed depth':'South test  /  Two possible patches · depth and openings assumed';
+ else if(interiorVisible()&&jetTime())$('display').textContent=mobile?'Estimated interior flow':'Jet cutaway  /  Interior paths and timing are estimates';
  $('back').disabled=t<=a&&!running;$('forward').disabled=t>=b&&!running;
  dial()
 }
@@ -1254,7 +1259,7 @@ function render(){
   carryMast:view===0&&prefs.tower&&prefs.inferred&&!originalCloud&&t>d.scene.mast.length-1,
   trails:prefs.trails,showHeads:main&&prefs.inferred,glints:prefs.glints&&!OriginStudy.active(),faint:prefs.faint,allAngles:prefs.allAngles,pixelRatio:world.height/Math.max(1,H),
   recording:Comparison.enabled&&!freeOrbit?Comparison.current:0,
-  windows:view===0&&prefs.windows,candidates:view===0&&prefs.candidates,interiorJets:interiorVisible(),
+  windows:view===0&&prefs.windows,candidates:view===0&&prefs.candidates,southTest:view===0&&prefs.southTest,interiorJets:interiorVisible(),
   fires:view===0&&!originalCloud&&prefs.fires&&prefs.tower,
   jetExposure:running&&prefs.blur&&view===0?.25+.26*Math.min(1,rate):0,
   marked:view===0&&prefs.features&&!studyingJets(),hideJets:view===0&&!prefs.jets,fragments:smallRows,selected:!!picked,remnants,isolated:view===1,structure:view===2?prefs.structure:view===0&&prefs.remains,inspection:view===2,roofs:view===0&&prefs.roofs,veil:view===2?prefs.veil&&!OriginStudy.active():view===0&&prefs.remains,precise:!running});

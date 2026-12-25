@@ -64,7 +64,11 @@ const JetInterior=(()=>{
    const west=x< -31;
    tracks[key]=fit(west?'W':'N',west?y:x,z,path);
   }
-  for(const {id,face,u,z,path} of candidates)if(path)tracks[id]=fit(face,u,z,path);
+  for(const {id,face,u,z,path,tentative} of candidates)if(path){
+   // WCBS provides one sightline. The model assumes the wall normal
+   // for that test, so re-fitting the synthetic depth would be circular.
+   tracks[id]=tentative?{...trace(face,u,z),tentative,start:path[0][0],last:path.at(-1)[0]}:fit(face,u,z,path);
+  }
   for(const {t,z,bays} of windows.groups)bays.forEach((slot,j)=>{
    const {x,onset}=northFeed(t,z,slot,j);
    tracks[rowKey('N',x,z)]={...trace('N',x,z),start:Math.max(t,onset),row:true};
@@ -125,5 +129,7 @@ const JetInterior=(()=>{
    }
   };
  }
- return {extent,trace,rowKey,build,motion};
+ // The optional south test begins earlier than the primary feeds.
+ const inRange=(t,inside,south)=>t>(south?(inside?0:24):(inside?32:54))&&t<373;
+ return {extent,trace,rowKey,build,motion,inRange};
 })();
