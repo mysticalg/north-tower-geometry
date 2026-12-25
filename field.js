@@ -304,6 +304,44 @@ function knot(row,t){
  for(let k=1;k<a.length;k++)ret.push(a[k]*(2*f3-3*f2+1)+b[k]*(3*f2-2*f3)+(b[k]-l[k])*dt/(b[0]-l[0])*(f3-2*f2+f)+(r[k]-a[k])*dt/(r[0]-a[0])*(f3-f2))
  return ret
 }
+// The two fitted tip series stay untouched. Additional heads describe
+// visible margins, not identified steel or extra multi-camera detections.
+// Positive X is east (left in ABC). All intervals use the 30 Hz clock.
+const forkCache=new WeakMap();
+function forkBranches(scene){
+ if(forkCache.has(scene))return forkCache.get(scene);
+ const arc=scene.counterArc,first=arc.first;
+ const sample=keys=>{
+  const first=keys[0][0],last=keys.at(-1)[0];
+  return {first,samples:Array.from({length:last-first+1},(_,i)=>knot(keys,first+i))};
+ };
+ // Follow the short hook before the existing outer track begins.
+ // Meet its first point and tangent without changing the recorded rows.
+ const a=arc.samples[0],b=arc.samples[1];
+ const hook=sample([[304,3,64,290],[327,9,78,278],[347,12.5,90.1,270.2],
+  [first-1,...a.slice(0,3).map((x,i)=>2*x-b[i])],[first,...a.slice(0,3)]]);
+ hook.samples.pop();
+ hook.samples.push(...arc.samples);
+ // The opposite shoulder is broad and broken in ABC 318–362. Depth
+ // is approximate, guided by the overlapping return in Onno 377.
+ const right=sample([[297,-24,42,298],[322,-39,64,270],[347,-49,82,247],
+  [373,-55,97,222],[391,-59,105,204],[414,-63,113,179],[432,-66,118,158]]);
+ // Separate east curtain above the foreground roof. Three irregular
+ // margins within the group are illustrated by staggered short strips.
+ const group=sample([[298,69,22,293],[321,89,32,275],[347,108,43,246],
+  [373,120,51,211],[391,126,56,185],[412,131,60,152],[430,135,63,122]]);
+ const branches=[scene.fork,hook,right];
+ for(const k of [-1,0,1]){
+  const samples=group.samples.map(([x,y,z],i)=>{
+   const u=Math.min(1,i/68),s=u*u*(3-2*u);
+   return [x+k*(2.3+5.4*s),y+k*2.3+s*(k===0?3:-1),z+s*(k===1?3.8:k===0?-1.6:1.4)];
+  });
+  branches.push({first:group.first,samples});
+ }
+ forkCache.set(scene,branches);
+ return branches;
+}
+
 function hookAt(n){
  const [x,y,z]=knot(hookTrack,n),d=Math.max(0,n-522);
  const a=Math.max(0,Math.min(1,(n-353)/43,(587-n)/70));
@@ -3009,6 +3047,54 @@ function lowShoulders(frame){
   const bridging=outside*smooth01((frame-348)/66);
   chain([[X-1,Y-11,top-13,10],[0,Y-15,top-16,14],[-21,y+11,top-20,12],[x,y,top-20,14]],4,bridging,.82,false);
  }
+ // Each branch leaves a dense, rolling trail at earlier head positions.
+ // The high end curls back into the parent bank while the lower end
+ // falls faster. Parcel ages stay fixed when the viewer seeks backwards.
+ if(frame>=299&&frame<487){
+  const branches=forkBranches(shape);
+  freeTip=true;
+  for(let i=1;i<branches.length;i++){
+   const {first,samples}=branches[i],end=first+samples.length-1;
+   const hook=i===1,fan=i===2;
+   const gain=smooth01((frame-first)/27)*(1.-smooth01((frame-(hook?367:end-9))/(hook?21:58)));
+   if(!gain)continue;
+   const phase=i*2.47,lanes=fan?3:1;
+   for(let k=0;k<lanes;k++){
+    const line=[];
+    for(let j=0;j<=14;j++){
+     const stamp=frame-4*j;
+     const h=stamp-first;
+     const t=Math.min(samples.length-1,Math.max(0,h));
+     const p=samples[t],prev=samples[Math.max(0,t-1)],u=j/14;
+     const lag=Math.max(0,stamp-end)+6.2*(1.-Math.exp(-j*.4));
+     const turn=4*u*(1-u),slow=smooth01((u-.46)/.54);
+     const q=.15*stamp+phase+1.7*k+.047*frame;
+     const side=fan?(k-1)*(2.2+9.3*turn):0;
+     const x=p[0]+(p[0]-prev[0])*lag+side+turn*1.38*Math.sin(q)
+       +slow*((fan?-21:hook?5:99)-p[0]);
+     const y=p[1]+(p[1]-prev[1])*lag+turn*((fan?9.3:3.6)+1.54*Math.cos(q)+k)
+       +slow*((fan?65:hook?72:27)-p[1]);
+     const z=p[2]+(p[2]-prev[2])*lag+turn*(2.5*Math.cos(q*.72)-k*2.3)
+       +slow*(top-p[2]-5.)+1.35;
+     const size=fan?1.22:hook?.85:1.;
+     const r=size*(1.45+4.6*turn+2.86*u)*(.91+.165*Math.sin(q*1.36));
+     // The short return hugs the rolling crest before its tip clears it.
+     const tuck=hook?(1.-smooth01((frame-354)/24))*smooth01(j/5):0;
+     line.push([x,y,z-tuck*Math.max(0,z-top+4),r]);
+    }
+    chain(line,phase+k,gain,fan?2.25:1.6,true);
+    if(fan){
+     // Sunlit knots roll forward on the three edges of the same fan.
+     for(let j=1;j<12;j++){
+      const [x,y,z,r]=line[j],a=phase+1.85*j+2.3*k+.075*frame;
+      const h=r*(.49+.21*Math.sin(a));
+      puff(x+r*.57*Math.sin(a),y+r*(.98+.22*Math.cos(a)),z+.32*r*Math.cos(a),gain*h);
+     }
+    }
+   }
+  }
+  freeTip=false;
+ }
  // The return behind the fork rolls out of an existing shoulder.
  // Its earliest point is still buried. Unfold the upper turn first,
  // then the lower skirt. The bright edge uses its own tracked samples.
@@ -3058,7 +3144,7 @@ function lowShoulders(frame){
   const weight=open*(1-smooth01((frame-405)/48));
   const [x,y,z]=line,ceiling=top-2.3-.85*early;
   const points=sectionPath(line,ceiling,1,(h,r)=>{
-   const core=.75-.103*smooth01((frame-354)/39.);
+   const core=1.02-.21*smooth01((frame-354)/39.);
    const root=smooth01((h-ceiling+7.)/7.);
    return Math.min(Math.max(core*r,2.18+1.68*root),h-z+.57);
   });

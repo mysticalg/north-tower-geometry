@@ -838,6 +838,14 @@ function annotations(mast){
    for(let i=n-36;i<=n;i++)pts.push(at(i));
    path(pts,colors[0],1.65);labelAt(v,colors[0],'Bright tip',-79,28);
   }
+  const arc=d.ground.counterArc;
+  if(!originalCloud&&n>=arc.start&&n<=arc.end&&arc.counts[n-arc.start]){
+   const pts=[];
+   for(let i=Math.max(arc.start,n-36);i<=n;i++)
+    pts.push(arc.counts[i-arc.start]?arc.samples[i-arc.first]:null);
+   path(pts,colors[1],1.65);
+   labelAt(pts.at(-1),colors[1],'Outer tip',-74,-32);
+  }
  }
  if(view===0&&chapter===10&&prefs.features){
   const records=d.ground.fronts;

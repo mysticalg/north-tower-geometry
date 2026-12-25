@@ -944,8 +944,8 @@ float tipDistance(vec3 p,float d,float relief){
   float h=clamp(dot(q,axis),1.83,24.);
   vec3 local=q-axis*h;
   local.x+=.34*noise1(q*.33);
-  float shell=length(local*vec3(1.,.65,.74))-(.78+.105*h+.48*noise1(q*.84));
-  float edge=-lowerLip(p)+.044*dot(local.xy,local.xy);
+  float shell=length(local*vec3(.94,.39,.57))-(1.44+.112*h+.48*noise1(q*.84));
+  float edge=-lowerLip(p)+.021*dot(local.xy,local.xy);
   float shape=both(shell-.26*relief,edge,.72);
   float connect=innerEdge.w*(1.-smoothstep(15.,24.,length(q)));
   d=mix(unionD(d,shape+8.*(1.-connect),.89),shape,w);
@@ -2777,21 +2777,24 @@ function southDebris(t,mesh,draws){
 // just ahead of it has estimated size, spin and post-track motion.
 // Its last measured velocity continues into the obscured part of the fall.
 const forkFlights=new WeakMap();
-function forkFlight(track,outer){
+function forkFlight(track,index){
  let f=forkFlights.get(track);
  if(f)return f;
  const {first,samples}=track,last=first+samples.length-1;
  const velocity=(a,b)=>diff(a,b).map(d=>d*30/7);
  const enter=velocity(samples[7],samples[0]),leave=velocity(samples.at(-1),samples.at(-8));
- const depth=outer?.31:.38,width=outer?.78:1.2,length=outer?1.8:2.37;
- const lift=outer?.45:.89;
+ // The central leading edge is foreshortened in ABC but wide in Onno.
+ const [length,width,depth,lift]=[
+  [10.2,2.1,.48,1.06],[4.55,1.31,.48,.61],[5.8,1.68,.45,.68],
+  [6.85,1.65,.61,.86],[8.35,1.86,.68,.78],[5.17,1.76,.54,.71]
+ ][index];
  const v=leave[2],hang=(v+Math.sqrt(v*v+19.62*(samples.at(-1)[2]-lift-depth*.5)))/9.81;
  const tip={depth,width,length,continuous:true,ids:[],profile:southPlates[0].profile};
- f={first,last,tip,enter,leave,lift,outer,track,hit:last+30*hang};
+ f={first,last,tip,enter,leave,lift,index,track,hit:last+30*hang};
  forkFlights.set(track,f);return f
 }
 function forkPose(f,t){
- const {track,first,last,enter,leave,lift,outer,hit}=f;
+ const {track,first,last,enter,leave,lift,index,hit}=f;
  const tick=Math.min(t,hit);
  const p=forkHead(track,tick);
  if(tick<first){
@@ -2805,17 +2808,17 @@ function forkPose(f,t){
   p[2]+=age*(leave[2]-4.905*age);
  }
  p[1]+=1.08;p[2]-=lift;
- const angle=.091*(tick-first)+(outer?1.:0.);
- const yaw=.74*Math.sin(angle*.73)+.33;
- const tilt=.79*Math.sin(angle)*smooth01((hit-tick)/18.);
+ const angle=.051*(tick-first)+index*1.76;
+ const yaw=index===0?1.64+.07*Math.cos(angle):.41*Math.sin(angle*.73)+.21;
+ const tilt=(index===0?.095+.035*Math.sin(angle):.31*Math.sin(angle))*smooth01((hit-tick)/18.);
  const c=Math.cos(yaw),s=Math.sin(yaw),h=Math.sin(tilt),d=Math.cos(tilt);
  return {track:f.tip,p,x:[c*d,s*d,h],y:[-s,c,0.],z:[-h*c,-h*s,d]}
 }
 function forkDebris(scene,t,mesh,draws){
  const rows=[];
- for(const track of [scene.fork,scene.counterArc]){
-  const f=forkFlight(track,track===scene.counterArc);
-  if(t>=f.first-25)rows.push(forkPose(f,t));
+ for(const [index,track] of forkBranches(scene).entries()){
+  const f=forkFlight(track,index);
+  if(t>=(index?f.first:f.first-25))rows.push(forkPose(f,t));
  }
  if(rows.length)SmallParts.emit(rows,t,mesh,draws,false,null);
 }
@@ -3155,13 +3158,14 @@ void main(){
   }));
   tracks.push({i,start:part.start-13,lanes,fragment:part});
  }
- for(const branch of [data.scene.fork,data.scene.counterArc]){
-  const f=forkFlight(branch,branch===data.scene.counterArc);
-  const lanes=Array.from({length:4},(_,j)=>({
-   x:f.tip.length*(.274*j-.41),y:(j&1?.31:-.31)*f.tip.width,z:.14,
-   s:17.3+f.first*.27+1.43*j,side:j&1?-1:1,size:f.outer?.68:.83,power:.96
+ for(const [index,branch] of forkBranches(data.scene).entries()){
+  const f=forkFlight(branch,index),count=index===0?10:6;
+  const lanes=Array.from({length:count},(_,j)=>({
+   x:f.tip.length*.91*(j/(count-1)-.5),y:(j&1?.31:-.31)*f.tip.width,z:.14,
+   s:17.3+f.first*.27+1.43*j+index*3.8,side:j&1?-1:1,
+   size:index===1?.71:index===0?.89:1.,power:index===0?.94:.87
   }));
-  tracks.push({i:f.first,start:f.first-14,lanes,branch:f});
+  tracks.push({i:f.first,start:index?f.first:f.first-14,lanes,branch:f});
  }
  for(const track of tracks)track.history=[];
  function turningFace(n){
@@ -3200,7 +3204,8 @@ void main(){
    const pulseB=i===1?.47*Math.sin(.39*stamp+lane.side)+.31*Math.cos(.67*stamp+.28*s)+.22*Math.sin(.23*stamp+s):0;
    const rate=i===1?(.32+1.16*smooth01(.34+1.21*pulseB))*(1.+.2*breadth*lane.side):1.;
    const strength=gain*flow*rate*lane.power*(.93+.37*Math.sin(phase)+.1*Math.cos(phase*2.5));
-   const light=(i===13?.356:.355)+.124*Math.max(-.54,.84*radial[0]+.53*radial[1])+.082*Math.cos(s+phase*.51);
+   const light=branch?[.69,.57,.84,.53,.39,.57][branch.index]+.11*Math.sin(phase):
+    (i===13?.356:.355)+.124*Math.max(-.54,.84*radial[0]+.53*radial[1])+.082*Math.cos(s+phase*.51);
    parcels.push({a,v,flow,strength,light,lane,radial,fall,pulseB,breadth,
      seed:s+stamp*.732,baseAngle:s+.25*Math.sin(pulse),turn:.47+.38*Math.cos(phase),
      size:lane.size*(.91+.27*Math.sin(phase)+.13*Math.cos(pulse*1.46+s)),
@@ -3257,7 +3262,9 @@ void main(){
  function shed(t,track,rail){
   const {start,fragment}=track;
   if(t<start)return;
-  const lifetime=fragment?46:74;
+  // Limit the fine spray to the low portion of each fork. The older,
+  // rounded sections already live in the cloud volume.
+  const lifetime=track.branch?[39,28,53,44,42,40][track.branch.index]:fragment?46:74;
   const last=Math.floor(t);
   for(let stamp=last;stamp>=Math.max(start,Math.ceil(t-lifetime));stamp--){
    const history=release(track,stamp);
@@ -3285,6 +3292,34 @@ void main(){
     const dx=-v[0]+.27*spin*arc,dy=-v[1]+.31*spin*roll;
     const norm=1/Math.sqrt(dx*dx+dy*dy+fall*fall);
     direction[0]=dx*norm;direction[1]=dy*norm;direction[2]=fall*norm;
+    if(track.branch){
+     const index=track.branch.index;
+     const broken=index===2,main=index===0;
+     const swell=(broken?1.23:1.)*(1.+.26*arc);
+     const intensity=light*(.94+.15*roll+.15*b.lift);
+     if(broken){
+      // Uneven spray at the near side of the return, moving off the
+      // main axis of the wake as the dust decelerates.
+      const swirl=3.7*dt+.077*stamp+lane.s;
+      const reach=spin*(14.7+4.6*b.lift);
+      center[0]=x+reach*Math.sin(swirl);
+      center[1]=y+reach*(1.54+.29*arc);
+      center[2]=z+reach*.45*Math.cos(swirl);
+      // A handful of distinct rolls sit on the outward edge.
+      const rim=.5+.5*Math.cos(.48*stamp+lane.s);
+      deposit(center,direction,(.65+.55*rim)*r,.81*l,tau*(.46+rim),dt,b.seed+.43,intensity*(.64+.51*rim));
+      center[0]=x;center[1]=y;center[2]=z;
+     }
+     deposit(center,direction,r*swell,l*.93,tau,dt,b.seed,intensity);
+     // Older deposits curl sideways around the darker leading streak.
+     // Keep the inner wedge narrow and break up the return on the right.
+     const reach=spin*(broken?12.8:main?2.9:index===1?4.2:6.1);
+     center[0]+=side*reach*(.73+arc*.36);
+     center[1]+=reach*(.7+.56*roll);
+     center[2]+=reach*.44*b.lift;
+     deposit(center,direction,r*(broken?1.38:1.15),l*.81,tau*.48,dt,lane.s+stamp*.21,intensity+.08);
+     continue;
+    }
     if(track.i===1){
      const join=spin*(.68+.39*b.breadth);
      const puff=r*(1.13+.47*b.pulseB);
