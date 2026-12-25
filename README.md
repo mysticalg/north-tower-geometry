@@ -153,6 +153,8 @@ Fitted wakes form part of the dense volume. The façade jets occupy a separate l
 
 ### Early jets and puffs
 
+[Watch the window jets at +6.77 s](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=22&t=203&az=-20&el=0&orbit=1&focus=-33,-10,254,122,0,0,0&speed=0.25&features=0&windows=1&jets=1&dust=1&through=0). In **Detailed**, toggle **Window puffs** while **Façade jets** is on. The narrow streams spread at the tips and leave slower eddies against the ribs. Each row stops feeding before its dust disperses. The shape and lifetime of that dust are visual estimates. The outlet table still uses the original pulse times.
+
 From 3.10 to 6.13 s, six moving features are fitted in a common coordinate system. These are contrast patterns visible on the north and west sides. The terms describe appearance only. The [sample table](data/jets.csv) follows the centers of two adjoining lobes, a shorter hook and a lower puff. For the two longer streaks the reference point is the outer end. The radius is a size estimate.
 
 Sixteen recordings contribute at different times. Of 274 positions, 199 have support in at least three view groups spanning 19° or more and projected RMS below 3.5 m. The other 75 have limited support, particularly the lower west streak. To test the motion fit, each view group was omitted in turn. For 1,819 accepted observations inside the remaining time spans, the median difference projected into the omitted images was 1.45 m at tower scale. The 90th percentile was 3.12 m. The lower front puff was the most consistent (0.59 m median), the short hook the least (2.97 m). This check uses the same image matches, time alignment and camera registration. It cannot measure true depth error.

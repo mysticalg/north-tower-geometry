@@ -1,5 +1,10 @@
 # North Tower releases
 
+## v1.4.1
+
+- In **Detailed**, the leading window puffs form short jets that widen at the tip. Slower dust hangs over the façade while the next rows open. Watch the west corner around +6.77 s.
+- The existing outlet locations and timing are unchanged. The extra dust represents estimated motion outside the tower.
+
 ## v1.4.0
 
 - **Paired crests** opens at +12.60 s. Compare Main & Ballou with WCBS Chopper 2 to see where the higher crest emerges behind the brighter cloud. Tracked features shows the two estimated heights and recent motion.

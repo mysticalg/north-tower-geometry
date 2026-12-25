@@ -68,10 +68,10 @@ function cornerProfiles(t,rows,visit){
   a0[1]+(a1[1]-a0[1])*ease(f)-dt*f*(1.-f)*(a0[7]*(1.-f)-a1[7]*f);
  for(let i=0;i<rows.length;i++){
   const z=rows[i][1],h=z-crest;
-  if(h< -19||h>12.15)continue;
+  if(h< -19||h>23.15)continue;
   const phase=i*.843+Math.sin(i*1.31);
-  const gain=weight*ease((h+18.6)/5.8)*(1.-ease((h-8.7)/3.45));
-  const pulse=ease((h+12.2)/3.64)*(1.-ease((h-9.5)/2.65));
+  const gain=weight*ease((h+18.6)/5.8)*(1.-ease((h-10.1)/13.05));
+  const pulse=ease((h+12.2)/3.64)*(1.-ease((h-10.3)/10.5));
   const a=Math.max(0.,h+18.6);
   // Fast outward leading edge, then a slowly extending, continuously
   // replenished front. Older material mixes into the lower curtain.
@@ -85,8 +85,9 @@ function cornerProfiles(t,rows,visit){
   const lean=.79*Math.sin(phase+.085*h)+.058*h;
   const x=-31.65-run,y=root-lean*ease(run/16.);
   const depth=(.56*Math.sin(phase*2.02)-.32)*ease(run/16.)-.0051*a*a;
-  const r=(.74+1.08*ease(run/14.4))*(1.+.095*Math.cos(phase+h*.34))*gain;
-  visit(i,x,y,z+depth,r,pulse*weight,root,z,h,phase);
+  const width=(.74+1.08*ease(run/14.4))*(1.+.095*Math.cos(phase+h*.34));
+  const mouth=width*weight*ease((h+18.6)/5.8)*(1.-ease((h-8.7)/3.45));
+  visit(i,x,y,z+depth,width*gain,pulse*weight,root,z,h,phase,mouth);
  }
 }
 
@@ -1822,12 +1823,15 @@ function westJet(n,track){
 // streams are inferred within that front, not independently timed events.
 function cornerWave(n,rows){
  if(!rows||n<142||n>312)return;
- cornerProfiles(n,rows,(idx,x,y,z,r,pulse,q,height,h,phase)=>{
+ cornerProfiles(n,rows,(idx,x,y,z,r,pulse,q,height,h,phase,mouth)=>{
+  // Once the last feed ends, advect the remaining dust away from the mouth.
+  const drift=smooth01((h-12.15)/11.);
+  if(probing&&drift>0)return;
   for(let arm=-1;arm<=1;arm++){
    const line=[];
    for(let k=probing?18:0;k<=18;k++){
     const s=k/18,roll=phase+.23*h-4.61*s+.81*arm;
-    const u=x+(westMouth-x)*s;
+    const u=x+(westMouth-x)*s*(1.-.41*drift);
     const v=y+(q-y)*s+arm*(1.034*s+.53*r*(1.-s))+.21*r*Math.sin(roll)*(1.-s);
     // The discrete openings stay on the building. Once clear of the
     // wall the three shoulders spread and roll into neighbouring feeds.
@@ -1838,26 +1842,27 @@ function cornerWave(n,rows){
     // A broad contact patch breaks up into folds over the first bays.
     // The heads still roll down under their own weight farther out.
     const contact=smooth01((s-.36)/.64);
-    const width=r*(.329+.52*(1.-s)+.18*tip+.39*spread+.39*contact)*(1.+.147*Math.sin(roll*2.1))*(arm?.76:1.);
+    const scale=(1.+.147*Math.sin(roll*2.1))*(arm?.76:1.);
+    const width=r*(.329+.55*(1.-s)+.19*tip+.34*spread+.39*contact+.24*drift)*scale;
     puff(u,v,p,width,line);
-    if(probing)insideRow('W',v,height,u,v,p,width);
+    if(probing)insideRow('W',v,height,u,v,p,mouth*.719*scale);
     if(k===0||k===3)puff(u+.24*r,v+.59*width*Math.sin(roll),p-.59*width*Math.cos(roll),width*.64);
    }
   }
  });
  for(const [onset,z,count,strength,speed] of rows){
   const dt=n-onset;
-  if(dt< -17||dt>31)continue;
+  if(dt< -17||dt>43)continue;
   for(let i=-3;i<count;i++){
    const {primary,slot,root,phase,fan,start}=westFeed(onset,z,i);
    const tr=slot/(primary?count:4),a=n-start;
    if(a<=0.)continue;
    const stream=speed*(primary?1.:.26)*(1.+.114*Math.sin(phase*1.42)-.08*tr+.11*fan);
    const pulse=12.4+1.52*Math.cos(phase*.83)-.98*tr+1.6*fan;
-   const life=pulse+7.9-1.1*tr;
+   const life=pulse+17.4-1.1*tr;
    if(a>=life)continue;
    const grow=smooth01(a/1.42);
-   const drain=1.-smooth01((a-pulse)/ (life-pulse));
+   const drain=1.-smooth01((a-pulse-1.8)/(life-pulse-1.8));
    const tail=Math.max(a-pulse,0.);
    const width=strength*grow*drain*(primary?1.16:.46)*(1.-.18*tr);
    const line=[];

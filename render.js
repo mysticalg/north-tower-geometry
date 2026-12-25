@@ -1621,7 +1621,7 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    // and opaque only well beyond the corner. Keep the contact dense,
    // then allow each stream to dilute along its outward path.
    float opening=smoothstep(.45,12.,-p.x-31.75);
-   float feed=mix(.43,(flags&8)!=0?.172:.129,opening);
+   float feed=mix(.64,(flags&8)!=0?.251:.274,opening);
    density*=mix(1.,feed,ribbon)+lobe*.85;
    if(extraPatch(p))density*=.53-.20*smoothstep(4.,24.,block(p.xy))
     +.26*(1.-smoothstep(.3,5.5,block(p.xy)));
@@ -1651,8 +1651,11 @@ vec4 integrateJet(vec3 plane,vec3 eye,float nearS,float farS,out float surface){
    tint=mix(tint,.78*dustFill,.71*wave);
    // The short rolling tips catch more light than the narrow feeds.
    scatter+=wave*(.23+.32*soft)*smoothstep(.35,2.9,block(p.xy));
-   vec3 mist=.39*dustFill*(.65+.17*soft+.15*(d-edge)+.19*clamp(-d,0.,1.));
-   mist+=.077*dustFill*lobe*(.81+.23*soft+.53*(d-edge));
+   // Across the short feeds the sunlit rim and the shaded neck have
+   // different brightness, even where their optical depths match.
+   vec3 mist=.404*dustFill*(.66+.221*soft+.21*(d-edge)+.204*clamp(-d,0.,1.));
+   mist+=.096*dustFill*lobe*(.81+.33*soft+.41*(d-edge));
+   mist+=.073*dustFill*opening*(.38+.72*soft);
    if(ribbon>.02)mist*=1.04+.73*roll(p*.71+vec3(tick*.43,0.,0.))+.51*noise1(p*1.85+vec3(.88*tick,0.,0.));
    vec3 shade=mix(tint*scatter,.44*dustFill*(.71+.44*soft+.31*(d-edge)+.13*head+.41*eddy),plume);
    if(extraPatch(p)){

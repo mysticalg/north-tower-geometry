@@ -163,32 +163,129 @@ function windowFront(windows){
   });
   if(mesh.length/9>first)draws.push([first,mesh.length/9-first,1,true])
  }
+ // The fast tip clears the first bays before the lower curtain arrives.
+ // A slower part of the same pulse turns over close to the wall. Follow
+ // the measured sweep along the row and preserve gaps between its tips.
+ function returnFlow(t,deposit){
+  if(t<136||t>330)return;
+  // The three denser streams at the far corner reach ahead of the
+  // sweeping row. Grow a leading roll at each existing tip, then let
+  // the neck thin from the window outwards as the row closes.
+  cornerProfiles(t,windows.wave,(i,x,y,z,r,power,u,h,above,phase)=>{
+   const d=-31.75-x;
+   if(d<.24||r<.075)return;
+   const org=[-31.75,u,h],end=[x,y,z];
+   const axis=unit(diff(end,org)),reach=Math.hypot(...diff(end,org));
+   const amount=ease(r/1.24)*(.33+.21*power);
+   const drop=ease((above-11.)/12.);
+   const k=.47-.25*drop;
+   const width=.24+.53*r;
+   deposit(plus(end,axis,-reach*k),axis,width,reach*(k+.09),
+     1.54*amount*(1.-drop),.14,phase,.429);
+   const theta=phase+.18*above;
+   const roll=plus(end,axis,-r*.38);
+   roll[2]+=.38*r*Math.sin(theta);
+   deposit(roll,axis,1.06*r,1.52*r,amount*1.53,.37+.013*above,phase+2.,.491,true);
+   const side=plus(roll,vertical,-r*Math.cos(theta)*.71);
+   side[1]+=.57*r*Math.sin(theta);
+   deposit(side,axis,r*.71,r*.89,amount,.41+.011*above,phase+.79,.448)
+  });
+  for(const [onset,z,count,strength,speed] of windows.wave){
+   if(t<onset-16||t>onset+49)continue;
+   for(let j=0;j<count;j+=2){
+    const {root,phase,start,fan}=westFeed(onset,z,j);
+    const age=t-start;
+    if(age<=0||age>=47)continue;
+    const pulse=12.4+1.52*Math.cos(phase*.83)-.98*j/count+1.6*fan;
+    const dose=strength*(.98+.25*fan)*ease(age/3.2)*(1.-ease((age-pulse-6.)/26.));
+    if(dose<.018)continue;
+    const slip=a=>a*speed*.65/(1.+.115*a);
+    const stop=Math.max(0,age-pulse);
+    const lead=slip(age),tail=slip(stop)*(.19+.52*ease(stop/29));
+    const phi=phase+.146*age,spread=ease(age/19.);
+    const nz=Math.sin(phase)*.079-.0074*age;
+    const axis=unit([-1,.068*Math.cos(phase),nz]);
+    const p=[-31.81,root+.41,z+.19*Math.cos(phase)];
+    const point=s=>plus(p,axis,tail+s*(lead-tail));
+    const r=.31+.51*strength+.48*spread;
+    const light=.327+.036*Math.cos(phase)+.038*fan;
+    deposit(point(.26),axis,r*.76,.33*(lead-tail),.77*dose,age/113,phase*3.31,light);
+    const stem=point(.69);
+    stem[2]+=.47*Math.sin(phi)*spread;
+    deposit(stem,axis,r*1.19,.42*(lead-tail),.86*dose,age/53.,phase*3.31+1.,light*1.09);
+    const roll=point(.97);
+    roll[1]+=1.23*Math.cos(phi)*spread;
+    roll[2]+=.93*Math.sin(phi)*spread;
+    deposit(roll,axis,r*(1.31+.58*spread),r*(2.04+.62*spread),.97*dose,age/30,phase+3.,light*1.16,true);
+    // Shed a broad, low-speed eddy into the gap behind the rolling head.
+    const shoulder=plus(p,axis,Math.min(.48*lead,1.+.14*age));
+    shoulder[2]-=.049*age;
+    const f=ease((age-4)/15),width=.97+1.55*f+.31*Math.cos(phi);
+    deposit(shoulder,axis,width,width*1.51,.68*dose*f,age/37,phase+9.,light*.94)
+   }
+  }
+ }
+ // Each bay opens once. The short, fast stream stops feeding while
+ // its slower eddies keep moving just outside the wall. Use the same
+ // onset, direction and speed on either side of that transition.
  function breathe(t,deposit){
-  if(t<=78||t>420)return;
-  openings(t,26,(s,age)=>{
-   const {along,axis,pos,seed,scale,speed}=s;
-   if(age>s.duration)return;
-   const d=age*speed/(1.+1.28*age);
-   const run=ease(age/.102),power=scale*run*ease((s.duration-age)/.26);
-   if(power<.026)return;
-   const r=.18+(.64+.289*d+.73*ease(age/.19))*(.47+.76*scale)*run;
-   const light=[.334,.58,.44,.274][s.face]*(.94+.14*Math.sin(seed));
-   // The edge of the larger volume overtakes the collar. A parcel
-   // already outside keeps moving as the narrow source closes behind it.
-   const head=plus(plus(pos,axis,d),vertical,-3.1*age*age);
-   const flow=unit(plus(axis,vertical,-.47*age));
-   const amount=power*2.64/(1.+2.4*age*age);
-   deposit(head,flow,r,r*1.16,amount,age,seed,light);
+  if(t<=78||t>427)return;
+  returnFlow(t,deposit);
+  openings(t,56,(s,age)=>{
+   const {along,axis,pos,seed,scale,speed,face}=s;
+   const west=face===3,north=face===0;
+   const flank=west||north;
+   const end=s.duration+(flank?.156:.083);
+   const after=Math.max(0,age-end);
+   const life=flank?.82:.54;
+   if(after>=life)return;
+   const run=ease(age/.102);
+   const power=scale*run*(1.-ease(after/life));
+   if(power<.025)return;
+   // The front moves fastest at the opening. Its momentum decays as
+   // the neck lengthens. Keep it narrow for the first few metres.
+   const d=age*speed/(1.+1.09*age);
+   const r=.147+(.54+.232*d+.61*ease(age/.21))*(.46+.72*scale)*run;
+   const light=[.343,.58,.44,.293][face]*(.94+.14*Math.sin(seed));
+   const head=plus(plus(pos,axis,d),vertical,-2.68*age*age);
+   const flow=unit(plus(axis,vertical,-.44*age));
+   const amount=power*2.13/(1.+2.8*age*age);
+   deposit(head,flow,r,r*1.31,amount,age,seed,light,true);
    if(power>.38){
     const phase=seed+age*4.;
     const side=plus(plus(head,along,.69*r*Math.sin(phase)),vertical,r*(.78*Math.cos(phase)+.36));
-    deposit(side,flow,r*.72,r*.84,amount*.86*ease((power-.38)/.32),age,seed+.76,light*1.19)
+    deposit(side,flow,r*.72,r*.95,amount*.8*ease((power-.38)/.32),age,seed+.76,light*1.17,true)
    }
-   const tail=age-.16-.14*scale;
-   if(tail>.31||power<.22)return;
-   const low=tail>0?tail*speed/(1.+1.28*tail):0;
-   const middle=plus(plus(pos,axis,(.93*d+low)*.5),vertical,-1.12*age*age);
-   deposit(middle,flow,.24+.53*r,(d-low)*.61,power*1.47*ease((power-.22)/.27)*ease((.31-tail)/.22)/(1.+8*Math.max(0,tail)),age*.59,seed+4.8,.74*light)
+   // A tapered, nearly axial feed. The trailing end clears the window
+   // after the pulse and catches the slowing head without retracting.
+   const tail=after*speed/(1.+1.09*after);
+   const span=d-tail;
+   if(power>.085&&span>.08){
+    const strength=power*ease((power-.085)/.23)/(1.+4.3*after);
+    const root=plus(plus(pos,axis,tail),vertical,-2.68*after*after);
+    const neck=plus(root,axis,.36*span);
+    const width=.20+.29*scale+.061*span+.46*after;
+    deposit(neck,axis,width,.45*span,.99*strength,after+.13*age,seed+4.8,.93*light);
+    const flare=plus(plus(pos,axis,tail+.72*span),vertical,-1.36*age*age-1.32*after*after);
+    deposit(flare,flow,width*1.49,.38*span,.83*strength,.53*age,seed+2.26,light);
+   }
+   // A slower pocket of suspended dust near the sill. Adjacent pockets
+   // overlap across the ribs as the streams above and below turn over.
+   const linger=ease((age-.106)/.24)*power;
+   if(linger>.055){
+    const time=Math.min(age,end);
+    const drift=.48*speed*time/(1.+3.26*time)+after*1.72;
+    const swirl=seed+age*2.7;
+    const pocket=plus(plus(plus(pos,axis,drift),along,.64*age*Math.sin(swirl)),vertical,
+      age*(.46*Math.cos(swirl)-1.19*age));
+    const blur=.45+(.9+.58*scale)*ease(age/.39)+1.01*age;
+    deposit(pocket,axis,blur,blur*1.31,1.03*linger/(1.+.68*age*age),age,seed+.58,.87*light);
+    if((north&&pos[0]<-26)||(west&&pos[1]>26)){
+     const spill=plus(pocket,along,(north?1.:-1.)*Math.min(5.,age*5.4));
+     spill[2]+=.38*blur*Math.cos(swirl);
+     deposit(spill,along,1.06*blur,1.46*blur,.67*linger,age,seed+.19,.91*light)
+    }
+   }
   })
  }
  function trail(t,deposit){
