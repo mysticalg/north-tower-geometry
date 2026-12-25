@@ -533,6 +533,7 @@ function forkDrift(seconds,index){
 // separates the two sides of the opening. Integrate by parcel age so
 // a change of direction at the tip never drags the old material along.
 function forkFlow(i,age,stamp){
+ const smooth01=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
  const roll=-Math.expm1(-age*2.1),down=age-.22*(1.-Math.exp(-age/.22));
  if(i===0){
   const shear=1.-Math.exp(-age*age*.78);
@@ -543,15 +544,15 @@ function forkFlow(i,age,stamp){
   const phase=0.81*stamp+.61*Math.sin(.21*stamp)+3.6*Math.log1p(2.*age);
   const radius=0.87*(1.-Math.exp(-5.*age))*Math.exp(-.96*age);
   const x=(-7.85+3.45*spread)*roll+2.1*turn*turn*(3.-2.*turn)*shear;
-  return [x+radius*Math.cos(phase),-23.*shear,-1.1*down+radius*Math.sin(phase)];
+  return [x+radius*Math.cos(phase),-23.*shear,-(1.1+2.6*smooth01((age-.53)/.95))*down+radius*Math.sin(phase)];
  }
  if(i===1||i>=6){
   // The hook spreads toward the opening after the notch turns down.
   const x=Math.max(0,Math.min(1,(stamp-377)/23));
   const sweep=x*x*(3-2*x)*(i===6?10.2:i===1?9.2:3.5);
-  return [(11.3-sweep)*roll+1.8*down,-15.8*roll,-(i>=6?12.2:19.4)*down];
+  return [(11.3-sweep)*roll+1.8*down,-15.8*roll,-(i>=6?12.2:19.4)*down-4.7*Math.max(age-.62,0.)**2];
  }
- if(i===2)return [-3.8*roll+9.1*age,-3.*roll,1.4*down];
+ if(i===2)return [-3.8*roll+9.1*age,-3.*roll,(1.4-13.4*smooth01((age-.32)/.8))*down];
  return [-1.8*roll,-3.*roll,-9.*down];
 }
 function hookAt(n){
@@ -577,11 +578,27 @@ const shortCurl=[[181,-18.,65.,348.],[231,-13.,76.,335.],
  [329,7.1,43.4,310.4],[341,9.7,39.2,305.],[357,12.6,33.6,297.8],
  [368,14.2,30.1,292.9],[379,15.7,27.1,287.8],[390,16.9,24.6,282.6],
  [404,18.4,21.9,275.7],[415,19.4,19.9,270.],[436,21.3,16.1,258.8]];
-// Shadowed crest triangulated from the north and northeast outlines.
-const shadowRidge=[[178,-53,-2,342],[216,-72,-3,332],[240,-78,-6,328],
- [264,-87,-5,324],[276,-90,-4,323],[294,-88,-6,320],[312,-84,-6,317],
- [336,-77,-11,311],[360,-69,-16,303],[390,-61,-19,293],[414,-55,-21,285],
- [446,-49,-24,275]];
+// The higher outline is fitted to Main & Ballou and WCBS. WCBS alone
+// guides the lower return. Its depth is estimated. These profiles can
+// change shape without tracking a specific piece of debris.
+const shadowRidge=[
+ [178,-53,-2,342],[216,-72,-3,332],[240,-78,-6,328],
+ [263,-86.7,-4.1,327.9],[276,-89.2,-3.3,327.6],[295,-84.3,-4.8,323.2],
+ [316,-78.8,-6.5,318],[337,-73.5,-8.6,311.2],[357,-69.1,-11.8,304.2],
+ [378,-65,-16,297],[399,-61.5,-20.2,289.3],[420,-58.2,-23.9,281.7],
+ [442,-53.5,-25.8,273.5],[465,-47.9,-26.6,264.6],[485,-42.9,-27.1,256.6],
+ [510,-36.5,-27.8,246.4],[544,-29,-30,226]];
+const innerRidge=[
+ [258,-45.5,-9,324.6],[284,-41.9,-9,315.2],[307,-38.6,-9,306.7],
+ [327,-35.2,-9,299.3],[348,-30,-9,290.7],[371,-24.4,-9,280.9],
+ [392,-20.9,-9,271.3],[412,-17.2,-9.2,261.8],[440,-11.5,-10.5,248.5],
+ [470,-5.3,-11.7,234.3]];
+function crestPose(inner,n){
+ const f=inner?Math.min((n-248)/42,(470-n)/66):Math.min((n-246)/49,(544-n)/82);
+ if(f<=0)return [0,0,0,0];
+ const s=Math.min(1,f);
+ return [...knot(inner?innerRidge:shadowRidge,n),s*s*(3.-2.*s)];
+}
 // Top of the continuous NW highlight on the two registered elevations.
 // Fit the shared trend in BBC 16 and CBS 35. The short-lived bright
 // speck beside the corner moves independently and is excluded here.
@@ -1081,7 +1098,7 @@ function southTrails(n){
    const u=p[0]+.32+age*.018+join*(i===3?7.:i===0?8.5:27.)+fill*2.3+[5.8,-2.36,.4,2.4][i]*behind+
     1.57*roll*Math.cos(phase)+[0.,-4.72,2.83,1.6][i]*lip;
    const v=p[1]-.039*age+1.9*fill*Math.cos(billow)-fill*(i===2?0.:i===3?6.:i===1?5.6:4.1);
-   const h=p[2]+3.44+.032*age-1.12*fall*fall+.46*behind;
+   const h=p[2]+3.44+.032*age-4.23*fall*fall+.46*behind;
    for(let j=0;j<3;j++){
     const along=(j-1)*(.396*q.width+fill*(i===0?3.4:2.1));
     const across=(j===1?-.34:.29)*q.depth+fill*2.4*Math.sin(billow+j);
@@ -1138,7 +1155,7 @@ function turningWake(n){
    const d=fill*(.52+.48*rise);
    puff(x+rise*(.85*Math.sin(theta)-1.3)+2.22*d*Math.cos(theta+.43)+8.7*mix,
         y-.07*age+rise*(2.6+.63*Math.sin(theta))+d*(2.82*Math.sin(theta+.55)-6.5*mix),
-        z+2.68-.27*age*rise+.73*wind+d*1.55*Math.cos(theta-.91),r,streams[j]);
+        z+2.68-.27*age*rise-1.38*wind*smooth01((age-10)/47.)+d*1.55*Math.cos(theta-.91),r,streams[j]);
   }
  }
  freeTip=saved;
@@ -2604,6 +2621,7 @@ function updateCloud(frame,mode=0,sections=null,original=false){
  if(frame>=60)upperLobes(frame)
  railTrails(frame);
  earlyBanks(frame);
+ recedingCrests(frame);
  tipWakes(frame);
  westOverhang(frame);
  southTrails(frame);
@@ -2639,6 +2657,45 @@ function rimMist(n){
    }
   }
  }
+}
+// The old western lip rolls in under the two dark crests. Below the
+// measured tips the shoulder widens into the bank as it descends.
+function recedingCrests(n){
+ if(n<=246||n>=544)return;
+ const saved=freeTip;
+ freeTip=true;
+ for(let i=0;i<2;i++){
+  const [x,y,z,gain]=crestPose(i,n);
+  if(!gain)continue;
+  const late=smooth01((n-292)/162),age=(n-278)/30;
+  const bend=i?1.4-2.75*smooth01((n-340)/28):-1.4*smooth01((n-344)/94);
+  const width=i?.92:1.055-.34*late+.027*smooth01((n-367)/26);
+  const depth=i?77:92;
+  const stem=[];
+  for(let k=0;k<=30;k++){
+   const s=k/30,h=4.84+s*depth-1.48*late,full=smooth01(h/35),base=smooth01((h-24)/53);
+   const roll=.32*h-age*1.8+2.35*i;
+   const u=x+bend*full+base*(i?4.:-15.)+full*.93*Math.cos(roll*.62);
+   const v=y+(i?0.:.88)+(.85+age*.3)*Math.sin(roll*.48)*full+base*(i?4.3:-6.);
+   const radius=width*(5.28+3.91*smooth01((h-3)/9.4)+.15*full)+(i?7.:10.3)*base;
+   const r=radius*gain*(1.+.06*Math.sin(roll)+.039*Math.cos(.46*h+.4*age));
+   puff(u,v,z-h,r,stem);
+   // The second top is broad, briefly splitting over the upright.
+   // The adjoining roll is shallower and loses its outline first.
+   if(i&&k<6){
+    const side=4.7-9.4*smooth01((n-337)/39);
+    puff(u+side,v+.9,z-h-.33,r*(.91+.08*Math.sin(roll)));
+   }
+   const a=.49*h+1.4*i-1.53*age;
+   for(let j=0;j<2;j++){
+    const phase=a+j*2.46;
+    const offset=r*(.44+.14*Math.sin(roll*1.23+j));
+    puff(u+offset*Math.cos(phase),v+offset*Math.sin(phase),
+     z-h+.16*r*Math.sin(phase),r*(.59+.14*Math.cos(roll+j)));
+   }
+  }
+ }
+ freeTip=saved;
 }
 // The two shoulders first separate over the NE corner. The broader
 // skirt hangs behind C, then opens away from A. The upper sunlit curl
@@ -2676,7 +2733,7 @@ function earlyBanks(n){
      const width=full*(1.31+.72*spread)+spread*2.8;
      const density=mix*(1.-smooth01((elapsed-18.)/59.))*(.53+.17*Math.sin(phase*.93))*
                   (1.-smooth01((n-389.)/36.));
-     diffuse(X+.79*spread,Y+1.54*spread,Z+4.7*spread,width,density);
+     diffuse(X+.79*spread,Y+1.54*spread,Z-6.7*spread,width,density*(1.-.54*spread));
     }
     puff(X,Y,Z,r,previous);
     if(r>4.&&k%3===2){
@@ -2782,7 +2839,7 @@ function earlyBanks(n){
    [d+14,e+5,h0-10,11.],[d+11,e+8,f+12,8.6],[d+8,e+8,f-7,7.9],
    [a+7,b+6,c+10.,6.5],[a+6,b+5,c+3.,5.2]],k,1.85,1.23,312);
  }
- const west=smooth01((n-181)/72)*(1.-smooth01((n-337)/79));
+ const west=smooth01((n-181)/72)*(1.-smooth01((n-259)/49));
  if(west>0){
   const [a,b,c]=knot(shadowRidge,n);
   // ABC and Penn Plaza resolve the changing slope below the high point.

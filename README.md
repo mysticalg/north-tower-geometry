@@ -354,6 +354,25 @@ The longer **Main & Ballou 17.avi** from NIST Release 14 and the Archive clip (c
 
 The comparison now begins at Archive frame 0. The first 44 images use the nearby camera calibration adjusted by tracking stationary foreground buildings. Ticks 1–49 use the existing registration. The camera pose is interpolated through ticks 50–65. A foreground obstruction crosses frames 91–104 and the exposure changes briefly afterward. Playback retains those frames and flags them in the panel. They provide no continuous track of the hidden structure. The registration from tick 66 onward is unchanged.
 
+### Paired crests
+
+At +12.60 s, [Main & Ballou](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=50&t=378&source=129&layout=side&speed=0.25&features=1) shows a dark crest behind a brighter part of the descending cloud. [WCBS Chopper 2](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=50&t=378&source=36&layout=side&speed=0.25&features=1) separates two crests. The study follows changing outlines. A moving high point can shift from one part of the cloud to another. The images alone cannot identify individual objects, the composition of the cloud or its cause.
+
+**Tracked features** shows the estimated heights and up to 0.6 s of motion for each tip. WCBS guides the higher outline from +9.50 to +15.50 s, with Main & Ballou contributing from +11.30 to +14.60 s. WCBS also guides the lower outline from +9.50 to +13.50 s. The curve bridges two unclear samples at +10.20 and +12.50 s. The lower crest is largely hidden in Main & Ballou. [Onno de Jong](https://mysticalg.github.io/north-tower-geometry/#view=0&shot=50&t=357&source=146&layout=side&speed=0.25&features=1) shows a short matching edge but looks nearly opposite WCBS. Its projection offers only a weak constraint on depth. The lower curve stays close to an assumed tower coordinate of y = −9 m.
+
+The [256 image positions](data/paired-crests.csv) use a 30 Hz study clock with samples every third tick. Frame numbers start at zero. Rows for camera 129 use the leading field of the deinterlaced Release 14 AVI and include the corresponding Archive frame. These transfers count as one view. Each position comes from a search near the expected outline on a stabilized image at 3 pixels per projected metre. A Gaussian blur and an elliptical opening suppress small dark flecks. Red-channel cutoffs were 95 for WCBS, 126 for Main & Ballou, 124 for Onno and 113 for Matthew Shapoff. The top of the local silhouette sets the image point. A robust curve fit balances projection error, changes of velocity and a prior on position. The viewer interpolates the resulting coordinates with cubic Hermite curves.
+
+The table reports rightward and upward distances on each camera's reference plane relative to the roof reference point. The two fit offsets are added to the observed coordinates during fitting only. They compensate for a shift between the early and late WCBS registrations, easing from zero at tick 397 to (−6.0, +5.37) m at tick 420. The video registration is unchanged. The error column uses the unadjusted observation, so the discrepancy remains visible. Onno and Shapoff were checks on the fitted path. All views can contain differences in occlusion and apparent contour.
+
+| High crest | Positions | Median error over available samples | Median error at +11.30 to +13.20 s (20 samples) |
+|---|---:|---:|---:|
+| Main & Ballou | 34 | 0.65 m | 0.62 m |
+| WCBS | 61 | 0.94 m | 0.74 m |
+| Onno de Jong | 61 | 3.39 m | 1.07 m |
+| Matthew Shapoff | 51 | 6.86 m | 6.00 m |
+
+These distances measure only the projected control point. The cloud outline, width and foreground visibility can still differ. Run `node tools/verify-crests.cjs` to check the frame mapping, reprojections, timing and continuous motion against the saved positions.
+
 ## Files
 
 | File | Contents |
@@ -387,6 +406,7 @@ The comparison now begins at Archive frame 0. The first 44 images use the nearby
 | [data/leaning-edge.csv](data/leaning-edge.csv) | Dark end and possible later highlight on the upper shoulder |
 | [data/tumbling-piece.csv](data/tumbling-piece.csv) | Paired estimates of position and orientation beyond the shoulder |
 | [data/early-finger.csv](data/early-finger.csv) | Three-view estimates of the early descending streamer |
+| [data/paired-crests.csv](data/paired-crests.csv) | High and lower outline observations, fit offsets and unadjusted projection errors in four views |
 | [data/south-tips.csv](data/south-tips.csv) | Upper, middle and lower image-plane trail ends in WCBS and Damas |
 | [data/fork.csv](data/fork.csv), [data/second-tip.csv](data/second-tip.csv) and [data/fronts.csv](data/fronts.csv) | Supported edge coordinates, angular coverage, recording IDs and discrepancies for the bright tip, outer tip and ground rolls |
 | data/fronts.json and fronts.js | Local ridge sections, eight fitted edge paths, reference roof meshes and interpolated low cloud geometry |

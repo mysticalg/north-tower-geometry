@@ -40,7 +40,8 @@ const pages=[
    ['North · floor 92',-85,-7,-7,51,0,351],['West · floor 104',-528,-77,-8,59,0,381],
    ['South · fires',-270,172,-7,81,0,365],['East · floor 98',-71,103,-5,76,0,372],
    ['North · brief flare',-1253,14,-6,28,0,344],['North · rising puffs',105,-3.905456,-13.355653,84,0,353],
-   ['Leaning edge',174,-3.905456,-13.355653,78,0,348],['Early split',210,-12.087709,-.127287,172,0,315]],
+   ['Leaning edge',174,-3.905456,-13.355653,78,0,348],['Early split',210,-12.087709,-.127287,172,0,315],
+   ['Paired crests',378,-158.800657,1.196796,111,0,275]],
   layers:[['dust','Dust','#e8b680'],['jets','Façade jets','#d8dcad'],['interior','Interior flow · est.','#dcd0bd'],['candidates','Additional estimates','#e6c284'],['southTest','South test · tentative','#c6adc9'],['windows','Window puffs','#dcbf9d'],['fires','Fires & vents','#ff965b'],['blur','Jet motion blur','#c1d6d0'],['flashes','Wall glow','#ffa372'],['glints','White flashes','#fff5cc'],['faint','Fainter glints','#cadce8'],['allAngles','Flashes · all angles','#fce9b0'],['plume','Suspended plume','#7698bc'],['debris','Debris','#8de4d9'],['trails','Fine trails','#e8ece3'],['inferred','Inferred depth','#e0bd85'],['remains','Remnants',colors[2]],['features','Tracked features','#d7e9f6'],['tower','Tower','#9baebb'],['roofs','Nearby roofs','#92a9be']]},
  {title:'Debris study',interval:[121,342],home:1,
   shots:[['Open frame',208,-16,-2,36,0,0,0],['A and B',240,-43,-8,60,0,0,-1],['Smaller piece',258,-47,-7,16,0,0,1],
@@ -526,7 +527,14 @@ function fitCamera(){
   h=alt+(shot()[6]-base)*weight+z-shot()[6];
   visibleSpan=size*(1+weight*(shot()[4]/homeSize-1))*span/shot()[4];
   shift=pan-shot()[5]*(1-weight);anchor[0]=cx;anchor[1]=cy;
-  if(chapter===48||chapter===49){
+  if(chapter===50){
+   // Share one moving focus across the east, south and northeast views.
+   const hold=smooth((t-231)/62)*(1-smooth((t-452)/85));
+   const high=knot(shadowRidge,t),low=knot(innerRidge,t);
+   for(let i=0;i<2;i++)anchor[i]+=hold*((high[i]+low[i])*.5-anchor[i]);
+   h=alt+hold*(high[2]-22-alt)+z-shot()[6];
+   visibleSpan=(size+(shot()[4]-size)*hold)*span/shot()[4];
+  }else if(chapter===48||chapter===49){
    // Keep the surrounding ridge in frame while the pieces separate.
    // Return to the overview outside the supported part of the shot.
    const edge=chapter===48,offset=t-shot()[1];
@@ -907,9 +915,31 @@ function southMarkers(){
  }
  return markers;
 }
+// The fitted curves interpolate between the supported tips. The lower
+// return has a single-view depth prior, including two gaps in WCBS.
+function crestMarkers(){
+ if(originalCloud||!prefs.dust||t<285||t>465)return [];
+ const points=[['High crest',knot(shadowRidge,t),colors[0]]];
+ if(t<=405)points.push(['Lower · est.',knot(innerRidge,t),colors[1]]);
+ return points;
+}
 function annotations(mast){
  ctx.clearRect(0,0,W,H);if(t<0){featureCount=0;return}
  if(OriginStudy.active()){featureCount=0;OriginStudy.guides();return}
+ if(view===0&&chapter===50&&prefs.features){
+  const points=crestMarkers(),x=points.map(q=>project(q[1])[0]);
+  featureCount=points.length;
+  points.forEach(([label,point,col],i)=>{
+   const [u,v]=project(point);
+   const side=points.length===2?(x[i]<x[1-i]?-1:1):(u>px?-1:1);
+   const history=[];
+   for(let n=Math.max(285,t-18);n<t;n+=1)history.push(knot(i?innerRidge:shadowRidge,n));
+   path([...history,point],col,1.35);
+   if(W<675||v<87||Comparison.side&&W<860)dot2(u,v,3,col);
+   else labelAt(point,col,label,side*74,i?-22:-40);
+  });
+  return;
+ }
  drawFeatures();
  if(view===0&&(chapter===11||chapter===49)&&prefs.features){
   for(const {name,i,at,point,first} of [...earlyMarkers(),...southMarkers()]){
@@ -1138,6 +1168,21 @@ function updateUI(mast){
       '<p>Nearest matched height. A dash means the landmark could no longer be resolved at this sample.</p>');
   }
   if(chapter===8)s=mobile?'Chimney':'Chimney  /  Estimated cross-sections from recorded outlines';
+  if(chapter===50){
+   const points=crestMarkers();
+   s=originalCloud?'Paired crests  /  Select Detailed':!prefs.dust?'Dust off':
+    !points.length?'Paired crests  /  Outside tracking interval':mobile?'Crests · est.':
+    points.length===2?'Paired crests  /  Lower depth estimated':'High crest  /  Estimated depth';
+   const east=t>=339&&t<=438;
+   const high=east?'WCBS and Main &amp; Ballou guide the high crest.':'WCBS guides the high crest here. Its depth is estimated.';
+   const gap=Math.abs(t-306)<1.5||Math.abs(t-375)<1.5;
+   const lower=points.length<2?'':gap?' The lower outline is interpolated across a gap in WCBS.':
+    Comparison.enabled&&Comparison.current===129?' Dust hides much of the lower crest here. Its estimated position comes from WCBS.':
+    ' WCBS guides the lower crest. Its depth is estimated.';
+   if(prefs.features)$('readings').innerHTML=points.map(([id,p])=>height(id,p)).join('')+
+    '<p>'+(points.length?high+lower+' Lines show the past 0.6 s of each changing outline.':
+     'Select Detailed and enable Dust to see the estimated outlines between +9.50 and +15.50 s.')+'</p>';
+  }
   if(chapter===11||chapter===49){
    if(chapter===11){
     const rec=d.ground.fork,v=rec.samples[Math.round(t)-rec.first];

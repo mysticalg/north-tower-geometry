@@ -1,5 +1,10 @@
 # North Tower releases
 
+## v1.4.0
+
+- **Paired crests** opens at +12.60 s. Compare Main & Ballou with WCBS Chopper 2 to see where the higher crest emerges behind the brighter cloud. Tracked features shows the two estimated heights and recent motion.
+- The Detailed cloud now separates the two receding outlines. Older wisps from the descending fork settle behind the leading pieces. A table records 256 image positions across four recordings, including the larger projection differences and the lower crest’s uncertain depth.
+
 ## v1.3.0
 
 - The Main & Ballou east comparison starts at −1.43 s. It now includes the antenna and roof at onset, a briefly obstructed view and the exposure recovery before the previous +2.20 s start.

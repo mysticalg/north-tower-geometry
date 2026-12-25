@@ -243,6 +243,10 @@ void main(){
   bounce*=1.-.87*cover;
   skyFill*=1.-.86*cover;
  }
+ float lee=crestShade(p);
+ light*=1.-.85*lee;
+ bounce*=1.-.54*lee;
+ skyFill*=1.-.56*lee;
  light=mix(light,1.16,exposureA.x);
  bounce=max(bounce,.92*exposureA.y);
  color=vec4(clamp(d*.05/spread+.5,0.,1.),sqrt(light),bounce,skyFill);
@@ -260,7 +264,20 @@ vec4 optical(vec3 p){
  return mix(textureLod(medium,a,0.),textureLod(medium,b,0.),fract(xyz.z-.5));
 }
 `;
-const transportGL=`
+const crestShadeGL=`
+uniform vec4 westCrest,innerCrest;
+// Keep the profiles in shadow in both the volume and surface passes.
+// The same weights blend the moving surface texture into the main bank.
+float crestShade(vec3 p){
+ if(westCrest.w<=0.||p.x>44.||p.z<122.||p.z>360.)return 0.;
+ vec3 a=p-westCrest.xyz,b=p-innerCrest.xyz;
+ float outer=westCrest.w*(1.-smoothstep(12.,28.,length(a.xy-vec2(.16,.03)*min(0.,a.z))));
+ float inner=innerCrest.w*(1.-smoothstep(11.,25.,length(b.xy+vec2(.19,.02)*min(0.,b.z))));
+ return max(outer*smoothstep(-94.,-38.,a.z)*(1.-smoothstep(6.,21.,a.z)),
+            inner*smoothstep(-68.,-34.,b.z)*(1.-smoothstep(6.,21.,b.z)));
+}
+`;
+const transportGL=crestShadeGL+`
 `+latticeGL+sampleVolume+`
 uniform bool followSteel,windowEdge;
 uniform vec3 smallCrest;
@@ -398,6 +415,7 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
   // different velocities. Mixing their coordinates stretched a hundred
   // metres of texture across a few metres of the shoulder.
   vec3 loc=p-vec3(3.8,-2.5,2.1)*t;
+  float lee=crestShade(p);
   loc.z+=3.7*noise1(loc*.14);
   vec3 wake=vec3(q.xy+swirl*2.65,q.z*.73);
   float crown=roll(loc*.57)+.67*noise1(loc*.29)+.28*noise1(loc*1.27);
@@ -415,6 +433,14 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
   up=max(up,west);
   crest=max(crest,up);
   float edge=d+mix(1.23,.10,crest)-mix(4.67,1.04,crest)*curl;
+  if(lee>0.){
+   // Advect each set of curls with its crest and blend in the overlap.
+   vec3 a=p-westCrest.xyz,b=p-innerCrest.xyz;
+   float side=innerCrest.w>0. ? smoothstep(-4.,4.,length(a.xy)-length(b.xy)):0.;
+   vec3 local=mix(a,b,side)-vec3(.72,-.54,-1.8)*t;
+   float rollUp=roll(local*.43)+.63*noise1(local*.8)+.26*noise1(local*1.65);
+   edge=mix(edge,d+.30-2.6*rollUp,lee);
+  }
   float edgeRelief=0.;
   // Follow one moving origin through the transition. Interpolating world
   // and crest coordinates would drag the small curls through the cloud.
@@ -587,18 +613,25 @@ vec3 transport(vec3 plane,vec3 front,float first,float depthScale,vec3 behind,bo
     float spread=smoothstep(348.,422.,tick);
     float local=p.x-16.8+2.7*spread+.1*(p.y-94.);
     float top=smallCrest.z+3.1-4.6*spread-.037*local*local;
+    float returnLip=smoothstep(367.,386.,tick)*(1.-smoothstep(410.,439.,tick));
+    top-=returnLip*(1.-smoothstep(-12.,-2.,local))*2.4;
     float side=smoothstep(2.,12.,local);
     float wide=smoothstep(376.,402.,tick);
     top+=side*(2.-6.3*wide)+(1.-side)*(.6-1.25*wide);
     top-=2.8*wide*smoothstep(9.,17.,local);
+    top+=mix(-.71,-.24,wide);
     float inside=smoothstep(21.,51.,p.y)*(1.-smoothstep(116.,140.,p.y));
     float under=1.-smoothstep(-4.,.6,p.z-top);
     float open=smoothstep(335.,361.,tick)*(1.-smoothstep(409.,464.,tick));
-    float arc=inside*open*(1.-smoothstep(14.9+1.9*spread,18.+2.3*spread,abs(local)))*smoothstep(-53.,-29.,p.z-top);
+    float bank=smoothstep(361.,386.,tick);
+    float across=mix(-3.2, 3.4,bank)*(1.-smoothstep(-12.,1.,local));
+    float edge=abs(local)+across*smoothstep(-33.,-8.,p.z-top);
+    float arc=inside*open*(1.-smoothstep(14.9+1.9*spread,18.+2.3*spread,edge))*smoothstep(-53.,-29.,p.z-top);
     lit=mix(lit,lit*.17+vec3(.235,.249,.269),arc*under);
     float rim=1.-smoothstep(1.2,6.2,abs(p.z-top-1.3));
     lit+=rim*arc*(1.-under)*vec3(.25,.215,.18);
    }
+   lit=mix(lit,vec3(.122,.143,.169)+lit*vec3(.64,.71,.79),lee);
    vec3 bright=max(lit-.68,vec3(0.));
    lit=min(lit,vec3(.68))+bright/(1.+2.75*bright);
    photons+=lit*energy;
@@ -641,6 +674,7 @@ uniform float westTail,westDensity;
 
 uniform vec4 frameRidges[30];
 uniform vec3 plumeTip,shadowTip,capCenter;
+`+crestShadeGL+`
 uniform vec3 roofCenter;
 uniform mat3 localAxis;
 uniform float joinZ;
@@ -2212,6 +2246,9 @@ void main(){
    float cloudMix=age*(.46*rear+.27*shoulder)+.43*dark;
    tint=mix(tint,originalCloud?vec3(.61,.68,.72):vec3(.756,.667,.563),min(.92,cloudMix));
    shade*=1.-.48*dark;
+   float weight=crestShade(p);
+   tint=mix(tint,vec3(.51,.57,.64),weight);
+   shade*=1.-.86*weight;
    // Directional lighting on the receding side and the two shoulders.
    // Preserve the dark gap behind the curled, bright surface in all views.
    float low=smoothstep(7.3,10.7,t)*(1.-smoothstep(262.,331.,p.z));
@@ -4827,6 +4864,8 @@ function registerRim(t,u){
   const pi=Math.max(0,Math.min(491,(t-60)*.5)),at=Math.min(490,Math.floor(pi)),f0=pi-at;
   const crown=data.scene.crown;
   const tip=k=>[0,1,2].map(j=>{const ix=220*at+4*k+j;return (crown[ix]+f0*(crown[ix+220]-crown[ix]))*.01-(j<2?250:0)});
+  const westCrest=opts.original?[0,0,0,0]:crestPose(false,t);
+  const innerCrest=opts.original?[0,0,0,0]:crestPose(true,t);
   for(const pass of banksVisible?[base,light,bake]:[base,light]){
    const u=use(pass);samples(u,a);if(pass===base||pass===bake)lower.bind(t,u);
    gl.uniform1i(u.originalCloud,opts.original?1:0);gl.uniform1i(u.volumeDust,banksVisible?1:0);
@@ -4895,6 +4934,8 @@ function registerRim(t,u){
    }
    gl.uniform3fv(u.band,band);
    gl.uniform3fv(u.shadowTip,tip(54));
+   gl.uniform4fv(u.westCrest,westCrest);
+   gl.uniform4fv(u.innerCrest,innerCrest);
    gl.uniform3fv(u.capCenter,tip(0));
    gl.uniform3fv(u.plumeTip,tip(23));
    gl.uniform3fv(u.roofCenter,mast.roof);
@@ -5054,6 +5095,8 @@ function registerRim(t,u){
    const [head,tail]=data.parts.spans[7];
    gl.uniform3fv(u.gridAxis,read(data.parts,Math.max(head,Math.min(t,tail)),7)[0].slice(3,6));
    gl.uniform3fv(u.underTip,tip(54));
+   gl.uniform4fv(u.westCrest,westCrest);
+   gl.uniform4fv(u.innerCrest,innerCrest);
    gl.uniform4f(u.point,tipPos[0],tipPos[1],tipPos[2],weight*weight*(3-2*weight));
    gl.uniform3fv(u['returns[0]'],shoulderCurls(t));
    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,fog);
